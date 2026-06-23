@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 import torch
 
-from lineage import save_image, load_image, init_db, import_image, import_from_input, scan_and_import, _png_created_at, rename_folder, delete_folder, set_parent
+from lineage import save_image, load_image, init_db, import_image, import_from_input, scan_and_import, _png_created_at, rename_folder, delete_folder, set_parent, _db_connection
 
 
 @pytest.fixture
@@ -647,8 +647,8 @@ def test_set_parent_writes_sidecar_before_db_commit(workspace):
 
     class _CommitFailing:
         """Delegates everything to the real connection but raises on commit."""
-        def __init__(self, path):
-            self._c = _real_connect(path)
+        def __init__(self, path, *args, **kwargs):
+            self._c = _real_connect(path, *args, **kwargs)
         def __getattr__(self, name):
             return getattr(self._c, name)
         def commit(self):
@@ -677,8 +677,8 @@ def test_promote_child_writes_sidecar_before_db_commit(workspace):
     _real_connect = sqlite3.connect
 
     class _CommitFailing:
-        def __init__(self, path):
-            self._c = _real_connect(path)
+        def __init__(self, path, *args, **kwargs):
+            self._c = _real_connect(path, *args, **kwargs)
         def __getattr__(self, name):
             return getattr(self._c, name)
         def commit(self):
@@ -705,8 +705,8 @@ def test_fork_chain_writes_sidecar_before_db_commit(workspace):
     _real_connect = sqlite3.connect
 
     class _CommitFailing:
-        def __init__(self, path):
-            self._c = _real_connect(path)
+        def __init__(self, path, *args, **kwargs):
+            self._c = _real_connect(path, *args, **kwargs)
         def __getattr__(self, name):
             return getattr(self._c, name)
         def commit(self):
@@ -736,8 +736,8 @@ def test_swap_adjacent_single_commit_sidecars_first(workspace):
     commit_count = [0]
 
     class _CountingCommit:
-        def __init__(self, path):
-            self._c = _real_connect(path)
+        def __init__(self, path, *args, **kwargs):
+            self._c = _real_connect(path, *args, **kwargs)
         def __getattr__(self, name):
             return getattr(self._c, name)
         def commit(self):
@@ -1094,3 +1094,62 @@ def test_init_db_adds_original_filename_to_existing_db(tmp_path):
     cols = {row[1] for row in con.execute("PRAGMA table_info(images)")}
     con.close()
     assert "original_filename" in cols
+
+
+# --- _db_connection helper ---
+
+def test_db_connection_yields_usable_connection_and_closes_on_exit(tmp_path):
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+
+    with _db_connection(db_path) as con:
+        rows = con.execute("SELECT COUNT(*) FROM images").fetchall()
+        assert rows == [(0,)]
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        con.execute("SELECT 1")
+
+
+def test_db_connection_closes_on_exception(tmp_path):
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+
+    leaked_con = None
+    with pytest.raises(ValueError):
+        with _db_connection(db_path) as con:
+            leaked_con = con
+            raise ValueError("boom")
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        leaked_con.execute("SELECT 1")
+
+
+# --- image_tags table ---
+
+def test_init_db_creates_image_tags_table(tmp_path):
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    con = sqlite3.connect(db_path)
+    cols = {row[1] for row in con.execute("PRAGMA table_info(image_tags)")}
+    con.close()
+    assert cols == {"image_uuid", "tag"}
+
+
+def test_scan_and_import_does_not_drop_image_tags(workspace):
+    """Tags reference uuid, which is stable across the sidecar-derived DB wipe."""
+    import uuid as uuidlib
+
+    img_uuid = str(uuidlib.uuid4())
+    _make_sidecar_png(workspace["root"], img_uuid, "tagged", "2020-01-01T00:00:00+00:00")
+
+    con = sqlite3.connect(workspace["db"])
+    con.execute("INSERT INTO image_tags (image_uuid, tag) VALUES (?, ?)", (img_uuid, "favorite"))
+    con.commit()
+    con.close()
+
+    scan_and_import(workspace["root"], workspace["db"])
+
+    con = sqlite3.connect(workspace["db"])
+    row = con.execute("SELECT tag FROM image_tags WHERE image_uuid = ?", (img_uuid,)).fetchone()
+    con.close()
+    assert row == ("favorite",)

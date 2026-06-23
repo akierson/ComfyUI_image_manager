@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,36 +21,71 @@ except ImportError:
 SUPPORTED_IMAGE_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg", ".tif", ".tiff"}
 
 
+@contextmanager
+def _db_connection(db_path: Path):
+    con = sqlite3.connect(db_path, timeout=10)
+    try:
+        yield con
+    finally:
+        con.close()
+
+
+def _update_sidecar(abs_path: Path, mutate_fn, log_prefix: str | None = None) -> bool:
+    """Read-modify-write a sidecar JSON beside abs_path. mutate_fn receives the
+    loaded dict and may mutate it in place or return a replacement dict.
+    Returns False if the sidecar doesn't exist or the update failed."""
+    sidecar_path = Path(abs_path).with_suffix(".json")
+    if not sidecar_path.exists():
+        return False
+    try:
+        meta = json.loads(sidecar_path.read_text())
+        result = mutate_fn(meta)
+        if result is not None:
+            meta = result
+        sidecar_path.write_text(json.dumps(meta, indent=2))
+        return True
+    except Exception as e:
+        if log_prefix:
+            print(f"[image_manager] {log_prefix}: could not rewrite sidecar {sidecar_path}: {e}")
+        return False
+
+
 def init_db(db_path: Path):
-    con = sqlite3.connect(db_path)
-    con.execute("PRAGMA journal_mode=WAL")
-    con.execute("PRAGMA synchronous=NORMAL")
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS images (
-            uuid TEXT PRIMARY KEY,
-            parent_uuid TEXT,
-            root_uuid TEXT NOT NULL,
-            root_name TEXT NOT NULL,
-            filename TEXT NOT NULL,
-            abs_path TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            embedding BLOB,
-            embedding_backend TEXT
-        )
-    """)
-    existing = {row[1] for row in con.execute("PRAGMA table_info(images)")}
-    if "embedding" not in existing:
-        con.execute("ALTER TABLE images ADD COLUMN embedding BLOB")
-    if "embedding_backend" not in existing:
-        con.execute("ALTER TABLE images ADD COLUMN embedding_backend TEXT")
-    if "positive_prompt" not in existing:
-        con.execute("ALTER TABLE images ADD COLUMN positive_prompt TEXT")
-    if "original_filename" not in existing:
-        con.execute("ALTER TABLE images ADD COLUMN original_filename TEXT")
-    if "loras" not in existing:
-        con.execute("ALTER TABLE images ADD COLUMN loras TEXT")
-    con.commit()
-    con.close()
+    with _db_connection(db_path) as con:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA synchronous=NORMAL")
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS images (
+                uuid TEXT PRIMARY KEY,
+                parent_uuid TEXT,
+                root_uuid TEXT NOT NULL,
+                root_name TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                abs_path TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                embedding BLOB,
+                embedding_backend TEXT
+            )
+        """)
+        existing = {row[1] for row in con.execute("PRAGMA table_info(images)")}
+        if "embedding" not in existing:
+            con.execute("ALTER TABLE images ADD COLUMN embedding BLOB")
+        if "embedding_backend" not in existing:
+            con.execute("ALTER TABLE images ADD COLUMN embedding_backend TEXT")
+        if "positive_prompt" not in existing:
+            con.execute("ALTER TABLE images ADD COLUMN positive_prompt TEXT")
+        if "original_filename" not in existing:
+            con.execute("ALTER TABLE images ADD COLUMN original_filename TEXT")
+        if "loras" not in existing:
+            con.execute("ALTER TABLE images ADD COLUMN loras TEXT")
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS image_tags (
+                image_uuid TEXT NOT NULL,
+                tag        TEXT NOT NULL,
+                PRIMARY KEY (image_uuid, tag)
+            )
+        """)
+        con.commit()
 
 
 def _png_created_at(path: Path) -> str:
@@ -76,27 +112,24 @@ def _detect_parent(prompt: dict, db_path: Path):
         return None
 
     node = all_parent_nodes[0]
-    con = sqlite3.connect(db_path)
-
-    if node.get("class_type") == "ManagedLoadImageFromInput":
-        original_filename = node["inputs"]["image"]
-        row = con.execute(
-            "SELECT uuid, root_uuid, root_name FROM images WHERE original_filename = ?",
-            (original_filename,)
-        ).fetchone()
-        con.close()
-        if row is None:
-            print(f"[image_manager] WARNING: ManagedLoadImageFromInput original_filename '{original_filename}' not in DB — saving as root")
-            return None
-    else:
-        filename = node["inputs"]["image"]
-        row = con.execute(
-            "SELECT uuid, root_uuid, root_name FROM images WHERE filename = ?", (filename,)
-        ).fetchone()
-        con.close()
-        if row is None:
-            print(f"[image_manager] WARNING: ManagedLoadImage filename '{filename}' not in DB — saving as root")
-            return None
+    with _db_connection(db_path) as con:
+        if node.get("class_type") == "ManagedLoadImageFromInput":
+            original_filename = node["inputs"]["image"]
+            row = con.execute(
+                "SELECT uuid, root_uuid, root_name FROM images WHERE original_filename = ?",
+                (original_filename,)
+            ).fetchone()
+            if row is None:
+                print(f"[image_manager] WARNING: ManagedLoadImageFromInput original_filename '{original_filename}' not in DB — saving as root")
+                return None
+        else:
+            filename = node["inputs"]["image"]
+            row = con.execute(
+                "SELECT uuid, root_uuid, root_name FROM images WHERE filename = ?", (filename,)
+            ).fetchone()
+            if row is None:
+                print(f"[image_manager] WARNING: ManagedLoadImage filename '{filename}' not in DB — saving as root")
+                return None
 
     return {"uuid": row[0], "root_uuid": row[1], "root_name": row[2]}
 
@@ -105,11 +138,10 @@ def save_image(image: torch.Tensor, filename_prefix: str, prompt: dict,
                managed_root: Path, db_path: Path, extra_pnginfo: dict | None = None,
                parent_name: str | None = None) -> dict:
     if parent_name is not None:
-        con = sqlite3.connect(db_path)
-        row = con.execute(
-            "SELECT uuid, root_uuid, root_name FROM images WHERE filename = ?", (parent_name,)
-        ).fetchone()
-        con.close()
+        with _db_connection(db_path) as con:
+            row = con.execute(
+                "SELECT uuid, root_uuid, root_name FROM images WHERE filename = ?", (parent_name,)
+            ).fetchone()
         if row is None:
             print(f"[image_manager] WARNING: parent_name '{parent_name}' not in DB — saving as root")
             parent = None
@@ -174,14 +206,13 @@ def save_image(image: torch.Tensor, filename_prefix: str, prompt: dict,
             loras = ", ".join(l["name"] for l in lora_list)
 
     # Upsert SQLite
-    con = sqlite3.connect(db_path)
-    con.execute(
-        "INSERT OR REPLACE INTO images (uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at, positive_prompt, loras) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (img_uuid, parent_uuid, root_uuid, root_name, rel_path, str(abs_path), now, positive_prompt, loras)
-    )
-    con.commit()
-    con.close()
+    with _db_connection(db_path) as con:
+        con.execute(
+            "INSERT OR REPLACE INTO images (uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at, positive_prompt, loras) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (img_uuid, parent_uuid, root_uuid, root_name, rel_path, str(abs_path), now, positive_prompt, loras)
+        )
+        con.commit()
 
     return {"uuid": img_uuid, "parent_uuid": parent_uuid, "root_uuid": root_uuid,
             "abs_path": str(abs_path), "filename": rel_path}
@@ -220,14 +251,13 @@ def import_image(pil_img: "Image.Image", original_filename: str,
     }
     abs_path.with_suffix(".json").write_text(json.dumps(sidecar, indent=2))
 
-    con = sqlite3.connect(db_path)
-    con.execute(
-        "INSERT OR REPLACE INTO images (uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (img_uuid, None, img_uuid, root_name, rel_path, str(abs_path), created_at)
-    )
-    con.commit()
-    con.close()
+    with _db_connection(db_path) as con:
+        con.execute(
+            "INSERT OR REPLACE INTO images (uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (img_uuid, None, img_uuid, root_name, rel_path, str(abs_path), created_at)
+        )
+        con.commit()
 
     return {"uuid": img_uuid, "filename": rel_path, "abs_path": str(abs_path)}
 
@@ -235,12 +265,11 @@ def import_image(pil_img: "Image.Image", original_filename: str,
 def import_from_input(source_path: Path, managed_root: Path, db_path: Path) -> dict:
     """Copy an input/ file into managed folder as a root image, deduplicating by original_filename."""
     original_filename = source_path.name
-    con = sqlite3.connect(db_path)
-    row = con.execute(
-        "SELECT uuid, filename, abs_path FROM images WHERE original_filename = ?",
-        (original_filename,)
-    ).fetchone()
-    con.close()
+    with _db_connection(db_path) as con:
+        row = con.execute(
+            "SELECT uuid, filename, abs_path FROM images WHERE original_filename = ?",
+            (original_filename,)
+        ).fetchone()
     if row:
         return {"uuid": row[0], "filename": row[1], "abs_path": row[2], "original_filename": original_filename}
 
@@ -276,15 +305,14 @@ def import_from_input(source_path: Path, managed_root: Path, db_path: Path) -> d
     }
     abs_path.with_suffix(".json").write_text(json.dumps(sidecar, indent=2))
 
-    con = sqlite3.connect(db_path)
-    con.execute(
-        "INSERT OR REPLACE INTO images "
-        "(uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at, original_filename) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (img_uuid, None, img_uuid, root_name, rel_path, str(abs_path), created_at, original_filename)
-    )
-    con.commit()
-    con.close()
+    with _db_connection(db_path) as con:
+        con.execute(
+            "INSERT OR REPLACE INTO images "
+            "(uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at, original_filename) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (img_uuid, None, img_uuid, root_name, rel_path, str(abs_path), created_at, original_filename)
+        )
+        con.commit()
 
     return {"uuid": img_uuid, "filename": rel_path, "abs_path": str(abs_path), "original_filename": original_filename}
 
@@ -332,126 +360,118 @@ def _create_missing_sidecars(managed_root: Path) -> int:
 def scan_and_import(managed_root: Path, db_path: Path) -> int:
     """Scan managed_root for sidecar JSONs and repopulate the DB. Returns count inserted."""
     count = 0
-    con = sqlite3.connect(db_path)
-    found_uuids = []
-    for sidecar_path in Path(managed_root).rglob("*.json"):
-        try:
-            meta = json.loads(sidecar_path.read_text())
-            # Find the matching image file (any supported extension)
-            abs_img = None
-            filename = meta.get("filename", "")
-            stored_ext = Path(filename).suffix.lower() if filename else ""
-            if stored_ext in SUPPORTED_IMAGE_EXTENSIONS:
-                candidate = sidecar_path.with_suffix(stored_ext)
-                if candidate.exists():
-                    abs_img = candidate
-            if abs_img is None:
-                for ext in SUPPORTED_IMAGE_EXTENSIONS:
-                    candidate = sidecar_path.with_suffix(ext)
+    with _db_connection(db_path) as con:
+        found_uuids = []
+        for sidecar_path in Path(managed_root).rglob("*.json"):
+            try:
+                meta = json.loads(sidecar_path.read_text())
+                # Find the matching image file (any supported extension)
+                abs_img = None
+                filename = meta.get("filename", "")
+                stored_ext = Path(filename).suffix.lower() if filename else ""
+                if stored_ext in SUPPORTED_IMAGE_EXTENSIONS:
+                    candidate = sidecar_path.with_suffix(stored_ext)
                     if candidate.exists():
                         abs_img = candidate
-                        break
-            if abs_img is None:
-                continue
-            created_at = meta["created_at"]
-            try:
-                mtime_str = _png_created_at(abs_img)
-                sidecar_dt = datetime.fromisoformat(created_at)
-                mtime_dt = datetime.fromisoformat(mtime_str)
-                if abs((mtime_dt - sidecar_dt).total_seconds()) > 1:
-                    created_at = mtime_str
-                    meta["created_at"] = mtime_str
-                    sidecar_path.write_text(json.dumps(meta, indent=2))
-            except Exception:
-                pass
-            positive_prompt = None
-            loras = None
-            try:
-                pil = Image.open(abs_img)
-                prompt_json = pil.text.get("prompt") if hasattr(pil, "text") else None
-                if prompt_json:
-                    parsed = parse_workflow(json.loads(prompt_json))
-                    pp = parsed.get("positive_prompt")
-                    if isinstance(pp, list):
-                        pp = " ".join(str(x) for x in pp)
-                    positive_prompt = pp
-                    lora_list = parsed.get("loras")
-                    if lora_list:
-                        loras = ", ".join(l["name"] for l in lora_list)
-            except Exception:
-                pass
-            original_filename = meta.get("original_filename")
-            con.execute(
-                "INSERT INTO images (uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at, positive_prompt, original_filename, loras) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(uuid) DO UPDATE SET "
-                "  parent_uuid = excluded.parent_uuid, "
-                "  root_uuid = excluded.root_uuid, "
-                "  root_name = excluded.root_name, "
-                "  filename = excluded.filename, "
-                "  abs_path = excluded.abs_path, "
-                "  created_at = excluded.created_at, "
-                "  positive_prompt = excluded.positive_prompt, "
-                "  original_filename = excluded.original_filename, "
-                "  loras = excluded.loras",
-                (meta["uuid"], meta.get("parent_uuid"), meta["root_uuid"],
-                 meta["root_name"], meta["filename"], str(abs_img), created_at, positive_prompt, original_filename, loras)
-            )
-            found_uuids.append(meta["uuid"])
-            count += 1
-        except Exception as e:
-            print(f"[image_manager] scan_and_import: skipping {sidecar_path}: {e}")
-    if found_uuids:
-        placeholders = ",".join("?" * len(found_uuids))
-        con.execute(f"DELETE FROM images WHERE uuid NOT IN ({placeholders})", found_uuids)
-    else:
-        con.execute("DELETE FROM images")
-
-    # Cycle repair: walk each image's parent chain; null the link that closes a cycle
-    all_rows = con.execute("SELECT uuid, parent_uuid, abs_path FROM images").fetchall()
-    parent_map = {r[0]: r[1] for r in all_rows}
-    abs_path_map = {r[0]: r[2] for r in all_rows}
-    uuid_set = set(parent_map.keys())
-    globally_seen = set()  # nodes already confirmed acyclic, don't re-walk
-    repaired = []
-    for start in list(uuid_set):
-        if start in globally_seen:
-            continue
-        path = []
-        path_set = set()
-        cur = start
-        while cur and cur in uuid_set:
-            if cur in globally_seen:
-                globally_seen.update(path)
-                break
-            if cur in path_set:
-                # cur closes a cycle — null its parent link
-                con.execute("UPDATE images SET parent_uuid = NULL WHERE uuid = ?", (cur,))
-                parent_map[cur] = None  # prevent re-detection
-                repaired.append(cur)
-                globally_seen.update(path)
-                abs_png = abs_path_map.get(cur)
-                if abs_png:
-                    sidecar_path = Path(abs_png).with_suffix(".json")
-                    if sidecar_path.exists():
-                        try:
-                            meta = json.loads(sidecar_path.read_text())
-                            meta["parent_uuid"] = None
-                            sidecar_path.write_text(json.dumps(meta, indent=2))
-                        except Exception:
-                            pass
-                break
-            path.append(cur)
-            path_set.add(cur)
-            cur = parent_map.get(cur)
+                if abs_img is None:
+                    for ext in SUPPORTED_IMAGE_EXTENSIONS:
+                        candidate = sidecar_path.with_suffix(ext)
+                        if candidate.exists():
+                            abs_img = candidate
+                            break
+                if abs_img is None:
+                    continue
+                created_at = meta["created_at"]
+                try:
+                    mtime_str = _png_created_at(abs_img)
+                    sidecar_dt = datetime.fromisoformat(created_at)
+                    mtime_dt = datetime.fromisoformat(mtime_str)
+                    if abs((mtime_dt - sidecar_dt).total_seconds()) > 1:
+                        created_at = mtime_str
+                        meta["created_at"] = mtime_str
+                        sidecar_path.write_text(json.dumps(meta, indent=2))
+                except Exception:
+                    pass
+                positive_prompt = None
+                loras = None
+                try:
+                    pil = Image.open(abs_img)
+                    prompt_json = pil.info.get("prompt") if hasattr(pil, "info") else None
+                    if prompt_json:
+                        parsed = parse_workflow(json.loads(prompt_json))
+                        pp = parsed.get("positive_prompt")
+                        if isinstance(pp, list):
+                            pp = " ".join(str(x) for x in pp)
+                        positive_prompt = pp
+                        lora_list = parsed.get("loras")
+                        if lora_list:
+                            loras = ", ".join(l["name"] for l in lora_list)
+                except (Exception, SystemExit):
+                    pass
+                original_filename = meta.get("original_filename")
+                con.execute(
+                    "INSERT INTO images (uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at, positive_prompt, original_filename, loras) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(uuid) DO UPDATE SET "
+                    "  parent_uuid = excluded.parent_uuid, "
+                    "  root_uuid = excluded.root_uuid, "
+                    "  root_name = excluded.root_name, "
+                    "  filename = excluded.filename, "
+                    "  abs_path = excluded.abs_path, "
+                    "  created_at = excluded.created_at, "
+                    "  positive_prompt = excluded.positive_prompt, "
+                    "  original_filename = excluded.original_filename, "
+                    "  loras = excluded.loras",
+                    (meta["uuid"], meta.get("parent_uuid"), meta["root_uuid"],
+                     meta["root_name"], meta["filename"], str(abs_img), created_at, positive_prompt, original_filename, loras)
+                )
+                found_uuids.append(meta["uuid"])
+                count += 1
+            except Exception as e:
+                print(f"[image_manager] scan_and_import: skipping {sidecar_path}: {e}")
+        if found_uuids:
+            placeholders = ",".join("?" * len(found_uuids))
+            con.execute(f"DELETE FROM images WHERE uuid NOT IN ({placeholders})", found_uuids)
         else:
-            globally_seen.update(path)
+            con.execute("DELETE FROM images")
 
-    if repaired:
-        print(f"[image_manager] scan_and_import: cycle detected and repaired — {repaired}")
+        # Cycle repair: walk each image's parent chain; null the link that closes a cycle
+        all_rows = con.execute("SELECT uuid, parent_uuid, abs_path FROM images").fetchall()
+        parent_map = {r[0]: r[1] for r in all_rows}
+        abs_path_map = {r[0]: r[2] for r in all_rows}
+        uuid_set = set(parent_map.keys())
+        globally_seen = set()  # nodes already confirmed acyclic, don't re-walk
+        repaired = []
+        for start in list(uuid_set):
+            if start in globally_seen:
+                continue
+            path = []
+            path_set = set()
+            cur = start
+            while cur and cur in uuid_set:
+                if cur in globally_seen:
+                    globally_seen.update(path)
+                    break
+                if cur in path_set:
+                    # cur closes a cycle — null its parent link
+                    con.execute("UPDATE images SET parent_uuid = NULL WHERE uuid = ?", (cur,))
+                    parent_map[cur] = None  # prevent re-detection
+                    repaired.append(cur)
+                    globally_seen.update(path)
+                    abs_png = abs_path_map.get(cur)
+                    if abs_png:
+                        _update_sidecar(Path(abs_png), lambda meta: meta.update(parent_uuid=None))
+                    break
+                path.append(cur)
+                path_set.add(cur)
+                cur = parent_map.get(cur)
+            else:
+                globally_seen.update(path)
 
-    con.commit()
-    con.close()
+        if repaired:
+            print(f"[image_manager] scan_and_import: cycle detected and repaired — {repaired}")
+
+        con.commit()
     return count
 
 
@@ -464,83 +484,74 @@ def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: P
     print(f"[set_parent] child={child_uuid} parent={parent_uuid}")
     _t0 = time.monotonic()
     try:
-        con = sqlite3.connect(db_path)
+        with _db_connection(db_path) as con:
 
-        def _get(uid):
-            return con.execute(
-                "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at FROM images WHERE uuid = ?",
-                (uid,)
-            ).fetchone()
+            def _get(uid):
+                return con.execute(
+                    "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at FROM images WHERE uuid = ?",
+                    (uid,)
+                ).fetchone()
 
-        child_row = _get(child_uuid)
-        parent_row = _get(parent_uuid)
-        if not child_row:
-            con.close()
-            raise ValueError(f"child uuid {child_uuid!r} not found")
-        if not parent_row:
-            con.close()
-            raise ValueError(f"parent uuid {parent_uuid!r} not found")
+            child_row = _get(child_uuid)
+            parent_row = _get(parent_uuid)
+            if not child_row:
+                raise ValueError(f"child uuid {child_uuid!r} not found")
+            if not parent_row:
+                raise ValueError(f"parent uuid {parent_uuid!r} not found")
 
-        # Cycle check: walk up from parent, ensure child_uuid never appears.
-        # Track seen nodes so a pre-existing DB cycle terminates instead of looping forever.
-        cursor = parent_uuid
-        seen = set()
-        while cursor:
-            if cursor in seen:
-                con.close()
-                raise ValueError("existing cycle in DB")
-            seen.add(cursor)
-            if cursor == child_uuid:
-                con.close()
-                raise ValueError("cycle detected: parent is a descendant of child")
-            row = _get(cursor)
-            cursor = row[1] if row else None
+            # Cycle check: walk up from parent, ensure child_uuid never appears.
+            # Track seen nodes so a pre-existing DB cycle terminates instead of looping forever.
+            cursor = parent_uuid
+            seen = set()
+            while cursor:
+                if cursor in seen:
+                    raise ValueError("existing cycle in DB")
+                seen.add(cursor)
+                if cursor == child_uuid:
+                    raise ValueError("cycle detected: parent is a descendant of child")
+                row = _get(cursor)
+                cursor = row[1] if row else None
 
-        new_root_uuid = parent_row[2]
-        new_root_name = parent_row[3]
+            new_root_uuid = parent_row[2]
+            new_root_name = parent_row[3]
 
-        # Cascade: collect all descendants of child via BFS
-        to_update = [child_uuid]
-        queue = [child_uuid]
-        while queue:
-            cur = queue.pop()
-            children = con.execute("SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)).fetchall()
-            for (cid,) in children:
-                to_update.append(cid)
-                queue.append(cid)
+            # Cascade: collect all descendants of child via BFS
+            to_update = [child_uuid]
+            queue = [child_uuid]
+            while queue:
+                cur = queue.pop()
+                children = con.execute("SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)).fetchall()
+                for (cid,) in children:
+                    to_update.append(cid)
+                    queue.append(cid)
 
-        # Update child's parent_uuid; update root_uuid/root_name for child + all descendants
-        con.execute(
-            "UPDATE images SET parent_uuid = ?, root_uuid = ?, root_name = ? WHERE uuid = ?",
-            (parent_uuid, new_root_uuid, new_root_name, child_uuid)
-        )
-        for uid in to_update[1:]:
+            # Update child's parent_uuid; update root_uuid/root_name for child + all descendants
             con.execute(
-                "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
-                (new_root_uuid, new_root_name, uid)
+                "UPDATE images SET parent_uuid = ?, root_uuid = ?, root_name = ? WHERE uuid = ?",
+                (parent_uuid, new_root_uuid, new_root_name, child_uuid)
             )
+            for uid in to_update[1:]:
+                con.execute(
+                    "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
+                    (new_root_uuid, new_root_name, uid)
+                )
 
-        # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
-        for uid in to_update:
-            row = _get(uid)
-            if not row:
-                continue
-            abs_path = Path(row[5])
-            sidecar_path = abs_path.with_suffix(".json")
-            if sidecar_path.exists():
-                try:
-                    meta = json.loads(sidecar_path.read_text())
+            # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
+            for uid in to_update:
+                row = _get(uid)
+                if not row:
+                    continue
+
+                def _mutate(meta, uid=uid):
                     if uid == child_uuid:
                         meta["parent_uuid"] = parent_uuid
                     meta["root_uuid"] = new_root_uuid
                     meta["root_name"] = new_root_name
-                    sidecar_path.write_text(json.dumps(meta, indent=2))
-                except Exception as e:
-                    print(f"[image_manager] set_parent: could not rewrite sidecar {sidecar_path}: {e}")
 
-        con.commit()
-        existed = child_row[1] is not None
-        con.close()
+                _update_sidecar(Path(row[5]), _mutate, log_prefix="set_parent")
+
+            con.commit()
+            existed = child_row[1] is not None
         elapsed = time.monotonic() - _t0
         print(f"[set_parent] done — descendants={len(to_update) - 1} elapsed={elapsed:.3f}s")
         return {
@@ -568,98 +579,90 @@ def promote_child(parent_uuid: str, promoted_uuid: str, db_path: Path, managed_r
     If P was the root (no A), promoted becomes the new root and root_uuid is
     updated for the entire chain.
     """
-    con = sqlite3.connect(db_path)
+    with _db_connection(db_path) as con:
 
-    def _get(uid):
-        return con.execute(
-            "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
-            (uid,)
-        ).fetchone()
+        def _get(uid):
+            return con.execute(
+                "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
+                (uid,)
+            ).fetchone()
 
-    p_row = _get(parent_uuid)
-    promoted_row = _get(promoted_uuid)
-    if not p_row:
-        con.close()
-        raise ValueError(f"parent uuid {parent_uuid!r} not found")
-    if not promoted_row:
-        con.close()
-        raise ValueError(f"promoted uuid {promoted_uuid!r} not found")
-    if promoted_row[1] != parent_uuid:
-        con.close()
-        raise ValueError(f"{promoted_uuid!r} is not a direct child of {parent_uuid!r}")
+        p_row = _get(parent_uuid)
+        promoted_row = _get(promoted_uuid)
+        if not p_row:
+            raise ValueError(f"parent uuid {parent_uuid!r} not found")
+        if not promoted_row:
+            raise ValueError(f"promoted uuid {promoted_uuid!r} not found")
+        if promoted_row[1] != parent_uuid:
+            raise ValueError(f"{promoted_uuid!r} is not a direct child of {parent_uuid!r}")
 
-    a_uuid = p_row[1]  # P's former parent (may be None)
-    old_root_uuid = p_row[2]
-    root_name = p_row[3]
+        a_uuid = p_row[1]  # P's former parent (may be None)
+        old_root_uuid = p_row[2]
+        root_name = p_row[3]
 
-    other_children = [
-        r[0] for r in con.execute(
-            "SELECT uuid FROM images WHERE parent_uuid = ? AND uuid != ?",
-            (parent_uuid, promoted_uuid)
-        ).fetchall()
-    ]
-
-    # promoted takes P's former parent
-    con.execute(
-        "UPDATE images SET parent_uuid = ? WHERE uuid = ?",
-        (a_uuid, promoted_uuid)
-    )
-    # P becomes a child of promoted
-    con.execute(
-        "UPDATE images SET parent_uuid = ? WHERE uuid = ?",
-        (promoted_uuid, parent_uuid)
-    )
-    # Other children of P are re-parented to promoted
-    if other_children:
-        con.executemany(
-            "UPDATE images SET parent_uuid = ? WHERE uuid = ?",
-            [(promoted_uuid, uid) for uid in other_children]
-        )
-    # If P was the root, promoted is the new root — cascade root_uuid
-    chain_root_changed = a_uuid is None
-    new_root_uuid = promoted_uuid if chain_root_changed else old_root_uuid
-    if chain_root_changed:
-        # BFS from promoted to update root_uuid for all chain images
-        queue = [promoted_uuid]
-        visited = []
-        while queue:
-            cur = queue.pop()
-            visited.append(cur)
-            children = con.execute(
-                "SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)
+        other_children = [
+            r[0] for r in con.execute(
+                "SELECT uuid FROM images WHERE parent_uuid = ? AND uuid != ?",
+                (parent_uuid, promoted_uuid)
             ).fetchall()
-            queue.extend(c[0] for c in children)
-        con.executemany(
-            "UPDATE images SET root_uuid = ? WHERE uuid = ?",
-            [(new_root_uuid, uid) for uid in visited]
+        ]
+
+        # promoted takes P's former parent
+        con.execute(
+            "UPDATE images SET parent_uuid = ? WHERE uuid = ?",
+            (a_uuid, promoted_uuid)
         )
+        # P becomes a child of promoted
+        con.execute(
+            "UPDATE images SET parent_uuid = ? WHERE uuid = ?",
+            (promoted_uuid, parent_uuid)
+        )
+        # Other children of P are re-parented to promoted
+        if other_children:
+            con.executemany(
+                "UPDATE images SET parent_uuid = ? WHERE uuid = ?",
+                [(promoted_uuid, uid) for uid in other_children]
+            )
+        # If P was the root, promoted is the new root — cascade root_uuid
+        chain_root_changed = a_uuid is None
+        new_root_uuid = promoted_uuid if chain_root_changed else old_root_uuid
+        if chain_root_changed:
+            # BFS from promoted to update root_uuid for all chain images
+            queue = [promoted_uuid]
+            visited = []
+            while queue:
+                cur = queue.pop()
+                visited.append(cur)
+                children = con.execute(
+                    "SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)
+                ).fetchall()
+                queue.extend(c[0] for c in children)
+            con.executemany(
+                "UPDATE images SET root_uuid = ? WHERE uuid = ?",
+                [(new_root_uuid, uid) for uid in visited]
+            )
 
-    # Rewrite sidecars before committing — reads uncommitted state from open connection
-    affected = [promoted_uuid, parent_uuid] + other_children
-    if chain_root_changed:
-        affected = list(visited)
+        # Rewrite sidecars before committing — reads uncommitted state from open connection
+        affected = [promoted_uuid, parent_uuid] + other_children
+        if chain_root_changed:
+            affected = list(visited)
 
-    images_updated = 0
-    for uid in affected:
-        row = _get(uid)
-        if not row:
-            continue
-        abs_path = Path(row[5])
-        sidecar_path = abs_path.with_suffix(".json")
-        if sidecar_path.exists():
-            try:
-                meta = json.loads(sidecar_path.read_text())
+        images_updated = 0
+        for uid in affected:
+            row = _get(uid)
+            if not row:
+                continue
+
+            def _mutate(meta, uid=uid):
                 fresh = _get(uid)
                 meta["parent_uuid"] = fresh[1]
                 meta["root_uuid"] = fresh[2]
                 meta["root_name"] = fresh[3]
-                sidecar_path.write_text(json.dumps(meta, indent=2))
-                images_updated += 1
-            except Exception as e:
-                print(f"[image_manager] promote_child: could not rewrite sidecar {sidecar_path}: {e}")
 
-    con.commit()
-    con.close()
+            if _update_sidecar(Path(row[5]), _mutate, log_prefix="promote_child"):
+                images_updated += 1
+
+        con.commit()
     return {
         "promoted_uuid": promoted_uuid,
         "former_parent_uuid": a_uuid,
@@ -676,67 +679,61 @@ def swap_adjacent(uuid_a: str, uuid_b: str, db_path: Path, managed_root: Path) -
     and A becomes B's child.
     All sidecar writes precede the single DB commit.
     """
-    con = sqlite3.connect(db_path)
+    with _db_connection(db_path) as con:
 
-    def _get(uid):
-        return con.execute(
-            "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
-            (uid,)
-        ).fetchone()
+        def _get(uid):
+            return con.execute(
+                "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
+                (uid,)
+            ).fetchone()
 
-    a_row = _get(uuid_a)
-    b_row = _get(uuid_b)
-    if not a_row:
-        con.close()
-        raise ValueError(f"uuid_a {uuid_a!r} not found")
-    if not b_row:
-        con.close()
-        raise ValueError(f"uuid_b {uuid_b!r} not found")
+        a_row = _get(uuid_a)
+        b_row = _get(uuid_b)
+        if not a_row:
+            raise ValueError(f"uuid_a {uuid_a!r} not found")
+        if not b_row:
+            raise ValueError(f"uuid_b {uuid_b!r} not found")
 
-    a_parent = a_row[1]  # may be None if A is root
-    root_name = a_row[3]
+        a_parent = a_row[1]  # may be None if A is root
+        root_name = a_row[3]
 
-    # B takes A's former parent slot; A becomes B's child
-    con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (a_parent, uuid_b))
-    con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (uuid_b, uuid_a))
+        # B takes A's former parent slot; A becomes B's child
+        con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (a_parent, uuid_b))
+        con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (uuid_b, uuid_a))
 
-    if a_parent is None:
-        # B is now the root: cascade root_uuid = B.uuid to entire chain via BFS from B
-        new_root_uuid = uuid_b
-        queue = [uuid_b]
-        all_nodes = []
-        while queue:
-            cur = queue.pop()
-            all_nodes.append(cur)
-            for (cid,) in con.execute("SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)).fetchall():
-                queue.append(cid)
-        con.executemany(
-            "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
-            [(new_root_uuid, root_name, uid) for uid in all_nodes]
-        )
-        to_rewrite = all_nodes
-    else:
-        # Root unchanged — only A and B's parent pointers changed
-        to_rewrite = [uuid_a, uuid_b]
+        if a_parent is None:
+            # B is now the root: cascade root_uuid = B.uuid to entire chain via BFS from B
+            new_root_uuid = uuid_b
+            queue = [uuid_b]
+            all_nodes = []
+            while queue:
+                cur = queue.pop()
+                all_nodes.append(cur)
+                for (cid,) in con.execute("SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)).fetchall():
+                    queue.append(cid)
+            con.executemany(
+                "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
+                [(new_root_uuid, root_name, uid) for uid in all_nodes]
+            )
+            to_rewrite = all_nodes
+        else:
+            # Root unchanged — only A and B's parent pointers changed
+            to_rewrite = [uuid_a, uuid_b]
 
-    # Write all sidecars before the single commit
-    for uid in to_rewrite:
-        row = _get(uid)
-        if not row:
-            continue
-        sidecar_path = Path(row[5]).with_suffix(".json")
-        if sidecar_path.exists():
-            try:
-                meta = json.loads(sidecar_path.read_text())
+        # Write all sidecars before the single commit
+        for uid in to_rewrite:
+            row = _get(uid)
+            if not row:
+                continue
+
+            def _mutate(meta, row=row):
                 meta["parent_uuid"] = row[1]
                 meta["root_uuid"] = row[2]
                 meta["root_name"] = row[3]
-                sidecar_path.write_text(json.dumps(meta, indent=2))
-            except Exception as e:
-                print(f"[image_manager] swap_adjacent: could not rewrite sidecar {sidecar_path}: {e}")
 
-    con.commit()
-    con.close()
+            _update_sidecar(Path(row[5]), _mutate, log_prefix="swap_adjacent")
+
+        con.commit()
 
 
 def fork_chain(img_uuid: str, target_root_name: str, db_path: Path, managed_root: Path) -> dict:
@@ -746,68 +743,129 @@ def fork_chain(img_uuid: str, target_root_name: str, db_path: Path, managed_root
     Updates both DB and sidecar JSONs.
     Raises ValueError if target matches current chain or a cycle is detected.
     """
-    con = sqlite3.connect(db_path)
+    with _db_connection(db_path) as con:
 
-    def _get(uid):
-        return con.execute(
-            "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
-            (uid,)
-        ).fetchone()
+        def _get(uid):
+            return con.execute(
+                "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
+                (uid,)
+            ).fetchone()
 
-    row = _get(img_uuid)
-    if not row:
-        con.close()
-        raise ValueError(f"uuid {img_uuid!r} not found")
+        row = _get(img_uuid)
+        if not row:
+            raise ValueError(f"uuid {img_uuid!r} not found")
 
-    if row[3] == target_root_name:
-        con.close()
-        raise ValueError(f"image is already in chain {target_root_name!r}")
+        if row[3] == target_root_name:
+            raise ValueError(f"image is already in chain {target_root_name!r}")
 
-    # Collect forked image + all descendants via BFS
-    to_update = [img_uuid]
-    queue = [img_uuid]
-    while queue:
-        cur = queue.pop()
-        for (cid,) in con.execute("SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)).fetchall():
-            to_update.append(cid)
-            queue.append(cid)
+        # Collect forked image + all descendants via BFS
+        to_update = [img_uuid]
+        queue = [img_uuid]
+        while queue:
+            cur = queue.pop()
+            for (cid,) in con.execute("SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)).fetchall():
+                to_update.append(cid)
+                queue.append(cid)
 
-    # Cycle check: target chain must not already exist as a descendant of img_uuid
-    descendant_set = set(to_update[1:])
-    for uid in descendant_set:
-        r = _get(uid)
-        if r and r[3] == target_root_name and r[2] == uid:
-            con.close()
-            raise ValueError(f"cycle detected: {target_root_name!r} is a descendant chain of the forked image")
+        # Cycle check: target chain must not already exist as a descendant of img_uuid
+        descendant_set = set(to_update[1:])
+        for uid in descendant_set:
+            r = _get(uid)
+            if r and r[3] == target_root_name and r[2] == uid:
+                raise ValueError(f"cycle detected: {target_root_name!r} is a descendant chain of the forked image")
 
-    new_root_uuid = img_uuid
+        new_root_uuid = img_uuid
 
-    for uid in to_update:
-        con.execute(
-            "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
-            (new_root_uuid, target_root_name, uid)
-        )
+        for uid in to_update:
+            con.execute(
+                "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
+                (new_root_uuid, target_root_name, uid)
+            )
 
-    # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
-    for uid in to_update:
-        r = _get(uid)
-        if not r:
-            continue
-        sidecar_path = Path(r[5]).with_suffix(".json")
-        if sidecar_path.exists():
-            try:
-                meta = json.loads(sidecar_path.read_text())
+        # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
+        for uid in to_update:
+            r = _get(uid)
+            if not r:
+                continue
+
+            def _mutate(meta):
                 meta["root_uuid"] = new_root_uuid
                 meta["root_name"] = target_root_name
-                sidecar_path.write_text(json.dumps(meta, indent=2))
-            except Exception as e:
-                print(f"[image_manager] fork_chain: could not rewrite sidecar {sidecar_path}: {e}")
 
-    con.commit()
-    con.close()
+            _update_sidecar(Path(r[5]), _mutate, log_prefix="fork_chain")
+
+        con.commit()
     return {
         "forked_count": len(to_update),
         "new_root_uuid": new_root_uuid,
+        "root_name": target_root_name,
+    }
+
+
+def unfork_chain(img_uuid: str, db_path: Path, managed_root: Path) -> dict:
+    """
+    Rejoin a forked chain root (and its same-chain descendants) back to the
+    origin chain of its cross-chain parent. Inverse of fork_chain.
+    Raises ValueError if img_uuid is not a genuine forked chain root.
+    """
+    with _db_connection(db_path) as con:
+
+        def _get(uid):
+            return con.execute(
+                "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
+                (uid,)
+            ).fetchone()
+
+        row = _get(img_uuid)
+        if not row:
+            raise ValueError(f"uuid {img_uuid!r} not found")
+
+        _, parent_uuid, root_uuid, _, _, _ = row
+        if root_uuid != img_uuid:
+            raise ValueError(f"image {img_uuid!r} is not a chain root")
+        if not parent_uuid:
+            raise ValueError(f"image {img_uuid!r} has no parent to rejoin")
+
+        parent_row = _get(parent_uuid)
+        if not parent_row:
+            raise ValueError(f"parent {parent_uuid!r} not found")
+        target_root_uuid, target_root_name = parent_row[2], parent_row[3]
+        if target_root_uuid == img_uuid:
+            raise ValueError(f"image {img_uuid!r} has no cross-chain parent to rejoin")
+
+        # Collect forked root + all same-chain descendants via BFS
+        to_update = [img_uuid]
+        queue = [img_uuid]
+        while queue:
+            cur = queue.pop()
+            for (cid,) in con.execute(
+                "SELECT uuid FROM images WHERE parent_uuid = ? AND root_uuid = ?", (cur, img_uuid)
+            ).fetchall():
+                to_update.append(cid)
+                queue.append(cid)
+
+        for uid in to_update:
+            con.execute(
+                "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
+                (target_root_uuid, target_root_name, uid)
+            )
+
+        # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
+        for uid in to_update:
+            r = _get(uid)
+            if not r:
+                continue
+
+            def _mutate(meta):
+                meta["root_uuid"] = target_root_uuid
+                meta["root_name"] = target_root_name
+
+            _update_sidecar(Path(r[5]), _mutate, log_prefix="unfork_chain")
+
+        con.commit()
+    return {
+        "unforked_count": len(to_update),
+        "root_uuid": target_root_uuid,
         "root_name": target_root_name,
     }
 
@@ -831,9 +889,8 @@ def import_folder(source_path: Path, managed_root: Path, db_path: Path):
 
     imported = 0
     skipped = 0
-    con = sqlite3.connect(db_path)
 
-    try:
+    with _db_connection(db_path) as con:
         for img_path in image_files:
             rel = img_path.relative_to(source_path)
             parts = rel.parts
@@ -879,8 +936,6 @@ def import_folder(source_path: Path, managed_root: Path, db_path: Path):
             con.commit()
             imported += 1
             yield ('ok', str(rel))
-    finally:
-        con.close()
 
     yield ('done', f"imported: {imported}, skipped: {skipped}")
 
@@ -890,8 +945,7 @@ def move_chains(root_uuids: list, target_folder: str, db_path: Path, managed_roo
     if not target_folder or not target_folder.strip():
         raise ValueError("target_folder must not be empty")
     target_folder = target_folder.strip()
-    con = sqlite3.connect(db_path)
-    try:
+    with _db_connection(db_path) as con:
         moved = 0
         for root_uuid in root_uuids:
             rows = con.execute(
@@ -910,16 +964,13 @@ def move_chains(root_uuids: list, target_folder: str, db_path: Path, managed_roo
             )
             moved += len(rows)
         con.commit()
-    finally:
-        con.close()
     return {"moved": moved, "target_folder": target_folder}
 
 
 def delete_images(uuids: list, db_path: Path) -> dict:
     """Delete images by UUID: removes files, sidecars, DB records. Orphans direct children."""
-    con = sqlite3.connect(db_path)
     deleted = 0
-    try:
+    with _db_connection(db_path) as con:
         for img_uuid in uuids:
             row = con.execute(
                 "SELECT abs_path, root_name FROM images WHERE uuid = ?", (img_uuid,)
@@ -954,15 +1005,11 @@ def delete_images(uuids: list, db_path: Path) -> dict:
                         (child_uuid, desc_uuid)
                     )
                 # Update sidecar for the direct child
-                child_sidecar = Path(child_abs).with_suffix(".json")
-                if child_sidecar.exists():
-                    try:
-                        meta = json.loads(child_sidecar.read_text())
-                        meta["parent_uuid"] = None
-                        meta["root_uuid"] = child_uuid
-                        child_sidecar.write_text(json.dumps(meta, indent=2))
-                    except Exception:
-                        pass
+                def _mutate(meta, child_uuid=child_uuid):
+                    meta["parent_uuid"] = None
+                    meta["root_uuid"] = child_uuid
+
+                _update_sidecar(Path(child_abs), _mutate)
             con.execute("DELETE FROM images WHERE uuid = ?", (img_uuid,))
             if abs_path.exists():
                 abs_path.unlink()
@@ -970,8 +1017,6 @@ def delete_images(uuids: list, db_path: Path) -> dict:
                 sidecar.unlink()
             deleted += 1
         con.commit()
-    finally:
-        con.close()
     return {"deleted": deleted}
 
 
@@ -984,8 +1029,7 @@ def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Pat
     if new_name == old_name:
         raise ValueError("new_name must differ from old_name")
 
-    con = sqlite3.connect(db_path)
-    try:
+    with _db_connection(db_path) as con:
         # Check old_name exists
         count = con.execute(
             "SELECT COUNT(*) FROM images WHERE root_name = ?", (old_name,)
@@ -1029,8 +1073,6 @@ def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Pat
             "UPDATE images SET root_name = ? WHERE root_name = ?", (new_name, old_name)
         )
         con.commit()
-    finally:
-        con.close()
 
     return {"renamed": count, "old_name": old_name, "new_name": new_name}
 
@@ -1038,8 +1080,7 @@ def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Pat
 def delete_folder(root_name: str, db_path: Path, dry_run: bool = False) -> dict:
     """Delete all images with root_name. With dry_run=True, returns count without deleting.
     Raises ValueError if folder not found."""
-    con = sqlite3.connect(db_path)
-    try:
+    with _db_connection(db_path) as con:
         rows = con.execute(
             "SELECT uuid, abs_path FROM images WHERE root_name = ?", (root_name,)
         ).fetchall()
@@ -1058,8 +1099,6 @@ def delete_folder(root_name: str, db_path: Path, dry_run: bool = False) -> dict:
             if sidecar.exists():
                 sidecar.unlink()
         con.commit()
-    finally:
-        con.close()
 
     return {"deleted": count, "root_name": root_name}
 
@@ -1070,17 +1109,14 @@ def unlink_parent(child_uuid: str, db_path: Path, managed_root: Path) -> dict:
     descendants cascade to the new root_uuid/root_name. Updates DB and sidecars.
     Raises ValueError if child_uuid is not found or has no parent.
     """
-    con = sqlite3.connect(db_path)
-    try:
+    with _db_connection(db_path) as con:
         row = con.execute(
             "SELECT uuid, parent_uuid, root_uuid, root_name, filename, abs_path FROM images WHERE uuid = ?",
             (child_uuid,)
         ).fetchone()
         if not row:
-            con.close()
             raise ValueError(f"child uuid {child_uuid!r} not found")
         if row[1] is None:
-            con.close()
             raise ValueError(f"child uuid {child_uuid!r} has no parent (already a root)")
 
         new_root_uuid = child_uuid
@@ -1113,21 +1149,16 @@ def unlink_parent(child_uuid: str, db_path: Path, managed_root: Path) -> dict:
             ).fetchone()
             if not r:
                 continue
-            sidecar_path = Path(r[0]).with_suffix(".json")
-            if sidecar_path.exists():
-                try:
-                    meta = json.loads(sidecar_path.read_text())
-                    if uid == child_uuid:
-                        meta["parent_uuid"] = None
-                    meta["root_uuid"] = new_root_uuid
-                    meta["root_name"] = new_root_name
-                    sidecar_path.write_text(json.dumps(meta, indent=2))
-                except Exception as e:
-                    print(f"[image_manager] unlink_parent: could not rewrite sidecar {sidecar_path}: {e}")
+
+            def _mutate(meta, uid=uid):
+                if uid == child_uuid:
+                    meta["parent_uuid"] = None
+                meta["root_uuid"] = new_root_uuid
+                meta["root_name"] = new_root_name
+
+            _update_sidecar(Path(r[0]), _mutate, log_prefix="unlink_parent")
 
         con.commit()
-    finally:
-        con.close()
 
     return {
         "child_uuid": child_uuid,

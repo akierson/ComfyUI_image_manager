@@ -11,3 +11,8 @@ Repository = "https://github.com/akierson/ComfyUI_image_manager"
 [tool.comfy]
 PublisherId = "akierson"
 DisplayName = "ComfyUI Image Manager"
+
+[tool.pytest.ini_options]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--import-mode=importlib"

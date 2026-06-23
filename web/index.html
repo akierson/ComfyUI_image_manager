@@ -79,7 +79,18 @@
     .card { background: var(--im-bg-card); border-radius: 8px; overflow: hidden; cursor: pointer; transition: transform 0.15s; position: relative; }
     .card:hover { transform: scale(1.02); }
     .card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #333; }
+    .im-decode-failed { outline: 2px dashed var(--im-text-muted); outline-offset: -2px; opacity: 0.5; }
     .card-body { padding: 8px 10px; }
+    .orphan-match-strip { margin-top: 6px; display: flex; gap: 4px; }
+    .orphan-match-strip img { width: 36px; height: 36px; object-fit: cover; border-radius: 3px; border: 1px solid var(--im-border, #444); }
+    .orphan-match-candidate { position: relative; cursor: pointer; }
+    .orphan-match-candidate:hover img { border-color: var(--im-selected-border); }
+    .orphan-match-score {
+      position: absolute; bottom: 1px; right: 1px;
+      font-size: 9px; line-height: 1; padding: 1px 3px;
+      background: var(--im-bg-elevated); color: var(--im-text-muted);
+      border-radius: 2px;
+    }
     .card-name { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-tip { font-size: 0.72rem; color: var(--im-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
     .empty { color: var(--im-text-dim); text-align: center; padding: 60px 0; }
@@ -499,6 +510,7 @@
         <option value="name-desc">Name Z→A</option>
         <option value="gen-asc">Gen ↑</option>
         <option value="gen-desc">Gen ↓</option>
+        <option value="best-match">Best Match</option>
       </select>
       <button id="filmstrip-btn" class="toolbar-btn" onclick="toggleFilmstripMode()">Filmstrip</button>
       <button id="cluster-btn" class="toolbar-btn" onclick="toggleClusterMode()">Cluster</button>
@@ -655,6 +667,7 @@
     <div class="ctx-item" onclick="_ctxLink()">Link selected to…</div>
     <div class="ctx-item" onclick="_ctxSendToComfy()">Send to Comfy</div>
     <div class="ctx-item" onclick="_ctxFork()">Fork chain</div>
+    <div class="ctx-item" id="ctx-unfork-item" onclick="_ctxUnfork()">Unfork</div>
     <div class="ctx-item" onclick="_ctxMove()">Move to folder</div>
     <div class="ctx-item" id="ctx-unlink-item" onclick="_ctxUnlinkParent()">Unlink parent</div>
     <div class="ctx-separator"></div>
@@ -685,6 +698,21 @@
             <span>0.1×</span><span>10×</span>
           </div>
           <div class="settings-hint">Lower = fewer, broader groups · Higher = more, tighter groups</div>
+        </div>
+      </div>
+      <div>
+        <div class="settings-section-title">Orphan Matching</div>
+        <div class="settings-row">
+          <label>
+            Match Threshold
+            <span id="settings-match-threshold-readout">0.30</span>
+          </label>
+          <input type="range" id="settings-match-threshold" min="0" max="100" step="1" value="30"
+            oninput="onMatchThresholdInput(this.value)">
+          <div class="settings-range-labels">
+            <span>0</span><span>1</span>
+          </div>
+          <div class="settings-hint">Minimum similarity score for a Match Candidate to be shown.</div>
         </div>
       </div>
       <div>
@@ -749,6 +777,7 @@
     </div>
   </div>
 
+  <script src="./js/tiff-pool.js"></script>
   <script>
     // Apply display settings immediately to avoid flash
     if (localStorage.getItem('imageManager.hideGenBadges') === 'true')
@@ -799,6 +828,25 @@
     let _treeConfirmNo = null;
     window._treeUndoCalls = 0;
 
+    function _attachPointerDrag(el, { onStart, onMove, onEnd }) {
+      el.addEventListener('pointerdown', e => {
+        if (onStart(e) === false) return;
+        el.setPointerCapture(e.pointerId);
+
+        const move = ev => onMove(ev);
+        const end = ev => {
+          el.removeEventListener('pointermove', move);
+          el.removeEventListener('pointerup', end);
+          el.removeEventListener('pointercancel', end);
+          onEnd(ev);
+        };
+
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+      });
+    }
+
     function _applyTreeTransform() {
       const vp = document.getElementById('tree-viewport');
       if (vp) vp.setAttribute('transform', `translate(${window._treePanX},${window._treePanY}) scale(${window._treeScale})`);
@@ -814,28 +862,24 @@
     function _initTreePanZoom(svg) {
       if (svg._panZoomInit) return;
       svg._panZoomInit = true;
-      let dragging = false, lastX = 0, lastY = 0;
+      let lastX = 0, lastY = 0;
 
-      svg.addEventListener('pointerdown', e => {
-        if (e.target !== svg && e.target.id !== 'tree-viewport') return;
-        dragging = true;
-        lastX = e.clientX;
-        lastY = e.clientY;
-        svg.setPointerCapture(e.pointerId);
-        e.preventDefault();
+      _attachPointerDrag(svg, {
+        onStart: e => {
+          if (e.target !== svg && e.target.id !== 'tree-viewport') return false;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          e.preventDefault();
+        },
+        onMove: e => {
+          window._treePanX += e.clientX - lastX;
+          window._treePanY += e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          _applyTreeTransform();
+        },
+        onEnd: () => {}
       });
-
-      svg.addEventListener('pointermove', e => {
-        if (!dragging) return;
-        window._treePanX += e.clientX - lastX;
-        window._treePanY += e.clientY - lastY;
-        lastX = e.clientX;
-        lastY = e.clientY;
-        _applyTreeTransform();
-      });
-
-      svg.addEventListener('pointerup', () => { dragging = false; });
-      svg.addEventListener('pointercancel', () => { dragging = false; });
 
       svg.addEventListener('wheel', e => {
         e.preventDefault();
@@ -910,8 +954,8 @@
 
       const vp = document.createElementNS(SVG_NS, 'g');
       vp.setAttribute('id', 'tree-viewport');
-      _applyTreeTransform();
       svg.appendChild(vp);
+      _applyTreeTransform();
 
       const { nodes, edges } = layoutTree(data);
 
@@ -959,11 +1003,12 @@
         g.appendChild(rect);
 
         const img = document.createElementNS(SVG_NS, 'image');
-        img.setAttribute('href', `/image-manager/api/image/${node.uuid}`);
+        img.dataset.imUuid = node.uuid;
         img.setAttribute('x', (NODE_W - 64) / 2); img.setAttribute('y', '4');
         img.setAttribute('width', '64'); img.setAttribute('height', '64');
         img.style.cursor = 'pointer';
         g.appendChild(img);
+        observeLazyImage(img);
 
         const fname = (node.filename || '').split('/').pop().replace(/\.[^.]+$/, '');
         const nameText = document.createElementNS(SVG_NS, 'text');
@@ -978,7 +1023,7 @@
         if (node.cross_chain) {
           g.style.opacity = '0.55';
           g.style.cursor = 'pointer';
-          g.onclick = () => openTree(node.uuid, node.root_name);
+          g.onclick = () => openTree(node.uuid, node.root_name, node.uuid);
         } else {
           img.onclick = (e) => { e._imgClick = true; openLightbox(node.uuid, node.filename); };
           const titleEl = document.createElementNS(SVG_NS, 'title');
@@ -1072,12 +1117,25 @@
         vp.appendChild(ghost);
 
         const thumb = document.createElementNS(SVG_NS, 'image');
-        thumb.setAttribute('href', `/image-manager/api/image/${data.parent_uuid}`);
+        thumb.dataset.imUuid = data.parent_uuid;
         thumb.setAttribute('x', rx - 20); thumb.setAttribute('y', ry - GHOST_H - 40);
         thumb.setAttribute('width', '40'); thumb.setAttribute('height', '40');
         thumb.style.opacity = '0.5';
-        thumb.setAttribute('pointer-events', 'none');
+        thumb.style.cursor = 'pointer';
+        thumb.addEventListener('mouseover', () => { thumb.style.opacity = '0.9'; });
+        thumb.addEventListener('mouseout', () => { thumb.style.opacity = '0.5'; });
+        thumb.addEventListener('click', async () => {
+          let rootUuid = data.parent_root_uuid;
+          let rootName = data.parent_root_name;
+          if (!rootUuid) {
+            const meta = await fetch(`/image-manager/api/metadata/${data.parent_uuid}`).then(r => r.json());
+            rootUuid = meta.root_uuid;
+            rootName = meta.root_name;
+          }
+          openTree(rootUuid, rootName, data.parent_uuid);
+        });
         vp.appendChild(thumb);
+        observeLazyImage(thumb);
       }
 
       _initTreePanZoom(svg);
@@ -1236,49 +1294,47 @@
     }
 
     function _attachPortDrag(circle, portType, nodeUuid, nodeParentUuid, nodeChildren) {
-      circle.addEventListener('pointerdown', e => {
-        e.stopPropagation();
-        e.preventDefault();
-        circle.setPointerCapture(e.pointerId);
+      let line;
 
-        const svg = document.getElementById('tree-svg');
-        const vp = document.getElementById('tree-viewport');
-        const sp = _clientToViewport(svg, e.clientX, e.clientY);
+      _attachPointerDrag(circle, {
+        onStart: e => {
+          e.stopPropagation();
+          e.preventDefault();
 
-        const line = document.createElementNS(SVG_NS, 'line');
-        line.setAttribute('id', 'drag-edge');
-        line.setAttribute('stroke', getComputedStyle(document.body).getPropertyValue('--im-text').trim());
-        line.setAttribute('stroke-width', '2');
-        line.setAttribute('stroke-dasharray', '6,3');
-        line.setAttribute('pointer-events', 'none');
-        line.setAttribute('x1', sp.x); line.setAttribute('y1', sp.y);
-        line.setAttribute('x2', sp.x); line.setAttribute('y2', sp.y);
-        vp.appendChild(line);
+          const svg = document.getElementById('tree-svg');
+          const vp = document.getElementById('tree-viewport');
+          const sp = _clientToViewport(svg, e.clientX, e.clientY);
 
-        const invalidSet = portType === 'parent'
-          ? _treeDescendantSet(nodeUuid)
-          : new Set([nodeUuid]);
+          line = document.createElementNS(SVG_NS, 'line');
+          line.setAttribute('id', 'drag-edge');
+          line.setAttribute('stroke', getComputedStyle(document.body).getPropertyValue('--im-text').trim());
+          line.setAttribute('stroke-width', '2');
+          line.setAttribute('stroke-dasharray', '6,3');
+          line.setAttribute('pointer-events', 'none');
+          line.setAttribute('x1', sp.x); line.setAttribute('y1', sp.y);
+          line.setAttribute('x2', sp.x); line.setAttribute('y2', sp.y);
+          vp.appendChild(line);
 
-        _portDrag = {
-          portType, nodeUuid, origParentUuid: nodeParentUuid, invalidSet,
-          childUuids: (nodeChildren || []).filter(c => !c.cross_chain).map(c => c.uuid),
-          dragEdge: line
-        };
+          const invalidSet = portType === 'parent'
+            ? _treeDescendantSet(nodeUuid)
+            : new Set([nodeUuid]);
 
-        _updatePortDragHighlights(null);
+          _portDrag = {
+            portType, nodeUuid, origParentUuid: nodeParentUuid, invalidSet,
+            childUuids: (nodeChildren || []).filter(c => !c.cross_chain).map(c => c.uuid),
+            dragEdge: line
+          };
 
-        const onMove = ev => {
+          _updatePortDragHighlights(null);
+        },
+        onMove: ev => {
+          const svg = document.getElementById('tree-svg');
           const sp2 = _clientToViewport(svg, ev.clientX, ev.clientY);
           line.setAttribute('x2', sp2.x); line.setAttribute('y2', sp2.y);
           const nodeG = _treeNodeFromPoint(ev.clientX, ev.clientY);
           _updatePortDragHighlights(nodeG ? nodeG.dataset.uuid : null);
-        };
-
-        const onUp = ev => {
-          circle.removeEventListener('pointermove', onMove);
-          circle.removeEventListener('pointerup', onUp);
-          circle.removeEventListener('pointercancel', onUp);
-
+        },
+        onEnd: ev => {
           const nodeG = _treeNodeFromPoint(ev.clientX, ev.clientY);
           const targetUuid = nodeG ? nodeG.dataset.uuid : null;
           const drag = _portDrag;
@@ -1292,11 +1348,7 @@
               _confirmChildDrop(drag.childUuids, targetUuid);
             }
           }
-        };
-
-        circle.addEventListener('pointermove', onMove);
-        circle.addEventListener('pointerup', onUp);
-        circle.addEventListener('pointercancel', onUp);
+        }
       });
     }
 
@@ -1386,7 +1438,19 @@
       document.getElementById('lb-nav-prev').disabled = _lbNavIdx === 0;
       document.getElementById('lb-nav-next').disabled = _lbNavIdx === _lbNavList.length - 1;
 
-      document.getElementById('lightbox-img').src = `/image-manager/api/image/${uuid}`;
+      const lbImg = document.getElementById('lightbox-img');
+      lbImg.classList.remove('im-decode-failed');
+      lbImg.removeAttribute('title');
+      resolveImageSrc(uuid).then(result => {
+        if (_lbUuid !== uuid) return; // navigated away before decode finished
+        if (result === window.TIFF_DECODE_FAILED) {
+          lbImg.src = '';
+          lbImg.classList.add('im-decode-failed');
+          lbImg.setAttribute('title', 'Failed to decode image');
+        } else {
+          lbImg.src = result;
+        }
+      });
       document.getElementById('lb-send').onclick = (e) => sendToComfy(uuid, e.currentTarget);
       const lineageRoot = rootUuid || uuid;
       document.getElementById('lb-lineage').onclick = () => { closeLightbox(); openTree(lineageRoot, name, uuid); };
@@ -1773,7 +1837,7 @@
         _cardData[img.uuid] = {lbUuid: img.latest_uuid, name: img.root_name, lbRoot: img.uuid, hasParent: !!img.parent_uuid};
         return `
                 <div class="card" data-uuid="${img.uuid}">
-                  <img src="/image-manager/api/image/${img.latest_uuid}" loading="lazy" alt="${escHtml(img.root_name)}">
+                  <img data-im-uuid="${img.latest_uuid}" loading="lazy" alt="${escHtml(img.root_name)}">
                   <div class="card-body">
                     <div class="card-name">${img.root_name}</div>
                     ${img.latest_filename ? `<div class="card-tip">${img.latest_filename}</div>` : ''}
@@ -1809,6 +1873,7 @@
           `;
         }).join('');
       document.getElementById('content').innerHTML = html;
+      observeLazyImages(document.getElementById('content'));
     }
 
     async function rebuildIndex() {
@@ -1862,6 +1927,9 @@
     let _orphanMode = false;
     let _searchQuery = '';
     let _searchDebounce = null;
+    let _orphanMatches = {};
+    let _orphanMatchesFetched = false;
+    let _userPickedSort = false;
 
     function _sortImages(imgs, sort) {
       sort = sort || localStorage.getItem('imageManager.flatSort') || 'date-desc';
@@ -1870,8 +1938,29 @@
         case 'date-asc':  copy.sort((a, b) => a.created_at.localeCompare(b.created_at)); break;
         case 'name-asc':  copy.sort((a, b) => a.filename.localeCompare(b.filename)); break;
         case 'name-desc': copy.sort((a, b) => b.filename.localeCompare(a.filename)); break;
-        case 'gen-asc':   copy.sort((a, b) => a.generation - b.generation); break;
-        case 'gen-desc':  copy.sort((a, b) => b.generation - a.generation); break;
+        case 'best-match':
+          copy.sort((a, b) => {
+            const aScore = _orphanMatches[a.uuid] ? _orphanMatches[a.uuid][0].score : null;
+            const bScore = _orphanMatches[b.uuid] ? _orphanMatches[b.uuid][0].score : null;
+            if (aScore == null && bScore == null) return b.created_at.localeCompare(a.created_at);
+            if (aScore == null) return 1;
+            if (bScore == null) return -1;
+            return bScore - aScore;
+          });
+          break;
+        case 'gen-asc':
+          copy.sort((a, b) => {
+            if (a.orphan !== b.orphan) return a.orphan ? -1 : 1;
+            return a.generation - b.generation;
+          });
+          break;
+        case 'gen-desc':
+          copy.sort((a, b) => {
+            const aKey = a.orphan ? 0.5 : a.generation;
+            const bKey = b.orphan ? 0.5 : b.generation;
+            return bKey - aKey;
+          });
+          break;
         default:          copy.sort((a, b) => b.created_at.localeCompare(a.created_at)); break;
       }
       return copy;
@@ -1880,6 +1969,7 @@
     const _sortSelect = document.getElementById('sort-select');
     _sortSelect.value = localStorage.getItem('imageManager.flatSort') || 'date-desc';
     _sortSelect.addEventListener('change', function() {
+      _userPickedSort = true;
       localStorage.setItem('imageManager.flatSort', this.value);
       _dispatchView();
     });
@@ -1925,7 +2015,7 @@
         _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, hasParent: !!img.parent_uuid};
         return `
           <div class="card" data-uuid="${img.uuid}">
-            <img src="/image-manager/api/image/${img.uuid}" loading="lazy" alt="${escHtml(stem)}">
+            <img data-im-uuid="${img.uuid}" loading="lazy" alt="${escHtml(stem)}">
             <div class="card-body">
               <div class="card-name">${escHtml(img.root_name)}</div>
               <div style="font-size:0.7rem;color:var(--im-text-muted);margin-bottom:2px">${escHtml(stem)}</div>
@@ -1943,6 +2033,7 @@
           </div>`;
       };
       content.innerHTML = `<div class="grid">${images.map(cardHtml).join('')}</div>`;
+      observeLazyImages(content);
     }
 
     function exitSearchMode() {
@@ -2092,6 +2183,11 @@
     function cancelPickParentConfirm() {
       _pendingParentUuid = null;
       document.getElementById('pick-parent-confirm').style.display = 'none';
+      if (_orphanMatchFlow) {
+        _orphanMatchFlow = false;
+        clearSelection();
+        return;
+      }
       document.getElementById('pick-parent-message').style.display = '';
       document.getElementById('pick-parent-cancel-btn').style.display = '';
     }
@@ -2149,6 +2245,11 @@
       if (unlinkItem) {
         const hasParent = _cardData[uuid]?.hasParent;
         unlinkItem.classList.toggle('ctx-item-disabled', !hasParent);
+      }
+      const unforkItem = document.getElementById('ctx-unfork-item');
+      if (unforkItem) {
+        const isForkedRoot = _cardData[uuid]?.is_forked_root;
+        unforkItem.classList.toggle('ctx-item-disabled', !isForkedRoot);
       }
     }
 
@@ -2226,6 +2327,29 @@
         _dispatchView();
       } catch (e) {
         showToast('Unlink failed', true);
+      }
+    }
+
+    async function _ctxUnfork() {
+      const uuid = _ctxUuid;
+      _hideContextMenu();
+      try {
+        const resp = await fetch(`/image-manager/api/unfork/${uuid}`, {
+          method: 'POST',
+        });
+        if (!resp.ok) {
+          const msg = resp.headers.get('content-type')?.includes('json')
+            ? (await resp.json()).message || 'Unfork failed'
+            : await resp.text();
+          showToast(msg || 'Unfork failed', true);
+          return;
+        }
+        const data = await resp.json();
+        showToast(`Rejoined "${data.root_name}"`, false);
+        loadSidebar();
+        _dispatchView();
+      } catch (e) {
+        showToast('Unfork failed', true);
       }
     }
 
@@ -2390,13 +2514,13 @@
       }
       const cardHtml = img => {
         const stem = img.filename.split('/').pop().replace(/\.[^.]+$/, '');
-        _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, hasParent: !!img.parent_uuid, generation: img.generation, orphan: img.orphan};
+        _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, hasParent: !!img.parent_uuid, generation: img.generation, orphan: img.orphan, is_forked_root: !!img.is_forked_root};
         const borderStyle = img.orphan ? '' : `border: 3px solid ${chainColor(img.root_uuid)};`;
         const genBadge = img.orphan ? '' : `<span class="gen-badge">G${img.generation}</span>`;
         return `
           <div class="card" data-uuid="${img.uuid}" style="${borderStyle}">
             <div style="position:relative">
-              <img src="/image-manager/api/image/${img.uuid}" loading="lazy" alt="${stem}">
+              <img data-im-uuid="${img.uuid}" loading="lazy" alt="${stem}">
               ${genBadge}
             </div>
             <div class="card-body">
@@ -2415,7 +2539,8 @@
             </div>
           </div>`;
       };
-      const sort = localStorage.getItem('imageManager.flatSort') || 'date-desc';
+      let sort = localStorage.getItem('imageManager.flatSort') || 'date-desc';
+      if (_orphanMode && !_userPickedSort) sort = 'best-match';
       const sorted = _sortImages(images, sort);
       let html;
       if (sort === 'date-desc' || sort === 'date-asc') {
@@ -2437,6 +2562,7 @@
         html = `<div class="grid">${sorted.map(cardHtml).join('')}</div>`;
       }
       content.innerHTML = html;
+      observeLazyImages(content);
     }
 
     // ── Filmstrip mode ───────────────────────────────────────────────
@@ -2488,9 +2614,9 @@
       const stemOf = name => name.replace(/\.[^.]+$/, '');
       const renderStripRow = strip => {
         const thumbHtml = strip.images.map((img, i) => {
-          _cardData[img.uuid] = {lbUuid: img.uuid, name: strip.root_name, lbRoot: strip.leaf_uuid, hasParent: false};
+          _cardData[img.uuid] = {lbUuid: img.uuid, name: strip.root_name, lbRoot: strip.leaf_uuid, hasParent: false, is_forked_root: !!img.is_forked_root};
           return `<div class="filmstrip-thumb${i === 0 ? ' chain-tip' : ''}" data-uuid="${img.uuid}">
-            <img src="/image-manager/api/image/${img.uuid}" loading="lazy" alt="${strip.root_name}">
+            <img data-im-uuid="${img.uuid}" loading="lazy" alt="${strip.root_name}">
           </div>`;
         }).join('');
         return `
@@ -2515,6 +2641,7 @@
           </div>
         `).join('');
       content.innerHTML = html;
+      observeLazyImages(content);
     }
 
     // ── Cluster mode ────────────────────────────────────────────────
@@ -2626,7 +2753,7 @@
               return `
                 <div class="card" data-uuid="${item.uuid}" style="${borderStyle}">
                   ${badge}
-                  <img src="/image-manager/api/image/${item.uuid}" loading="lazy" alt="${escHtml(rootName)}">
+                  <img data-im-uuid="${item.uuid}" loading="lazy" alt="${escHtml(rootName)}">
                   <div class="card-body">
                     <div class="card-name">${rootName}</div>
                     <div class="card-tip">${shortName}</div>
@@ -2654,6 +2781,7 @@
             `;
           }).join('');
         content.innerHTML = html;
+        observeLazyImages(content);
       } catch (e) {
         progressEl.style.display = 'none';
         btn.classList.remove('active');
@@ -2730,12 +2858,84 @@
       }
       _flatMode = true;
       _orphanMode = true;
+      _orphanMatchesFetched = false;
       document.getElementById('flat-btn').classList.add('active');
       document.getElementById('flat-btn').textContent = 'Flat ✓';
       _showSortSelect();
       document.getElementById('orphan-btn').classList.add('active');
       document.getElementById('orphan-btn').textContent = 'Orphans ✓';
+      if (!_userPickedSort) _sortSelect.value = 'best-match';
+      await _loadOrphanMatches(); // fetches scores so renderFlat can sort by best-match
       await renderFlat();
+      await _loadOrphanMatches(); // cards now exist; attaches the candidate strips
+    }
+
+    async function _loadOrphanMatches() {
+      if (!_orphanMode) return;
+      if (!_orphanMatchesFetched) {
+        try {
+          const threshold = localStorage.getItem('imageManager.matchThreshold') || '0.3';
+          const resp = await fetch('/image-manager/api/orphan-matches?threshold=' + encodeURIComponent(threshold));
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = '';
+          let matches = {};
+          while (true) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, {stream: true});
+            const chunks = buf.split('\n\n');
+            buf = chunks.pop();
+            for (const chunk of chunks) {
+              if (!chunk.startsWith('data:')) continue;
+              const ev = JSON.parse(chunk.slice(5).trim());
+              if (ev.status === 'done') matches = ev.matches;
+            }
+          }
+          _orphanMatches = matches;
+        } catch (e) {
+          _orphanMatches = {};
+        }
+        _orphanMatchesFetched = true;
+      }
+      if (!_orphanMode) return;
+      for (const [orphanUuid, candidates] of Object.entries(_orphanMatches)) {
+        const card = document.querySelector(`.card[data-uuid="${orphanUuid}"]`);
+        if (!card) continue;
+        const strip = document.createElement('div');
+        strip.className = 'orphan-match-strip';
+        strip.innerHTML = candidates.map(c => `
+          <div class="orphan-match-candidate" onclick="_onOrphanMatchClick(event, '${orphanUuid}', '${c.uuid}')">
+            <img data-im-match-uuid="${c.uuid}" src="/image-manager/api/image/${c.uuid}" alt="match candidate">
+            <span class="orphan-match-score">${c.score.toFixed(2)}</span>
+          </div>
+        `).join('');
+        card.querySelector('.card-body').appendChild(strip);
+      }
+    }
+
+    function _onOrphanMatchClick(event, orphanUuid, candidateUuid) {
+      event.stopPropagation();
+      _commitOrphanMatch(orphanUuid, candidateUuid);
+    }
+
+    let _orphanMatchFlow = false;
+
+    function _commitOrphanMatch(orphanUuid, candidateUuid) {
+      _orphanMatchFlow = true;
+      _selectedUUIDs = new Set([orphanUuid]);
+      _pendingParentUuid = candidateUuid;
+      document.getElementById('selection-bar').classList.add('open');
+      document.getElementById('pick-parent-message').style.display = 'none';
+      document.getElementById('pick-parent-cancel-btn').style.display = 'none';
+      document.getElementById('pick-parent-confirm-msg').textContent =
+        'Link this orphan as a child of the selected candidate?';
+      document.getElementById('pick-parent-confirm-yes').onclick = () => {
+        document.getElementById('pick-parent-confirm').style.display = 'none';
+        _orphanMatchFlow = false;
+        _doSetParentsBatch(_pendingParentUuid);
+      };
+      document.getElementById('pick-parent-confirm').style.display = '';
     }
 
     const _skippedViolations = new Set();
@@ -2762,7 +2962,7 @@
         <div class="order-violation-card" id="ovc-${v.child_uuid}">
           <div class="order-violation-pair">
             <div class="order-violation-row">
-              <img class="order-violation-thumb" src="/image-manager/api/image/${v.parent_uuid}" alt="">
+              <img class="order-violation-thumb" data-im-uuid="${v.parent_uuid}" alt="">
               <div class="order-violation-info">
                 <div>${escHtml(v.parent_filename || v.parent_uuid.slice(0, 8))} <em style="color:var(--im-text-muted)">(parent)</em></div>
                 <div class="ts">${v.parent_created_at} ← newer · wrong direction</div>
@@ -2770,7 +2970,7 @@
             </div>
             <div class="order-violation-arrow">↓ assigned as parent of</div>
             <div class="order-violation-row">
-              <img class="order-violation-thumb" src="/image-manager/api/image/${v.child_uuid}" alt="">
+              <img class="order-violation-thumb" data-im-uuid="${v.child_uuid}" alt="">
               <div class="order-violation-info">
                 <div>${escHtml(v.child_filename || v.child_uuid.slice(0, 8))} <em style="color:var(--im-text-muted)">(child)</em></div>
                 <div class="ts">${v.child_created_at} ← older</div>
@@ -2786,6 +2986,7 @@
           </div>
         </div>
       `).join('');
+      observeLazyImages(content);
       window.scrollTo(0, scrollY);
     }
 
@@ -2836,6 +3037,12 @@
       localStorage.setItem('imageManager.enforceChronological', String(checked));
     }
 
+    function onMatchThresholdInput(val) {
+      const threshold = Number(val) / 100;
+      document.getElementById('settings-match-threshold-readout').textContent = threshold.toFixed(2);
+      localStorage.setItem('imageManager.matchThreshold', String(threshold));
+    }
+
     function initSettingsDrawer() {
       const stored = localStorage.getItem('imageManager.clusterKScale');
       const multiplier = stored ? parseFloat(stored) : 1.0;
@@ -2849,6 +3056,11 @@
       if (!stored) localStorage.setItem('imageManager.clusterKScale', '1');
       const enforceStored = localStorage.getItem('imageManager.enforceChronological');
       document.getElementById('settings-enforce-chronological').checked = enforceStored === 'true';
+      const thresholdStored = localStorage.getItem('imageManager.matchThreshold');
+      const threshold = thresholdStored ? parseFloat(thresholdStored) : 0.3;
+      document.getElementById('settings-match-threshold').value = Math.round(threshold * 100);
+      document.getElementById('settings-match-threshold-readout').textContent = threshold.toFixed(2);
+      if (!thresholdStored) localStorage.setItem('imageManager.matchThreshold', '0.3');
     }
 
     function _initDisplaySettings() {
