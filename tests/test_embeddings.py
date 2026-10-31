@@ -185,3 +185,38 @@ def test_build_clusters_chain_ordered_by_root_generation_date():
 def test_build_clusters_empty():
     with patch.object(emb, "auto_cluster", return_value=[]):
         assert emb.build_clusters([], k_scale=1.0) == {}
+
+
+# --- match_orphans ---
+
+def _orec(uuid, created_at, vec, orphan=True):
+    return dict(uuid=uuid, root_uuid=uuid if orphan else "chain",
+                created_at=created_at, embedding=np.array(vec, dtype=np.float32),
+                orphan=orphan)
+
+
+def test_match_orphans_excludes_below_threshold():
+    records = [_orec("a", 1, [1, 0]), _orec("b", 2, [0, 1])]
+    assert emb.match_orphans(records, threshold=0.5) == {}
+
+
+def test_match_orphans_only_earlier_candidates():
+    records = [_orec("a", 1, [1, 0]), _orec("b", 2, [1, 0])]
+    result = emb.match_orphans(records, threshold=0.3)
+    assert list(result) == ["b"]
+    assert [m["uuid"] for m in result["b"]] == ["a"]
+    assert result["b"][0]["score"] == pytest.approx(1.0)
+
+
+def test_match_orphans_caps_at_three_sorted_desc():
+    records = [_orec("c" + str(i), i, [1, 0.1 * i], orphan=False) for i in range(1, 6)]
+    records.append(_orec("o", 10, [1, 0]))
+    matches = emb.match_orphans(records, threshold=0.0)["o"]
+    assert len(matches) == 3
+    assert [m["uuid"] for m in matches] == ["c1", "c2", "c3"]
+
+
+def test_match_orphans_no_candidates_and_no_orphans():
+    assert emb.match_orphans([_orec("a", 1, [1, 0])], threshold=0.0) == {}
+    assert emb.match_orphans([_orec("a", 1, [1, 0], orphan=False)], threshold=0.0) == {}
+    assert emb.match_orphans([], threshold=0.0) == {}

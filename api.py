@@ -654,7 +654,6 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
 
     @routes.get("/image-manager/api/orphan-matches")
     async def orphan_matches(request):
-        import numpy as np
         from collections import Counter
 
         threshold = float(request.query.get("threshold", 0.3))
@@ -691,23 +690,17 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
 
         cached = await _ensure_embeddings_cached(rows, backend, emit)
 
-        created_at = {r[0]: r[5] for r in rows}
-        matches = {}
-        for orphan_uuid, _path, _emb, _backend, _root, orphan_created_at in orphans:
-            candidates = [r[0] for r in rows if r[0] != orphan_uuid and r[5] < orphan_created_at]
-            if not candidates:
-                continue
-            orphan_vec = cached[orphan_uuid]
-            scored = []
-            for cand_uuid in candidates:
-                cand_vec = cached[cand_uuid]
-                denom = (np.linalg.norm(orphan_vec) * np.linalg.norm(cand_vec))
-                score = float(np.dot(orphan_vec, cand_vec) / denom) if denom else 0.0
-                if score >= threshold:
-                    scored.append({"uuid": cand_uuid, "score": score})
-            if scored:
-                scored.sort(key=lambda c: c["score"], reverse=True)
-                matches[orphan_uuid] = scored[:3]
+        records = [
+            {
+                "uuid": r[0],
+                "root_uuid": r[4],
+                "created_at": r[5],
+                "embedding": cached[r[0]],
+                "orphan": root_uuid_counts[r[4]] == 1,
+            }
+            for r in rows
+        ]
+        matches = _embeddings.match_orphans(records, threshold)
 
         await emit({"status": "done", "matches": matches})
         return response

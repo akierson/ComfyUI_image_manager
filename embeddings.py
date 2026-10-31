@@ -137,6 +137,32 @@ def build_clusters(records: list, k_scale: float) -> dict:
     return {k: sorted(v, key=sort_key) for k, v in clusters.items()}
 
 
+def match_orphans(records: list, threshold: float) -> dict:
+    """For each orphan record, return up to 3 earlier-created records by cosine score.
+
+    Candidates are any other record with created_at strictly earlier than the
+    orphan's. Scores below threshold are dropped; orphans with no matches are omitted.
+    """
+    matches: dict = {}
+    for orphan in records:
+        if not orphan["orphan"]:
+            continue
+        orphan_vec = orphan["embedding"]
+        scored = []
+        for cand in records:
+            if cand["uuid"] == orphan["uuid"] or not cand["created_at"] < orphan["created_at"]:
+                continue
+            cand_vec = cand["embedding"]
+            denom = np.linalg.norm(orphan_vec) * np.linalg.norm(cand_vec)
+            score = float(np.dot(orphan_vec, cand_vec) / denom) if denom else 0.0
+            if score >= threshold:
+                scored.append({"uuid": cand["uuid"], "score": score})
+        if scored:
+            scored.sort(key=lambda c: c["score"], reverse=True)
+            matches[orphan["uuid"]] = scored[:3]
+    return matches
+
+
 def auto_cluster(embeddings: np.ndarray, k_scale: float = 1.0) -> list:
     import math
     from sklearn.cluster import KMeans
