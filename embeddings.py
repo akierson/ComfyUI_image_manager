@@ -113,6 +113,30 @@ def ensure_embeddings(rows, backend: str):
     return all_embeddings, newly_computed
 
 
+def build_clusters(records: list, k_scale: float) -> dict:
+    """Cluster records by embedding; return {label: [record without embedding]}.
+
+    Within each cluster, chain images come first (by root_uuid, generation,
+    created_at); orphans last, ordered purely by created_at.
+    """
+    if not records:
+        return {}
+    matrix = np.stack([r["embedding"] for r in records])
+    labels = auto_cluster(matrix, k_scale=k_scale)
+
+    clusters: dict = {}
+    for record, label in zip(records, labels):
+        out = {k: v for k, v in record.items() if k != "embedding"}
+        clusters.setdefault(str(label), []).append(out)
+
+    def sort_key(item):
+        if item["orphan"]:
+            return (True, "", 0, item["created_at"])
+        return (False, item["root_uuid"], item["generation"], item["created_at"])
+
+    return {k: sorted(v, key=sort_key) for k, v in clusters.items()}
+
+
 def auto_cluster(embeddings: np.ndarray, k_scale: float = 1.0) -> list:
     import math
     from sklearn.cluster import KMeans

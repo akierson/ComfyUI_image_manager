@@ -130,3 +130,58 @@ def test_ensure_embeddings_all_cached_does_not_embed():
     mock_embed.assert_not_called()
     assert set(all_emb) == {"a"}
     assert new == {}
+
+
+# --- build_clusters ---
+
+def _rec(uuid, root, gen, created, orphan=False, parent=None):
+    return {
+        "uuid": uuid, "root_uuid": root, "generation": gen, "parent_uuid": parent,
+        "filename": uuid + ".png", "orphan": orphan, "created_at": created,
+        "embedding": np.zeros(2, dtype=np.float32),
+    }
+
+
+def _ids(cluster):
+    return [r["uuid"] for r in cluster]
+
+
+def test_build_clusters_groups_by_label_and_drops_embedding():
+    records = [_rec("a", "r1", 0, 1), _rec("b", "r2", 0, 2), _rec("c", "r3", 0, 3)]
+    with patch.object(emb, "auto_cluster", return_value=[0, 1, 0]) as ac:
+        result = emb.build_clusters(records, k_scale=2.0)
+    assert ac.call_args.kwargs["k_scale"] == 2.0
+    assert ac.call_args.args[0].shape == (3, 2)
+    assert set(result) == {"0", "1"}
+    assert sorted(_ids(result["0"])) == ["a", "c"]
+    assert _ids(result["1"]) == ["b"]
+    assert all("embedding" not in r for c in result.values() for r in c)
+
+
+def test_build_clusters_orphans_last_sorted_by_created_at():
+    records = [
+        _rec("o2", "x", 0, 20, orphan=True),
+        _rec("chain", "zzz", 0, 99),
+        _rec("o1", "y", 0, 10, orphan=True),
+    ]
+    with patch.object(emb, "auto_cluster", return_value=[0, 0, 0]):
+        result = emb.build_clusters(records, k_scale=1.0)
+    assert _ids(result["0"]) == ["chain", "o1", "o2"]
+
+
+def test_build_clusters_chain_ordered_by_root_generation_date():
+    records = [
+        _rec("b1", "rb", 1, 5),
+        _rec("a2", "ra", 1, 9),
+        _rec("a1", "ra", 1, 3),
+        _rec("a0", "ra", 0, 50),
+        _rec("b0", "rb", 0, 1),
+    ]
+    with patch.object(emb, "auto_cluster", return_value=[0] * 5):
+        result = emb.build_clusters(records, k_scale=1.0)
+    assert _ids(result["0"]) == ["a0", "a1", "a2", "b0", "b1"]
+
+
+def test_build_clusters_empty():
+    with patch.object(emb, "auto_cluster", return_value=[]):
+        assert emb.build_clusters([], k_scale=1.0) == {}

@@ -633,35 +633,21 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             r[0]: {"root_uuid": r[4], "parent_uuid": r[5], "filename": r[6], "created_at": r[7]}
             for r in rows
         }
-        all_uuids = [r[0] for r in rows]
-        embeddings = np.stack([cached[u] for u in all_uuids])
-        labels = _embeddings.auto_cluster(embeddings, k_scale=k_scale)
-
-        clusters: dict = {}
-        for img_uuid, label in zip(all_uuids, labels):
+        records = []
+        for r in rows:
+            img_uuid = r[0]
             meta = row_meta[img_uuid]
-            root_uuid = meta["root_uuid"]
-            generation = compute_generation(img_uuid)
-            orphan = root_uuid_counts[root_uuid] == 1
-            record = {
+            records.append({
                 "uuid": img_uuid,
-                "root_uuid": root_uuid,
-                "generation": generation,
+                "root_uuid": meta["root_uuid"],
+                "generation": compute_generation(img_uuid),
                 "parent_uuid": meta["parent_uuid"],
                 "filename": meta["filename"],
-                "orphan": orphan,
+                "orphan": root_uuid_counts[meta["root_uuid"]] == 1,
                 "created_at": meta["created_at"],
-            }
-            clusters.setdefault(str(label), []).append(record)
-
-        # Sort each cluster: chain images first (grouped by root, then generation, then date);
-        # orphans last, sorted purely by created_at (root_uuid is a random UUID, not temporal).
-        def sort_key(item):
-            if item["orphan"]:
-                return (True, "", 0, item["created_at"])
-            return (False, item["root_uuid"], item["generation"], item["created_at"])
-
-        clusters = {k: sorted(v, key=sort_key) for k, v in clusters.items()}
+                "embedding": cached[img_uuid],
+            })
+        clusters = _embeddings.build_clusters(records, k_scale)
 
         await emit({"status": "done", "clusters": clusters})
         return response
