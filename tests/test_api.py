@@ -908,6 +908,34 @@ async def test_cluster_generation_depth(workspace, aiohttp_client):
 
 
 @pytest.mark.asyncio
+async def test_cluster_terminates_on_parent_uuid_cycle(workspace, aiohttp_client):
+    """A parent_uuid cycle in the DB must not hang or error the cluster endpoint."""
+    import numpy as np
+    img = torch.zeros(1, 8, 8, 3)
+    a = save_image(img, "loop", {}, workspace["root"], workspace["db"])
+    b = save_image(img, "loop", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (b["uuid"], a["uuid"]))
+    con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (a["uuid"], b["uuid"]))
+    con.commit()
+    con.close()
+
+    fake_embeddings = np.zeros((2, 192))
+    with patch("clustering.embed_images", return_value=fake_embeddings), \
+         patch("clustering.auto_cluster", return_value=[0, 0]):
+        app = make_app(workspace["root"], workspace["db"])
+        client = await aiohttp_client(app)
+        resp = await client.post("/image-manager/api/cluster")
+        # Read the SSE stream while the mocks are still active.
+        body = await resp.text()
+
+    events = [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data:")]
+    done = next(e for e in events if e["status"] == "done")
+    items = {item["uuid"]: item for cluster in done["clusters"].values() for item in cluster}
+    assert set(items) == {a["uuid"], b["uuid"]}
+
+
+@pytest.mark.asyncio
 async def test_cluster_orphan_classification(workspace, aiohttp_client):
     """orphan=True when no other image shares root_uuid; orphan=False for chain members."""
     import numpy as np

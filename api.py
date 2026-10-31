@@ -139,29 +139,15 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         root_map = {r[0]: r[2] for r in all_rows}
         global_root_counts = Counter(r[2] for r in all_rows)
 
-        def compute_generation(uuid):
-            depth = 0
-            cur = parent_map.get(uuid)
-            visited = {uuid}
-            while cur and cur not in visited:
-                visited.add(cur)
-                depth += 1
-                cur = parent_map.get(cur)
-            return depth
-
-        def compute_is_forked_root(uuid, parent_uuid, root_uuid):
-            return (
-                root_uuid == uuid
-                and parent_uuid is not None
-                and root_map.get(parent_uuid) != uuid
-            )
+        generations = _lineage.compute_generations(parent_map)
+        forked_roots = _lineage.compute_forked_roots(parent_map, root_map)
 
         result = [
             {"uuid": r[0], "root_name": r[1], "filename": r[2],
              "abs_path": r[3], "created_at": r[4], "parent_uuid": r[5], "root_uuid": r[6],
-             "generation": compute_generation(r[0]),
+             "generation": generations[r[0]],
              "orphan": global_root_counts[r[6]] == 1,
-             "is_forked_root": compute_is_forked_root(r[0], r[5], r[6])}
+             "is_forked_root": forked_roots[r[0]]}
             for r in rows
         ]
         if orphan_filter:
@@ -591,13 +577,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         # Compute generation depth via in-memory parent walk
         parent_map = {r[0]: r[1] for r in all_rows_for_gen}
 
-        def compute_generation(img_uuid: str) -> int:
-            depth = 0
-            cur = parent_map.get(img_uuid)
-            while cur is not None:
-                depth += 1
-                cur = parent_map.get(cur)
-            return depth
+        generations = _lineage.compute_generations(parent_map)
 
         # Determine orphans: root_uuid that appears exactly once in the filtered set
         from collections import Counter
@@ -638,7 +618,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         for img_uuid, label in zip(all_uuids, labels):
             meta = row_meta[img_uuid]
             root_uuid = meta["root_uuid"]
-            generation = compute_generation(img_uuid)
+            generation = generations[img_uuid]
             orphan = root_uuid_counts[root_uuid] == 1
             record = {
                 "uuid": img_uuid,
