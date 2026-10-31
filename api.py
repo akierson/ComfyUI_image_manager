@@ -185,15 +185,11 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 children.setdefault(p, []).append(r["uuid"])
         leaves = [r for r in by_uuid.values() if r["uuid"] not in children]
 
-        def is_forked_root(item):
-            parent_uuid = item["parent_uuid"]
-            parent = by_uuid.get(parent_uuid)
-            return (
-                item["root_uuid"] == item["uuid"]
-                and parent_uuid is not None
-                and parent is not None
-                and parent["root_uuid"] != item["uuid"]
-            )
+        # A dangling parent is mapped to None (not a forked root).
+        parent_map = {u: (r["parent_uuid"] if r["parent_uuid"] in by_uuid else None)
+                      for u, r in by_uuid.items()}
+        root_map = {u: r["root_uuid"] for u, r in by_uuid.items()}
+        forked_roots = _lineage.compute_forked_roots(parent_map, root_map)
 
         result = []
         for leaf in leaves:
@@ -213,7 +209,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 "generation": len(strip) - 1,
                 "images": [{"uuid": i["uuid"], "filename": i["filename"],
                              "created_at": i["created_at"],
-                             "is_forked_root": is_forked_root(i)} for i in strip],
+                             "is_forked_root": forked_roots[i["uuid"]]} for i in strip],
             })
         result.sort(key=lambda s: s["images"][0]["created_at"], reverse=True)
         return web.json_response(result)
@@ -734,16 +730,22 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 if not row:
                     return None
                 _uuid, root_name, root_uuid, parent_uuid, filename, abs_path, created_at = row
-                generation = 0
-                current = parent_uuid
-                while current:
-                    parent_row = con.execute(
+                # Gather the ancestor slice {uuid: parent_uuid}; a dangling
+                # parent is mapped to None so it is not counted as a hop.
+                parent_map = {}
+                current = img_uuid
+                while current is not None and current not in parent_map:
+                    r = con.execute(
                         "SELECT parent_uuid FROM images WHERE uuid = ?", (current,)
                     ).fetchone()
-                    if not parent_row:
+                    if not r:
                         break
-                    generation += 1
-                    current = parent_row[0]
+                    parent_map[current] = r[0]
+                    current = r[0]
+                for u, p in parent_map.items():
+                    if p is not None and p not in parent_map:
+                        parent_map[u] = None
+                generation = _lineage.compute_generations(parent_map)[img_uuid]
                 tags = [r[0] for r in con.execute(
                     "SELECT tag FROM image_tags WHERE image_uuid = ? ORDER BY tag", (img_uuid,)
                 )]

@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import sqlite3
@@ -933,6 +934,25 @@ async def test_cluster_terminates_on_parent_uuid_cycle(workspace, aiohttp_client
     done = next(e for e in events if e["status"] == "done")
     items = {item["uuid"]: item for cluster in done["clusters"].values() for item in cluster}
     assert set(items) == {a["uuid"], b["uuid"]}
+
+
+@pytest.mark.asyncio
+async def test_metadata_terminates_on_parent_uuid_cycle(workspace, aiohttp_client):
+    """A parent_uuid cycle in the DB must not hang the metadata endpoint."""
+    img = torch.zeros(1, 8, 8, 3)
+    a = save_image(img, "loop", {}, workspace["root"], workspace["db"])
+    b = save_image(img, "loop", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (b["uuid"], a["uuid"]))
+    con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (a["uuid"], b["uuid"]))
+    con.commit()
+    con.close()
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await asyncio.wait_for(client.get(f"/image-manager/api/metadata/{a['uuid']}"), 10)
+    assert resp.status == 200
+    assert (await resp.json())["generation"] == 1
 
 
 @pytest.mark.asyncio
