@@ -87,6 +87,32 @@ def embed_images(abs_paths: list, backend: str = None) -> np.ndarray:
     raise ValueError(f"Unknown backend: {backend}")
 
 
+def partition_cached(rows, backend: str):
+    """Split (uuid, abs_path, embedding_blob, embedding_backend) rows into
+    cached embeddings and (uuid, path) pairs that still need computing."""
+    cached = {}
+    need = []
+    for uuid, path, blob, row_backend in rows:
+        if blob is not None and row_backend == backend:
+            cached[uuid] = np.frombuffer(blob, dtype=np.float32)
+        else:
+            need.append((uuid, path))
+    return cached, need
+
+
+def ensure_embeddings(rows, backend: str):
+    """Return (all_embeddings, newly_computed); only rows lacking a cached
+    embedding for `backend` are embedded."""
+    all_embeddings, need = partition_cached(rows, backend)
+    newly_computed = {}
+    if need:
+        vectors = embed_images([p for _, p in need], backend=backend)
+        for (uuid, _), vec in zip(need, vectors):
+            newly_computed[uuid] = vec
+            all_embeddings[uuid] = vec
+    return all_embeddings, newly_computed
+
+
 def auto_cluster(embeddings: np.ndarray, k_scale: float = 1.0) -> list:
     import math
     from sklearn.cluster import KMeans

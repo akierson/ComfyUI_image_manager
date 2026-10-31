@@ -7,11 +7,11 @@ from aiohttp import web
 try:
     from . import lineage as _lineage
     from . import workflow_parser as _workflow_parser
-    from . import clustering as _clustering
+    from . import embeddings as _embeddings
 except ImportError:
     import lineage as _lineage
     import workflow_parser as _workflow_parser
-    import clustering as _clustering
+    import embeddings as _embeddings
 
 _db_connection = _lineage._db_connection
 
@@ -535,6 +535,26 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             await asyncio.sleep(0)
         return response
 
+    async def _ensure_embeddings_cached(rows, backend, emit):
+        """Return {uuid: embedding} for rows (uuid, abs_path, blob, backend, ...),
+        computing missing ones and writing back only the newly computed."""
+        import numpy as np
+
+        all_embeddings, newly_computed = _embeddings.ensure_embeddings(
+            [r[:4] for r in rows], backend
+        )
+        if newly_computed:
+            n = len(newly_computed)
+            await emit({"status": "progress", "current": n, "total": n})
+            with _db_connection(db_path) as con:
+                for img_uuid, emb in newly_computed.items():
+                    con.execute(
+                        "UPDATE images SET embedding = ?, embedding_backend = ? WHERE uuid = ?",
+                        (emb.astype(np.float32).tobytes(), backend, img_uuid),
+                    )
+                con.commit()
+        return all_embeddings
+
     @routes.post("/image-manager/api/cluster")
     async def cluster_images(request):
         import asyncio
@@ -603,27 +623,10 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         from collections import Counter
         root_uuid_counts = Counter(r[4] for r in rows)
 
-        backend = _clustering.detect_backend()
+        backend = _embeddings.detect_backend()
         await emit({"status": "backend", "msg": f"Using {backend}"})
 
-        need_embed = [(r[0], r[1]) for r in rows if r[2] is None or r[3] != backend]
-        cached = {r[0]: np.frombuffer(r[2], dtype=np.float32) for r in rows if r[2] is not None and r[3] == backend}
-
-        if need_embed:
-            await emit({"status": "progress", "current": 0, "total": len(need_embed)})
-            new_uuids = [r[0] for r in need_embed]
-            new_paths = [r[1] for r in need_embed]
-            new_embeddings = _clustering.embed_images(new_paths, backend=backend)
-            await emit({"status": "progress", "current": len(need_embed), "total": len(need_embed)})
-
-            with _db_connection(db_path) as con:
-                for img_uuid, emb in zip(new_uuids, new_embeddings):
-                    con.execute(
-                        "UPDATE images SET embedding = ?, embedding_backend = ? WHERE uuid = ?",
-                        (emb.astype(np.float32).tobytes(), backend, img_uuid),
-                    )
-                    cached[img_uuid] = emb
-                con.commit()
+        cached = await _ensure_embeddings_cached(rows, backend, emit)
 
         # Build enriched records
         row_meta = {
@@ -632,7 +635,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         }
         all_uuids = [r[0] for r in rows]
         embeddings = np.stack([cached[u] for u in all_uuids])
-        labels = _clustering.auto_cluster(embeddings, k_scale=k_scale)
+        labels = _embeddings.auto_cluster(embeddings, k_scale=k_scale)
 
         clusters: dict = {}
         for img_uuid, label in zip(all_uuids, labels):
@@ -697,27 +700,10 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             await emit({"status": "done", "matches": {}})
             return response
 
-        backend = _clustering.detect_backend()
+        backend = _embeddings.detect_backend()
         await emit({"status": "backend", "msg": f"Using {backend}"})
 
-        need_embed = [(r[0], r[1]) for r in rows if r[2] is None or r[3] != backend]
-        cached = {r[0]: np.frombuffer(r[2], dtype=np.float32) for r in rows if r[2] is not None and r[3] == backend}
-
-        if need_embed:
-            await emit({"status": "progress", "current": 0, "total": len(need_embed)})
-            new_uuids = [r[0] for r in need_embed]
-            new_paths = [r[1] for r in need_embed]
-            new_embeddings = _clustering.embed_images(new_paths, backend=backend)
-            await emit({"status": "progress", "current": len(need_embed), "total": len(need_embed)})
-
-            with _db_connection(db_path) as con:
-                for img_uuid, emb in zip(new_uuids, new_embeddings):
-                    con.execute(
-                        "UPDATE images SET embedding = ?, embedding_backend = ? WHERE uuid = ?",
-                        (emb.astype(np.float32).tobytes(), backend, img_uuid),
-                    )
-                    cached[img_uuid] = emb
-                con.commit()
+        cached = await _ensure_embeddings_cached(rows, backend, emit)
 
         created_at = {r[0]: r[5] for r in rows}
         matches = {}
