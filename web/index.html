@@ -102,6 +102,8 @@
     .lb-nav-btn { position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.45);border:none;color:#fff;font-size:1.6rem;line-height:1;padding:10px 14px;border-radius:6px;cursor:pointer;z-index:10;transition:opacity 0.15s; }
     .lb-nav-btn:hover { background:rgba(0,0,0,0.7); }
     .lb-nav-btn:disabled { opacity:0.2;cursor:default; }
+    #lb-close-x { position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,0.45);border:none;color:#fff;font-size:1.1rem;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:11; }
+    #lb-close-x:hover { background:rgba(0,0,0,0.7); }
     #lb-nav-prev { left:6px; }
     #lb-nav-next { right:6px; }
     #lb-panel { width:300px;flex-shrink:0;background:var(--im-bg-card);border-radius:8px;display:flex;flex-direction:column;max-height:90vh; }
@@ -556,6 +558,7 @@
   <div id="lightbox" onclick="if(event.target===this)closeLightbox()">
     <div id="lb-inner">
       <div id="lb-image-area">
+        <button id="lb-close-x" onclick="closeLightbox()" aria-label="Close" title="Close">&#10005;</button>
         <button id="lb-nav-prev" class="lb-nav-btn" onclick="lbNavigate(-1)" title="Previous">&#8249;</button>
         <img id="lightbox-img" src="" alt="">
         <button id="lb-nav-next" class="lb-nav-btn" onclick="lbNavigate(1)" title="Next">&#8250;</button>
@@ -569,7 +572,6 @@
           </div>
           <div class="lb-footer-row">
             <button id="lb-send">Send to Comfy</button>
-            <button onclick="closeLightbox()">Close</button>
           </div>
         </div>
       </div>
