@@ -8,7 +8,9 @@ try:
     from . import lineage as _lineage
     from . import workflow_parser as _workflow_parser
     from . import clustering as _clustering
+    from . import tags as _tags
 except ImportError:
+    import tags as _tags
     import lineage as _lineage
     import workflow_parser as _workflow_parser
     import clustering as _clustering
@@ -764,9 +766,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                         break
                     generation += 1
                     current = parent_row[0]
-                tags = [r[0] for r in con.execute(
-                    "SELECT tag FROM image_tags WHERE image_uuid = ? ORDER BY tag", (img_uuid,)
-                )]
+                tags = _tags.tags_for(con, img_uuid)
             return (_uuid, root_name, root_uuid, parent_uuid, filename, abs_path, created_at, generation, tags)
 
         loop = asyncio.get_event_loop()
@@ -820,42 +820,26 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
 
     @routes.get("/image-manager/api/tags")
     async def list_tags(request):
-        with _db_connection(db_path) as con:
-            rows = con.execute(
-                "SELECT tag, COUNT(*) FROM image_tags GROUP BY tag ORDER BY COUNT(*) DESC, tag"
-            ).fetchall()
+        rows = _tags.list_tags(db_path)
         return web.json_response([{"tag": tag, "count": count} for tag, count in rows])
 
     @routes.put("/image-manager/api/tags/{uuid}")
     async def add_tag(request):
         img_uuid = request.match_info["uuid"]
         body = await request.json()
-        tag = body.get("tag", "").strip()
-        if not tag:
-            raise web.HTTPBadRequest(reason="tag required")
-        with _db_connection(db_path) as con:
-            con.execute(
-                "INSERT OR IGNORE INTO image_tags (image_uuid, tag) VALUES (?, ?)",
-                (img_uuid, tag),
-            )
-            con.commit()
-            tags = [r[0] for r in con.execute(
-                "SELECT tag FROM image_tags WHERE image_uuid = ? ORDER BY tag", (img_uuid,)
-            )]
+        try:
+            tags = _tags.add_tag(db_path, img_uuid, body.get("tag", ""))
+        except ValueError as e:
+            raise web.HTTPBadRequest(reason=str(e))
         return web.json_response({"tags": tags})
 
     @routes.delete("/image-manager/api/tags/{uuid}/{tag}")
     async def remove_tag(request):
         img_uuid = request.match_info["uuid"]
-        tag = request.match_info["tag"]
-        with _db_connection(db_path) as con:
-            con.execute(
-                "DELETE FROM image_tags WHERE image_uuid = ? AND tag = ?", (img_uuid, tag)
-            )
-            con.commit()
-            tags = [r[0] for r in con.execute(
-                "SELECT tag FROM image_tags WHERE image_uuid = ? ORDER BY tag", (img_uuid,)
-            )]
+        try:
+            tags = _tags.remove_tag(db_path, img_uuid, request.match_info["tag"])
+        except ValueError as e:
+            raise web.HTTPBadRequest(reason=str(e))
         return web.json_response({"tags": tags})
 
     @routes.patch("/image-manager/api/folders/{root_name}")
