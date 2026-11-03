@@ -7,7 +7,7 @@
 
   function getWorker() {
     if (workers.length < POOL_SIZE) {
-      const w = new Worker('/web/js/tiff-worker.js');
+      const w = new Worker('/image-manager/js/tiff-worker.js');
       w.onmessage = (e) => {
         const { id, blob, error } = e.data;
         const job = pending.get(id);

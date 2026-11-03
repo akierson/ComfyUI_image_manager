@@ -1,0 +1,7 @@
+-r requirements.txt
+pytest
+pytest-aiohttp
+pytest-asyncio
+aiohttp
+pandas
+# CPU torch: uv pip install torch --index-url https://download.pytorch.org/whl/cpu

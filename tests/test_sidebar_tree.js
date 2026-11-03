@@ -8,8 +8,9 @@ const path = require('node:path');
 // ── Pure function under test (must match index.html implementation) ───────────
 
 function collectLeaves(node) {
-  if (node.isLeaf) return [node];
-  return (node.childList || []).flatMap(collectLeaves);
+  const fromChildren = (node.childList || []).flatMap(collectLeaves);
+  if (node.isLeaf) return [node, ...fromChildren];
+  return fromChildren;
 }
 
 function buildFolderTree(folders) {
@@ -31,18 +32,24 @@ function buildFolderTree(folders) {
   }
 
   function sumAndCollect(node) {
-    const childList = Object.values(node.children).map(sumAndCollect);
-    if (!node.isLeaf && childList.length > 0) {
-      node.count = childList.reduce((s, c) => s + c.count, 0);
+    const childList = Object.values(node.children)
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+      .map(sumAndCollect);
+    node.childList = childList;
+    if (childList.length > 0) {
       node.isGroup = true;
+      if (!node.isLeaf) {
+        node.count = childList.reduce((s, c) => s + c.count, 0);
+      }
     } else {
       node.isGroup = false;
     }
-    node.childList = childList;
     return node;
   }
 
-  return Object.values(root.children).map(sumAndCollect);
+  return Object.values(root.children)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .map(sumAndCollect);
 }
 
 // ── collectLeaves tests ───────────────────────────────────────────────────────
@@ -200,6 +207,51 @@ describe('buildFolderTree — nested folders', () => {
   });
 });
 
+describe('buildFolderTree — parent has both direct images and subfolders', () => {
+  it('parent is isGroup=true when it has both direct images and a subfolder', () => {
+    const result = buildFolderTree([
+      { root_name: 'people', count: 70 },
+      { root_name: 'people/alice', count: 9 },
+    ]);
+    assert.equal(result.length, 1);
+    const node = result[0];
+    assert.equal(node.isGroup, true);
+    assert.equal(node.isLeaf, true);
+  });
+
+  it('parent count is its own direct count when it is also a leaf', () => {
+    const result = buildFolderTree([
+      { root_name: 'people', count: 70 },
+      { root_name: 'people/alice', count: 9 },
+    ]);
+    assert.equal(result[0].count, 70);
+  });
+
+  it('childList contains the subfolder child', () => {
+    const result = buildFolderTree([
+      { root_name: 'people', count: 70 },
+      { root_name: 'people/alice', count: 9 },
+      { root_name: 'people/bella', count: 9 },
+    ]);
+    const node = result[0];
+    assert.equal(node.childList.length, 2);
+    const childNames = node.childList.map(c => c.name).sort();
+    assert.deepEqual(childNames, ['bella', 'alice']);
+  });
+});
+
+describe('collectLeaves — parent that is both leaf and group', () => {
+  it('includes the parent itself and all subfolder children', () => {
+    const tree = buildFolderTree([
+      { root_name: 'people', count: 70 },
+      { root_name: 'people/alice', count: 9 },
+    ]);
+    const leaves = collectLeaves(tree[0]);
+    const paths = leaves.map(l => l.path).sort();
+    assert.deepEqual(paths, ['people', 'people/alice']);
+  });
+});
+
 describe('CSS — hover fix (no label width shift)', () => {
   it('.sidebar-folder-actions uses visibility:hidden not display:none', () => {
     assert.match(html, /\.sidebar-folder-actions\s*\{[^}]*visibility\s*:\s*hidden/);
@@ -234,6 +286,29 @@ describe('CSS — folder group rows', () => {
   it('group row template has Rename and Delete buttons', () => {
     assert.match(html, /startGroupRename\(/);
     assert.match(html, /openDeleteGroupDialog\(/);
+  });
+});
+
+describe('buildFolderTree — alphabetical sorting', () => {
+  it('root-level entries are sorted A→Z case-insensitively', () => {
+    const result = buildFolderTree([
+      { root_name: 'zebra', count: 1 },
+      { root_name: 'apple', count: 1 },
+      { root_name: 'Mango', count: 1 },
+    ]);
+    assert.deepEqual(result.map(n => n.name), ['apple', 'Mango', 'zebra']);
+  });
+
+  it('subfolder children within a group are sorted A→Z', () => {
+    const result = buildFolderTree([
+      { root_name: 'portraits/zebra_session', count: 1 },
+      { root_name: 'portraits/apple_session', count: 1 },
+      { root_name: 'portraits/Mango_session', count: 1 },
+    ]);
+    assert.deepEqual(
+      result[0].childList.map(n => n.name),
+      ['apple_session', 'Mango_session', 'zebra_session']
+    );
   });
 });
 

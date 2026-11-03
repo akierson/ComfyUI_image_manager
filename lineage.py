@@ -20,6 +20,18 @@ except ImportError:
 
 SUPPORTED_IMAGE_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg", ".tif", ".tiff"}
 
+# In-memory, per-process list of cross-day auto-merge notices. Deliberately not
+# persisted — a low-stakes courtesy notice, lost on restart.
+_pending_notices = []
+
+
+def get_pending_notices() -> list:
+    return _pending_notices
+
+
+def dismiss_notice(notice_id: str) -> None:
+    _pending_notices[:] = [n for n in _pending_notices if n["id"] != notice_id]
+
 
 @contextmanager
 def _db_connection(db_path: Path):
@@ -134,6 +146,23 @@ def _detect_parent(prompt: dict, db_path: Path):
     return {"uuid": row[0], "root_uuid": row[1], "root_name": row[2]}
 
 
+def _check_cross_day_merge(root_name: str, today_utc: str, db_path: Path) -> None:
+    with _db_connection(db_path) as con:
+        rows = con.execute(
+            "SELECT created_at FROM images WHERE root_name = ?", (root_name,)
+        ).fetchall()
+    if not rows:
+        return
+    if any(r[0][:10] == today_utc for r in rows):
+        return
+    _pending_notices.append({
+        "id": str(uuid.uuid4()),
+        "root_name": root_name,
+        "merged_count": len(rows),
+        "matched_created_at": max(r[0] for r in rows),
+    })
+
+
 def save_image(image: torch.Tensor, filename_prefix: str, prompt: dict,
                managed_root: Path, db_path: Path, extra_pnginfo: dict | None = None,
                parent_name: str | None = None) -> dict:
@@ -161,6 +190,7 @@ def save_image(image: torch.Tensor, filename_prefix: str, prompt: dict,
         parent_uuid = None
         root_uuid = img_uuid
         root_name = _resolve_prefix(filename_prefix)
+        _check_cross_day_merge(root_name, now[:10], db_path)
 
     folder = Path(managed_root) / root_name
     folder.mkdir(parents=True, exist_ok=True)
@@ -1020,9 +1050,9 @@ def delete_images(uuids: list, db_path: Path) -> dict:
     return {"deleted": deleted}
 
 
-def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Path) -> dict:
+def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Path, merge: bool = False) -> dict:
     """Rename all images with root_name=old_name to new_name. Updates DB and sidecar JSONs.
-    Raises ValueError if new_name is empty, equals old_name, or already in use."""
+    Raises ValueError if new_name is empty, equals old_name, or (unless merge=True) already in use."""
     new_name = new_name.strip()
     if not new_name:
         raise ValueError("new_name must not be empty")
@@ -1041,7 +1071,7 @@ def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Pat
         conflict = con.execute(
             "SELECT COUNT(*) FROM images WHERE root_name = ?", (new_name,)
         ).fetchone()[0]
-        if conflict > 0:
+        if conflict > 0 and not merge:
             raise ValueError(f"folder {new_name!r} already exists")
 
         rows = con.execute(

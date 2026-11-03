@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from pathlib import Path
 
 from aiohttp import web
@@ -32,10 +33,19 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         path = Path(__file__).parent / "web" / "favicon.svg"
         return web.FileResponse(path)
 
+    def _name_filter_clause(name_filter, prefix_filter, col="i.root_name"):
+        """Return (sql_fragment, params) for exact root_name or prefix filter."""
+        if name_filter:
+            return f" AND {col} = ?", [name_filter]
+        if prefix_filter:
+            return f" AND ({col} = ? OR {col} LIKE ?)", [prefix_filter, prefix_filter + "/%"]
+        return "", []
+
     @routes.get("/image-manager/api/roots")
     async def get_roots(request):
         date_filter = request.rel_url.query.get("date")
         name_filter = request.rel_url.query.get("root_name")
+        prefix_filter = request.rel_url.query.get("root_prefix")
         tag_filter = request.rel_url.query.get("tag")
 
         def _read():
@@ -44,9 +54,9 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             if date_filter:
                 where += " AND date(tip.latest) = ?"
                 params.append(date_filter)
-            if name_filter:
-                where += " AND i.root_name = ?"
-                params.append(name_filter)
+            name_clause, name_params = _name_filter_clause(name_filter, prefix_filter)
+            where += name_clause
+            params.extend(name_params)
             tag_join = "JOIN image_tags t ON t.image_uuid = i.uuid AND t.tag = ?" if tag_filter else ""
             with _db_connection(db_path) as con:
                 tag_params = [tag_filter] if tag_filter else []
@@ -92,6 +102,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         from collections import Counter
         date_filter = request.rel_url.query.get("date")
         name_filter = request.rel_url.query.get("root_name")
+        prefix_filter = request.rel_url.query.get("root_prefix")
         orphan_filter = request.rel_url.query.get("orphan", "").lower() == "true"
         tag_filter = request.rel_url.query.get("tag")
 
@@ -101,9 +112,9 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                     params = []
                     where = "i.parent_uuid IS NULL AND date(tip.latest) = ?"
                     params.append(date_filter)
-                    if name_filter:
-                        where += " AND i.root_name = ?"
-                        params.append(name_filter)
+                    name_clause, name_params = _name_filter_clause(name_filter, prefix_filter)
+                    where += name_clause
+                    params.extend(name_params)
                     rows = con.execute(
                         f"SELECT i.uuid, i.root_name, i.filename, i.abs_path, i.created_at, i.parent_uuid, i.root_uuid "
                         f"FROM images i "
@@ -112,11 +123,12 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                         f"WHERE {where}",
                         params,
                     ).fetchall()
-                elif name_filter:
+                elif name_filter or prefix_filter:
+                    name_clause, name_params = _name_filter_clause(name_filter, prefix_filter, col="root_name")
                     rows = con.execute(
                         "SELECT uuid, root_name, filename, abs_path, created_at, parent_uuid, root_uuid "
-                        "FROM images WHERE root_name = ? ORDER BY created_at DESC",
-                        (name_filter,),
+                        f"FROM images WHERE 1=1{name_clause} ORDER BY created_at DESC",
+                        name_params,
                     ).fetchall()
                 else:
                     rows = con.execute(
@@ -184,6 +196,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     async def get_leaf_strips(request):
         date_filter = request.rel_url.query.get("date")
         name_filter = request.rel_url.query.get("root_name")
+        prefix_filter = request.rel_url.query.get("root_prefix")
         with _db_connection(db_path) as con:
             rows = con.execute(
                 "SELECT uuid, root_uuid, root_name, filename, parent_uuid, created_at FROM images"
@@ -211,7 +224,10 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
 
         result = []
         for leaf in leaves:
-            if name_filter and leaf["root_name"] != name_filter:
+            rn = leaf["root_name"]
+            if name_filter and rn != name_filter:
+                continue
+            if prefix_filter and rn != prefix_filter and not rn.startswith(prefix_filter + "/"):
                 continue
             if date_filter and leaf["created_at"][:10] != date_filter:
                 continue
@@ -222,6 +238,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 cur = by_uuid.get(cur["parent_uuid"])
             result.append({
                 "leaf_uuid": leaf["uuid"],
+                "root_uuid": leaf["root_uuid"],
                 "root_name": leaf["root_name"],
                 "leaf_name": leaf["filename"],
                 "generation": len(strip) - 1,
@@ -830,7 +847,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     async def add_tag(request):
         img_uuid = request.match_info["uuid"]
         body = await request.json()
-        tag = body.get("tag", "").strip()
+        tag = body.get("tag", "").strip().lower()
         if not tag:
             raise web.HTTPBadRequest(reason="tag required")
         with _db_connection(db_path) as con:
@@ -858,15 +875,25 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             )]
         return web.json_response({"tags": tags})
 
+    @routes.get("/image-manager/api/merge-notices")
+    async def get_merge_notices(request):
+        return web.json_response(_lineage.get_pending_notices())
+
+    @routes.delete("/image-manager/api/merge-notices/{notice_id}")
+    async def dismiss_merge_notice(request):
+        _lineage.dismiss_notice(request.match_info["notice_id"])
+        return web.json_response({"status": "dismissed"})
+
     @routes.patch("/image-manager/api/folders/{root_name}")
     async def rename_folder_route(request):
         old_name = request.match_info["root_name"]
         body = await request.json()
         new_name = body.get("name", "").strip()
+        merge = request.rel_url.query.get("merge", "false").lower() == "true"
         if not new_name:
             raise web.HTTPBadRequest(reason="name must not be empty")
         try:
-            result = _lineage.rename_folder(old_name, new_name, db_path, managed_root)
+            result = _lineage.rename_folder(old_name, new_name, db_path, managed_root, merge=merge)
         except ValueError as e:
             msg = str(e)
             if "not found" in msg:
@@ -995,14 +1022,32 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     async def search_images(request):
         q = request.rel_url.query.get("q", "").strip()
         root_name = request.rel_url.query.get("root_name")
+        root_prefix = request.rel_url.query.get("root_prefix")
         if not q:
             return web.json_response([])
-        pattern = f"%{q}%"
-        where = "(i.root_name LIKE ? OR i.filename LIKE ? OR i.positive_prompt LIKE ? OR i.loras LIKE ?)"
-        params = [pattern, pattern, pattern, pattern]
-        if root_name:
-            where += " AND i.root_name = ?"
-            params.append(root_name)
+
+        tags = re.findall(r"#(\S+)", q)
+        free_text = re.sub(r"#(\S+)", "", q).strip()
+
+        if not free_text and not tags:
+            return web.json_response([])
+
+        clauses = []
+        params = []
+        if free_text:
+            pattern = f"%{free_text}%"
+            clauses.append("(i.root_name LIKE ? OR i.filename LIKE ? OR i.positive_prompt LIKE ? OR i.loras LIKE ?)")
+            params.extend([pattern, pattern, pattern, pattern])
+        for tag in tags:
+            clauses.append(
+                "EXISTS (SELECT 1 FROM image_tags t WHERE t.image_uuid = i.uuid AND t.tag LIKE ?)"
+            )
+            params.append(f"%{tag.lower()}%")
+        where = " AND ".join(clauses)
+        name_clause, name_params = _name_filter_clause(root_name, root_prefix)
+        if name_clause:
+            where += name_clause
+            params.extend(name_params)
 
         def _read():
             with _db_connection(db_path) as con:
@@ -1029,6 +1074,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         ])
 
     app.add_routes(routes)
+    app.router.add_static("/image-manager/js", Path(__file__).parent / "web" / "js")
     return app
 
 
@@ -1045,7 +1091,7 @@ def _inject_parent_into_workflow(workflow: dict, filename: str) -> dict:
             node["type"] = "ManagedSaveImage"
             node.setdefault("properties", {})["Node name for S&R"] = "ManagedSaveImage"
 
-    new_id = max(n["id"] for n in nodes) + 1
+    new_id = max(int(n["id"]) for n in nodes) + 1
     first_save_pos = save_nodes[0].get("pos", [220, 0])
     load_node = {
         "id": new_id,

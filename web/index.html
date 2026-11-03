@@ -66,7 +66,8 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--im-bg); color: var(--im-text); font-family: system-ui, sans-serif; padding: 24px; }
+    body { background: var(--im-bg); color: var(--im-text); font-family: system-ui, sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+    #page-header { flex-shrink: 0; padding: 16px 16px 0; background: var(--im-bg); z-index: 100; border-bottom: 1px solid var(--im-border-dim); }
     h1 { font-size: 1.4rem; margin-bottom: 24px; color: var(--im-text); }
     .date-group { margin-bottom: 32px; }
     .date-label { font-size: 0.85rem; color: var(--im-text-muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; cursor: default; }
@@ -81,8 +82,6 @@
     .card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #333; }
     .im-decode-failed { outline: 2px dashed var(--im-text-muted); outline-offset: -2px; opacity: 0.5; }
     .card-body { padding: 8px 10px; }
-    .orphan-match-strip { margin-top: 6px; display: flex; gap: 4px; }
-    .orphan-match-strip img { width: 36px; height: 36px; object-fit: cover; border-radius: 3px; border: 1px solid var(--im-border, #444); }
     .orphan-match-candidate { position: relative; cursor: pointer; }
     .orphan-match-candidate:hover img { border-color: var(--im-selected-border); }
     .orphan-match-score {
@@ -91,6 +90,15 @@
       background: var(--im-bg-elevated); color: var(--im-text-muted);
       border-radius: 2px;
     }
+
+    .orphan-card { grid-column: 1 / -1; display: flex; gap: 14px; padding: 10px; cursor: default; }
+    .orphan-card:hover { transform: none; }
+    .orphan-card .orphan-card-img { width: 140px; height: 140px; flex-shrink: 0; object-fit: cover; border-radius: 6px; background: #333; }
+    .orphan-card .orphan-card-info { width: 160px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+    .orphan-match-strip { display: flex; gap: 10px; overflow-x: auto; flex: 1; padding-bottom: 4px; }
+    .orphan-match-strip .orphan-match-candidate { flex-shrink: 0; }
+    .orphan-match-strip img { width: 110px; height: 110px; object-fit: cover; border-radius: 6px; border: 2px solid var(--im-border, #444); }
+    .orphan-match-strip .orphan-match-score { font-size: 12px; padding: 2px 5px; }
     .card-name { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-tip { font-size: 0.72rem; color: var(--im-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
     .empty { color: var(--im-text-dim); text-align: center; padding: 60px 0; }
@@ -124,12 +132,17 @@
     .lb-no-workflow { color:var(--im-text-dim);font-size:0.82rem;font-style:italic;padding:4px 0; }
     .lb-loras { font-size:0.8rem;color:var(--im-text); }
     .lb-loras div { margin-bottom:2px; }
+    .lb-tag-chips { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px; }
+    .lb-tag-chip { display:inline-flex;align-items:center;gap:4px;background:var(--im-bg-subtle);border:1px solid var(--im-border-sub);border-radius:999px;padding:2px 4px 2px 10px;font-size:0.78rem;color:var(--im-text); }
+    .lb-tag-label { cursor:pointer; }
+    .lb-tag-label:hover { text-decoration:underline; }
+    .lb-tag-remove { background:none;border:none;color:var(--im-text-muted);cursor:pointer;font-size:0.85rem;line-height:1;padding:2px 6px;border-radius:50%; }
+    .lb-tag-remove:hover { color:var(--im-text);background:var(--im-border-sub); }
+    .lb-tag-add { display:flex;gap:6px; }
+    .lb-tag-add input { flex:1;background:var(--im-bg-subtle);border:1px solid var(--im-border-sub);border-radius:5px;color:var(--im-text);padding:5px 8px;font-size:0.8rem;min-width:0; }
+    .lb-tag-add button { background:var(--im-btn-bg);border:none;color:var(--im-btn-text);padding:5px 10px;border-radius:5px;cursor:pointer;font-size:0.78rem; }
+    .lb-tag-add button:hover { filter:brightness(1.15); }
 
-    #import-drawer-btn {
-      background: #5a3a1a; border: none; color: #e8a060; padding: 6px 14px;
-      border-radius: 5px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
-    }
-    #import-drawer-btn:hover { background: #6a4a2a; }
     #settings-btn {
       background: var(--im-bg-card); border: 1px solid var(--im-border); color: var(--im-text-muted); padding: 6px 10px;
       border-radius: 5px; cursor: pointer; font-size: 1rem; line-height: 1;
@@ -276,7 +289,38 @@
       outline: none;
     }
 
-    #link-btn.active { background: #3a5a3a; color: #8fcf8f; border: 1px solid #5a9f5a; }
+    .view-segment {
+      display: inline-flex;
+      border: 1px solid var(--im-border);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .view-segment .toolbar-btn {
+      border-radius: 0;
+      border-right: 1px solid var(--im-border);
+    }
+    .view-segment .toolbar-btn:last-child { border-right: none; }
+
+    .toolbar-dropdown { position: relative; display: inline-block; }
+    .toolbar-dropdown-menu {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 4px;
+      background: var(--im-bg-elevated);
+      border: 1px solid var(--im-border);
+      border-radius: 6px;
+      padding: 4px 0;
+      min-width: 160px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+      z-index: 50;
+    }
+    .toolbar-dropdown-menu.open { display: block; }
+    #tag-suggest-dropdown { min-width: 100%; max-height: 220px; overflow-y: auto; }
+    .tag-suggest-item { padding: 6px 12px; cursor: pointer; font-size: 0.82rem; color: var(--im-text); white-space: nowrap; }
+    .tag-suggest-item:hover, .tag-suggest-item.highlighted { background: var(--im-bg-card); }
+
     #cluster-btn.active { background: #1a3a5a; color: #8fc0ef; border: 1px solid #5a8fbf; }
     #filmstrip-btn.active { background: #3a1a5a; color: #c08fef; border: 1px solid #8f5abf; }
     #flat-btn.active { background: #1a3a2a; color: #8fefb0; border: 1px solid #5abf80; }
@@ -320,11 +364,15 @@
     .card.card-selected, .filmstrip-thumb.card-selected { outline: 2px solid var(--im-selected-border); background: var(--im-selected-bg); }
     body.picking-parent .card:not(.card-selected), body.picking-parent .filmstrip-thumb:not(.card-selected) { outline: 1px dashed #888; }
     body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmstrip-thumb:not(.card-selected):hover { outline: 2px solid #aaa; }
-    #context-menu { background: var(--im-bg-elevated); border: 1px solid var(--im-border); }
+    #context-menu, #bg-context-menu { background: var(--im-bg-elevated); border: 1px solid var(--im-border); }
     .ctx-item { padding: 7px 16px; cursor: pointer; font-size: 0.85rem; color: var(--im-text); white-space: nowrap; }
     .ctx-item:hover { background: var(--im-bg-card); }
     .ctx-item-danger { color: #ef8080; }
     .ctx-item-disabled { opacity: 0.4; pointer-events: none; }
+    .toolbar-dropdown-item-btn {
+      display: block; width: 100%; text-align: left;
+      background: none; border: none; font-family: inherit;
+    }
     .ctx-separator { border-top: 1px solid var(--im-border); margin: 4px 0; }
     #selection-bar {
       display: none; position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%);
@@ -360,11 +408,11 @@
     #move-dialog-confirm:hover { background: #4a6a9a; }
     #move-dialog-cancel { background: var(--im-btn-bg); color: var(--im-btn-text); border: none; padding: 6px 16px; border-radius: 5px; cursor: pointer; }
     #move-dialog-cancel:hover { filter: brightness(1.15); }
-    #page-body { display: flex; gap: 0; align-items: flex-start; position: relative; }
+    #page-body { display: flex; gap: 0; align-items: flex-start; position: relative; flex: 1; overflow: hidden; padding: 0 16px 16px; }
     #sidebar {
       width: 220px; flex-shrink: 0; background: var(--im-bg-elevated); border-right: 1px solid var(--im-border-dim);
       border-radius: 8px 0 0 8px; margin-right: 16px; transition: width 0.2s, opacity 0.2s, margin 0.2s;
-      overflow: hidden;
+      overflow-y: auto; height: 100%;
     }
     #sidebar.collapsed { width: 0; margin-right: 0; opacity: 0; pointer-events: none; }
     #sidebar-header {
@@ -406,7 +454,7 @@
       padding: 4px 12px; font-size: 0.78rem; color: var(--im-text-dim); cursor: pointer;
       display: flex; justify-content: space-between; align-items: center; user-select: none;
     }
-    .sidebar-group:hover { background: var(--im-bg-subtle); color: var(--im-text-muted); }
+    .sidebar-group:hover, .sidebar-group.active { background: var(--im-bg-card); color: var(--im-text); }
     .sidebar-group:hover .sidebar-folder-actions { visibility: visible; }
     .sidebar-group-children { overflow: hidden; }
     .sidebar-group-children.collapsed { display: none; }
@@ -426,7 +474,28 @@
       background: var(--im-bg-card); border-radius: 10px; padding: 24px; width: 360px;
       box-shadow: 0 8px 32px rgba(0,0,0,0.6);
     }
-    #main-area { flex: 1; min-width: 0; }
+    #merge-folder-dialog {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      z-index: 9999; align-items: center; justify-content: center;
+    }
+    #merge-folder-dialog.open { display: flex; }
+    #merge-folder-dialog-inner {
+      background: var(--im-bg-card); border-radius: 10px; padding: 24px; width: 380px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+    }
+    #group-merge-dialog {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      z-index: 9999; align-items: center; justify-content: center;
+    }
+    #group-merge-dialog.open { display: flex; }
+    #group-merge-dialog-inner {
+      background: var(--im-bg-card); border-radius: 10px; padding: 24px; width: 460px;
+      max-height: 70vh; overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+    }
+    #group-merge-list { list-style: none; margin: 0 0 16px; padding: 0; }
+    #group-merge-list li { margin-bottom: 8px; color: var(--im-text-muted); font-size: 0.85rem; }
+    #main-area { flex: 1; min-width: 0; overflow-y: auto; height: 100%; }
 
     #fork-dialog {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
@@ -454,6 +523,10 @@
     .tree-node-cross { border: 2px dashed #5a7a5a; border-radius: 6px; padding: 6px 10px; cursor: pointer; opacity: 0.85; }
     .tree-node-cross:hover { opacity: 1; background: #252a25; }
     .tree-cross-label { font-size: 0.7rem; color: #8fcf8f; margin-bottom: 4px; }
+    #merge-notices { display:flex; flex-direction:column; gap:6px; padding: 8px 0 12px; }
+    .merge-notice { display:flex; justify-content:space-between; align-items:center; background:var(--im-bg-card); border:1px solid var(--im-border); border-radius:6px; padding:8px 12px; font-size:0.85rem; color:var(--im-text); }
+    .merge-notice button { background:none; border:none; color:var(--im-text-muted); cursor:pointer; font-size:1rem; line-height:1; padding:0 4px; }
+    .merge-notice button:hover { color:var(--im-text); }
     #toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); background:var(--im-bg-card); color:var(--im-text); padding:10px 20px; border-radius:6px; font-size:0.85rem; pointer-events:none; opacity:0; transition:opacity 0.2s; z-index:9999; border:1px solid var(--im-border); }
     #toast.visible { opacity:1; }
     #toast.error { color:#ef8080; border-color:#7a3a3a; }
@@ -466,6 +539,12 @@
     .drag-invalid rect { stroke: #ef4444 !important; stroke-width: 2 !important; }
     .drag-invalid { opacity: 0.5; }
     .drag-valid rect { stroke: #5fcf7f !important; stroke-width: 2.5 !important; }
+    #select-rect {
+      position: fixed; pointer-events: none; z-index: 50;
+      border: 1px dashed var(--im-accent, #7ab0ef);
+      background: rgba(122, 176, 239, 0.12);
+      display: none;
+    }
     #tree-toast {
       display: none; position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
       background: var(--im-bg-card); border: 1px solid var(--im-border); color: var(--im-text); padding: 8px 16px;
@@ -497,37 +576,56 @@
 </head>
 <body>
   <div id="toast"></div>
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-    <h1 style="margin:0">Image Manager</h1>
-    <div style="display:flex;gap:8px;align-items:center;">
-      <button id="sidebar-expand-btn" onclick="toggleSidebar()" title="Expand sidebar">›</button>
-      <button id="import-drawer-btn" onclick="openDrawer()">Import Folder</button>
-      <button id="flat-btn" class="toolbar-btn" onclick="toggleFlatMode()">Flat</button>
-      <select id="sort-select" class="toolbar-select" style="display:none">
-        <option value="date-desc">Date ↓</option>
-        <option value="date-asc">Date ↑</option>
-        <option value="name-asc">Name A→Z</option>
-        <option value="name-desc">Name Z→A</option>
-        <option value="gen-asc">Gen ↑</option>
-        <option value="gen-desc">Gen ↓</option>
-        <option value="best-match">Best Match</option>
-      </select>
-      <button id="filmstrip-btn" class="toolbar-btn" onclick="toggleFilmstripMode()">Filmstrip</button>
-      <button id="cluster-btn" class="toolbar-btn" onclick="toggleClusterMode()">Cluster</button>
-      <button id="order-btn" class="toolbar-btn" onclick="toggleOrderMode()">Order</button>
-      <button id="orphan-btn" class="toolbar-btn" onclick="toggleOrphanMode()">Orphans</button>
-      <button id="link-btn" class="toolbar-btn" onclick="enterPickParentPhase()">Link</button>
-      <button class="toolbar-btn" onclick="rebuildIndex()">Rebuild Index</button>
-      <div style="position:relative;display:inline-flex;align-items:center;">
-        <input id="search-input" class="toolbar-input" type="text" placeholder="Search…"
-          style="padding-right:28px;">
-        <button id="search-clear-btn"
-          style="display:none;position:absolute;right:6px;background:none;border:none;color:#888;cursor:pointer;font-size:0.9rem;line-height:1;padding:0;"
-          title="Clear search">✕</button>
+  <header id="page-header">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h1 style="margin:0">Image Manager</h1>
+      <div id="toolbar-controls" style="display:flex;gap:8px;align-items:center;">
+        <button id="sidebar-expand-btn" onclick="toggleSidebar()" title="Expand sidebar">›</button>
+        <div class="toolbar-dropdown">
+          <button id="actions-dropdown-btn" class="toolbar-btn" title="Actions"
+            onclick="toggleToolbarDropdown('actions-dropdown-menu')">📥 ▾</button>
+          <div id="actions-dropdown-menu" class="toolbar-dropdown-menu">
+            <div class="ctx-item" onclick="closeToolbarDropdowns();openDrawer()">Import Folder</div>
+            <div class="ctx-item" onclick="closeToolbarDropdowns();rebuildIndex()" title="Rescan all sidecar files and rebuild the index from scratch. Also repairs DB/sidecar inconsistencies caused by interrupted operations.">Rebuild Index</div>
+          </div>
+        </div>
+        <div class="toolbar-dropdown">
+          <button id="diagnostics-dropdown-btn" class="toolbar-btn" title="Diagnostics"
+            onclick="toggleToolbarDropdown('diagnostics-dropdown-menu')">🩺 ▾</button>
+          <div id="diagnostics-dropdown-menu" class="toolbar-dropdown-menu">
+            <button id="orphan-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrphanMode()">Orphans</button>
+            <button id="order-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrderMode()">Order</button>
+          </div>
+        </div>
+        <div class="view-segment">
+          <button id="flat-btn" class="toolbar-btn" onclick="toggleFlatMode()">Flat</button>
+          <button id="filmstrip-btn" class="toolbar-btn" onclick="toggleFilmstripMode()">Filmstrip</button>
+          <button id="cluster-btn" class="toolbar-btn" onclick="toggleClusterMode()">Cluster</button>
+        </div>
+        <select id="sort-select" class="toolbar-select" style="display:none">
+          <option value="date-desc">Date ↓</option>
+          <option value="date-asc">Date ↑</option>
+          <option value="name-asc">Name A→Z</option>
+          <option value="name-desc">Name Z→A</option>
+          <option value="gen-asc">Gen ↑</option>
+          <option value="gen-desc">Gen ↓</option>
+          <option value="best-match">Best Match</option>
+        </select>
+        <div style="position:relative;display:inline-flex;align-items:center;">
+          <input id="search-input" class="toolbar-input" type="text" placeholder="Search…"
+            style="padding-right:28px;">
+          <button id="search-clear-btn"
+            style="display:none;position:absolute;right:6px;background:none;border:none;color:var(--im-text-muted);cursor:pointer;font-size:0.9rem;line-height:1;padding:0;"
+            title="Clear search">✕</button>
+          <div id="tag-suggest-dropdown" class="toolbar-dropdown-menu"></div>
+        </div>
+        <button id="settings-btn" onclick="openSettings()" title="Settings">⚙</button>
       </div>
-      <button id="settings-btn" onclick="openSettings()" title="Settings">⚙</button>
     </div>
-  </div>
+    <div id="merge-notices"></div>
+  </header>
+
+  <div id="select-rect"></div>
 
   <div id="drop-overlay">
     <div id="drop-overlay-inner">
@@ -637,8 +735,46 @@
     </div>
   </div>
 
+  <!-- Merge folder confirmation dialog -->
+  <div id="merge-folder-dialog" onclick="if(event.target===this)closeMergeFolderDialog()">
+    <div id="merge-folder-dialog-inner">
+      <h3 style="margin:0 0 12px;font-size:1rem;">Folder Already Exists</h3>
+      <p id="merge-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:0.85rem;"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button onclick="confirmMergeFolder()"
+          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:6px 16px;border-radius:5px;cursor:pointer;font-weight:600;">
+          Merge
+        </button>
+        <button onclick="closeMergeFolderDialog()"
+          class="toolbar-btn" style="padding:6px 16px;">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Group rename collision dialog -->
+  <div id="group-merge-dialog" onclick="if(event.target===this)closeGroupMergeDialog()">
+    <div id="group-merge-dialog-inner">
+      <h3 style="margin:0 0 12px;font-size:1rem;">Some Folders Already Exist</h3>
+      <ul id="group-merge-list"></ul>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button onclick="confirmGroupMerge()"
+          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:6px 16px;border-radius:5px;cursor:pointer;font-weight:600;">
+          Merge
+        </button>
+        <button onclick="closeGroupMergeDialog()"
+          class="toolbar-btn" style="padding:6px 16px;">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Selection bar (always-on; visible when ≥1 card selected) -->
   <div id="selection-bar">
+    <span id="selection-count" style="display:none"></span>
+    <button id="selection-delete-btn" style="display:none" onclick="_deleteSelected()">Delete</button>
     <span id="pick-parent-message" style="display:none">Click a parent image — Esc to cancel</span>
     <button id="pick-parent-cancel-btn" style="display:none" onclick="cancelPickParentPhase()">Cancel</button>
     <span id="pick-parent-confirm" style="display:none">
@@ -652,7 +788,7 @@
   <div id="move-dialog-backdrop" onclick="if(event.target===this)closeMoveDialog()">
     <div id="move-dialog">
       <h3>Move to folder</h3>
-      <input id="move-folder-input" type="text" placeholder="New or existing folder name…" oninput="filterFolderOptions(this.value)">
+      <input id="move-folder-input" type="text" placeholder="New or existing folder name…" oninput="filterFolderOptions(this.value)" onkeydown="if(event.key==='Enter')confirmMove()">
       <div id="move-folder-list"></div>
       <div id="move-dialog-actions">
         <button id="move-dialog-cancel" onclick="closeMoveDialog()">Cancel</button>
@@ -673,6 +809,15 @@
     <div class="ctx-separator"></div>
     <div class="ctx-item ctx-item-danger" onclick="_deleteSelected()">Delete</div>
     <div class="ctx-item" onclick="_ctxCopyUUID()">Copy UUID</div>
+  </div>
+
+  <!-- Background context menu (right-click on grid background) -->
+  <div id="bg-context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:0 4px 16px rgba(0,0,0,0.5)">
+    <div class="ctx-item" onclick="_bgCtxSelectAll()">Select All</div>
+    <div class="ctx-item" onclick="_bgCtxDeselectAll()">Deselect All</div>
+    <div class="ctx-separator"></div>
+    <div class="ctx-item" id="bg-ctx-collapse" onclick="_bgCtxCollapseAll()">Collapse All</div>
+    <div class="ctx-item" id="bg-ctx-expand" onclick="_bgCtxExpandAll()">Expand All</div>
   </div>
 
   <!-- Drawer backdrop -->
@@ -777,7 +922,7 @@
     </div>
   </div>
 
-  <script src="./js/tiff-pool.js"></script>
+  <script src="/image-manager/js/tiff-pool.js"></script>
   <script>
     // Apply display settings immediately to avoid flash
     if (localStorage.getItem('imageManager.hideGenBadges') === 'true')
@@ -1379,6 +1524,7 @@
           <div class="lb-section-title">Generation Params</div>
           <div class="lb-no-workflow">No workflow data</div>
         </div>`;
+        html += renderTagsSection(meta.tags || []);
         return html;
       }
 
@@ -1420,7 +1566,30 @@
         </div>`;
       }
 
+      html += renderTagsSection(meta.tags || []);
       return html;
+    }
+
+    function renderTagChips(tags) {
+      return tags.map(t => `<span class="lb-tag-chip"><span class="lb-tag-label" data-tag="${escHtml(t)}" title="Search this tag">${escHtml(t)}</span><button class="lb-tag-remove" data-tag="${escHtml(t)}" title="Remove tag">×</button></span>`).join('');
+    }
+
+    function searchByTag(tag) {
+      closeLightbox();
+      const input = document.getElementById('search-input');
+      input.value = `#${tag}`;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    function renderTagsSection(tags) {
+      return `<div class="lb-section">
+        <div class="lb-section-title">Tags</div>
+        <div class="lb-tag-chips">${renderTagChips(tags)}</div>
+        <div class="lb-tag-add">
+          <input type="text" id="lb-tag-input" placeholder="Add tag…">
+          <button id="lb-tag-add-btn">+ Add</button>
+        </div>
+      </div>`;
     }
 
     let _lbNavList = [];
@@ -1464,11 +1633,154 @@
         if (!resp.ok) throw new Error('fetch failed');
         const meta = await resp.json();
         document.getElementById('lb-panel-content').innerHTML = renderMetadataPanel(meta);
+        wireTagsSection(uuid);
       } catch (_) {
         document.getElementById('lb-panel-content').innerHTML =
           '<div class="lb-no-workflow">Could not load metadata.</div>';
       }
     }
+
+    function wireTagsSection(uuid) {
+      const input = document.getElementById('lb-tag-input');
+      const addBtn = document.getElementById('lb-tag-add-btn');
+      if (!input || !addBtn) return;
+      const submit = () => addLightboxTag(uuid, input.value);
+      addBtn.onclick = submit;
+      input.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+    }
+
+    async function addLightboxTag(uuid, tag) {
+      const trimmed = tag.trim();
+      if (!trimmed) return;
+      const resp = await fetch(`/image-manager/api/tags/${uuid}`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tag: trimmed}),
+      });
+      if (!resp.ok) return;
+      const {tags} = await resp.json();
+      document.querySelector('.lb-tag-chips').innerHTML = renderTagChips(tags);
+      document.getElementById('lb-tag-input').value = '';
+      refreshTagCache();
+    }
+
+    async function removeLightboxTag(uuid, tag) {
+      const resp = await fetch(`/image-manager/api/tags/${uuid}/${encodeURIComponent(tag)}`, { method: 'DELETE' });
+      if (!resp.ok) return;
+      const {tags} = await resp.json();
+      document.querySelector('.lb-tag-chips').innerHTML = renderTagChips(tags);
+      refreshTagCache();
+    }
+
+    // ── Tag autocomplete in search box ──────────────────────────────
+
+    let _allTags = [];
+
+    async function refreshTagCache() {
+      try {
+        const resp = await fetch('/image-manager/api/tags');
+        const data = await resp.json();
+        _allTags = data.map(t => t.tag);
+      } catch (_) { /* leave cache as-is on failure */ }
+    }
+
+    function _activeTagToken(input) {
+      const pos = input.selectionStart;
+      const value = input.value;
+      const hashIdx = value.lastIndexOf('#', pos - 1);
+      if (hashIdx === -1) return null;
+      const between = value.slice(hashIdx + 1, pos);
+      if (/\s/.test(between)) return null;
+      return { start: hashIdx, end: hashIdx + 1 + between.length, partial: between };
+    }
+
+    let _tagSuggestIdx = -1;
+    let _tagSuggestMatches = [];
+
+    function _renderTagSuggestions(matches) {
+      const dropdown = document.getElementById('tag-suggest-dropdown');
+      _tagSuggestMatches = matches;
+      _tagSuggestIdx = -1;
+      if (matches.length === 0) {
+        dropdown.classList.remove('open');
+        dropdown.innerHTML = '';
+        return;
+      }
+      dropdown.innerHTML = matches.map((t, i) =>
+        `<div class="tag-suggest-item" data-idx="${i}">${escHtml(t)}</div>`
+      ).join('');
+      dropdown.classList.add('open');
+    }
+
+    function _updateTagSuggestions() {
+      const input = document.getElementById('search-input');
+      const token = _activeTagToken(input);
+      if (!token) { _renderTagSuggestions([]); return; }
+      const partial = token.partial.toLowerCase();
+      const matches = partial
+        ? _allTags.filter(t => t.includes(partial))
+        : _allTags;
+      _renderTagSuggestions(matches);
+    }
+
+    function _applyTagSuggestion(tag) {
+      const input = document.getElementById('search-input');
+      const token = _activeTagToken(input);
+      if (!token) return;
+      const value = input.value;
+      const before = value.slice(0, token.start);
+      const after = value.slice(token.end);
+      input.value = `${before}#${tag} ${after}`;
+      const caret = before.length + tag.length + 2;
+      input.setSelectionRange(caret, caret);
+      _renderTagSuggestions([]);
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+    }
+
+    document.getElementById('search-input').addEventListener('keyup', e => {
+      if (['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(e.key)) return;
+      _updateTagSuggestions();
+    });
+
+    document.getElementById('search-input').addEventListener('click', _updateTagSuggestions);
+
+    document.getElementById('search-input').addEventListener('keydown', e => {
+      if (_tagSuggestMatches.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        _tagSuggestIdx = Math.min(_tagSuggestIdx + 1, _tagSuggestMatches.length - 1);
+        _highlightTagSuggestion();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        _tagSuggestIdx = Math.max(_tagSuggestIdx - 1, 0);
+        _highlightTagSuggestion();
+      } else if (e.key === 'Enter') {
+        if (_tagSuggestIdx >= 0) {
+          e.preventDefault();
+          _applyTagSuggestion(_tagSuggestMatches[_tagSuggestIdx]);
+        }
+      } else if (e.key === 'Escape') {
+        _renderTagSuggestions([]);
+      }
+    });
+
+    function _highlightTagSuggestion() {
+      document.querySelectorAll('#tag-suggest-dropdown .tag-suggest-item').forEach((el, i) => {
+        el.classList.toggle('highlighted', i === _tagSuggestIdx);
+      });
+    }
+
+    document.getElementById('tag-suggest-dropdown').addEventListener('click', e => {
+      const item = e.target.closest('.tag-suggest-item');
+      if (item) _applyTagSuggestion(_tagSuggestMatches[Number(item.dataset.idx)]);
+    });
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#search-input') && !e.target.closest('#tag-suggest-dropdown')) {
+        _renderTagSuggestions([]);
+      }
+    });
 
     function closeLightbox() {
       document.getElementById('lightbox').classList.remove('open');
@@ -1541,6 +1853,7 @@
     document.addEventListener('keydown', e => {
       if (document.activeElement && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
       if (e.key === 'Escape') {
+        if (document.getElementById('bg-context-menu').style.display !== 'none') { _hideBgContextMenu(); return; }
         if (document.getElementById('context-menu').style.display !== 'none') { _hideContextMenu(); return; }
         if (_pickingParent) { cancelPickParentPhase(); return; }
         closeLightbox(); closeTree(); closeDrawer(); closeSettings(); closeForkDialog(); closeMoveDialog(); clearSelection();
@@ -1553,10 +1866,38 @@
     });
 
     document.getElementById('lb-panel-content').addEventListener('click', e => {
-      const btn = e.target.closest('.lb-copy-btn');
-      if (!btn) return;
-      const text = btn.getAttribute('data-copy');
-      navigator.clipboard.writeText(text).then(() => showToast('Copied!', false));
+      const copyBtn = e.target.closest('.lb-copy-btn');
+      if (copyBtn) {
+        const text = copyBtn.getAttribute('data-copy');
+        navigator.clipboard.writeText(text).then(() => showToast('Copied!', false));
+        return;
+      }
+      const removeBtn = e.target.closest('.lb-tag-remove');
+      if (removeBtn) {
+        removeLightboxTag(_lbUuid, removeBtn.getAttribute('data-tag'));
+        return;
+      }
+      const tagLabel = e.target.closest('.lb-tag-label');
+      if (tagLabel) {
+        searchByTag(tagLabel.getAttribute('data-tag'));
+      }
+    });
+
+    // ── Toolbar dropdowns ────────────────────────────────────────────
+
+    function toggleToolbarDropdown(menuId) {
+      const menu = document.getElementById(menuId);
+      const wasOpen = menu.classList.contains('open');
+      closeToolbarDropdowns();
+      if (!wasOpen) menu.classList.add('open');
+    }
+
+    function closeToolbarDropdowns() {
+      document.querySelectorAll('.toolbar-dropdown-menu.open').forEach(m => m.classList.remove('open'));
+    }
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.toolbar-dropdown')) closeToolbarDropdowns();
     });
 
     // ── Sidebar ──────────────────────────────────────────────────────
@@ -1588,28 +1929,54 @@
         }
       }
       function sumAndCollect(node) {
-        const childList = Object.values(node.children).map(sumAndCollect);
-        if (!node.isLeaf && childList.length > 0) {
-          node.count = childList.reduce((s, c) => s + c.count, 0);
+        const childList = Object.values(node.children)
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+          .map(sumAndCollect);
+        node.childList = childList;
+        if (childList.length > 0) {
           node.isGroup = true;
+          if (!node.isLeaf) {
+            node.count = childList.reduce((s, c) => s + c.count, 0);
+          }
         } else {
           node.isGroup = false;
         }
-        node.childList = childList;
         return node;
       }
-      return Object.values(root.children).map(sumAndCollect);
+      return Object.values(root.children)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+        .map(sumAndCollect);
     }
 
     function collectLeaves(node) {
-      if (node.isLeaf) return [node];
-      return (node.childList || []).flatMap(collectLeaves);
+      const fromChildren = (node.childList || []).flatMap(collectLeaves);
+      if (node.isLeaf) return [node, ...fromChildren];
+      return fromChildren;
     }
 
     function groupRenamePath(oldPrefix, newPrefix, leafPath) {
       if (leafPath === oldPrefix) return newPrefix;
       if (leafPath.startsWith(oldPrefix + '/')) return newPrefix + leafPath.slice(oldPrefix.length);
       return leafPath;
+    }
+
+    function computeGroupRenameCollisions(folders, oldPrefix, newPrefix) {
+      const renamingPaths = new Set(
+        folders
+          .filter(f => f.root_name === oldPrefix || f.root_name.startsWith(oldPrefix + '/'))
+          .map(f => f.root_name)
+      );
+      const collisions = [];
+      for (const f of folders) {
+        if (!renamingPaths.has(f.root_name)) continue;
+        const newName = groupRenamePath(oldPrefix, newPrefix, f.root_name);
+        if (newName === f.root_name) continue;
+        const target = folders.find(x => x.root_name === newName && !renamingPaths.has(x.root_name));
+        if (target) {
+          collisions.push({ oldName: f.root_name, newName, oldCount: f.count, newCount: target.count });
+        }
+      }
+      return collisions;
     }
 
     const _SIDEBAR_EXP_KEY = 'im-sidebar-expanded';
@@ -1638,11 +2005,15 @@
           const isOpen = exp.has(node.path);
           const esc = node.path.replace(/'/g, "\\'");
           const children = _renderSidebarNodes(node.childList, depth + 1);
+          const labelClick = node.isLeaf
+            ? `onclick="event.stopPropagation();selectRootPrefixFilter('${esc}')" style="cursor:pointer"`
+            : '';
+          const isActive = _activeFilter.rootPrefix === node.path;
           return `
-            <div class="sidebar-group${isOpen ? ' open' : ''}" data-path="${escHtml(node.path)}"
+            <div class="sidebar-group${isOpen ? ' open' : ''}${isActive ? ' active' : ''}" data-path="${escHtml(node.path)}"
               style="padding-left:${12 + indent}px"
               onclick="_toggleSidebarGroup('${esc}')">
-              <span class="sidebar-group-chevron">›</span>&nbsp;<span class="sidebar-folder-label">${escHtml(node.name)}</span>
+              <span class="sidebar-group-chevron">›</span>&nbsp;<span class="sidebar-folder-label" ${labelClick}>${escHtml(node.name)}</span>
               <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
                 <span class="sidebar-count">${node.count}</span>
                 <div class="sidebar-folder-actions" onclick="event.stopPropagation()">
@@ -1654,7 +2025,7 @@
             <div class="sidebar-group-children${isOpen ? '' : ' collapsed'}">${children}</div>`;
         }
         const esc = node.path.replace(/'/g, "\\'");
-        const isActive = _activeFilter.rootName === node.path;
+        const isActive = _activeFilter.rootName === node.path || _activeFilter.rootPrefix === node.path;
         return `
           <div class="sidebar-root-name${isActive ? ' active' : ''}"
             data-root-name="${escHtml(node.path)}"
@@ -1672,10 +2043,13 @@
       }).join('');
     }
 
+    let _lastFolders = [];
+
     async function loadSidebar() {
       const folders = await fetch('/image-manager/api/folders').then(r => r.json());
+      _lastFolders = folders;
       const treeEl = document.getElementById('sidebar-tree');
-      const allActive = !_activeFilter.rootName;
+      const allActive = !_activeFilter.rootName && !_activeFilter.rootPrefix;
       const nodes = buildFolderTree(folders);
       treeEl.innerHTML = `
         <div class="sidebar-all${allActive ? ' active' : ''}" onclick="clearFilter()">All Images</div>
@@ -1708,6 +2082,45 @@
       document.getElementById('delete-folder-dialog').classList.remove('open');
     }
 
+    let _mergeFolderOldName = null;
+    let _mergeFolderNewName = null;
+
+    function openMergeFolderDialog(oldName, newName, oldCount, newCount) {
+      _mergeFolderOldName = oldName;
+      _mergeFolderNewName = newName;
+      document.getElementById('merge-folder-msg').textContent =
+        `Folder "${newName}" already exists with ${newCount} image${newCount !== 1 ? 's' : ''}. ` +
+        `Renaming will merge ${oldCount} image${oldCount !== 1 ? 's' : ''} from "${oldName}" into it.`;
+      document.getElementById('merge-folder-dialog').classList.add('open');
+    }
+
+    async function closeMergeFolderDialog() {
+      _mergeFolderOldName = null;
+      _mergeFolderNewName = null;
+      document.getElementById('merge-folder-dialog').classList.remove('open');
+      await loadSidebar();
+      await _dispatchView();
+    }
+
+    async function confirmMergeFolder() {
+      if (!_mergeFolderOldName) return;
+      const oldName = _mergeFolderOldName;
+      const newName = _mergeFolderNewName;
+      document.getElementById('merge-folder-dialog').classList.remove('open');
+      _mergeFolderOldName = null;
+      _mergeFolderNewName = null;
+      const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(oldName)}?merge=true`,
+        { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newName}) });
+      if (resp.ok) {
+        if (_activeFilter.rootName === oldName) _activeFilter = { rootName: newName, rootPrefix: null };
+        else if (_activeFilter.rootPrefix === oldName) _activeFilter = { rootName: null, rootPrefix: newName };
+        await loadSidebar();
+        await _dispatchView();
+      } else {
+        await loadSidebar();
+      }
+    }
+
     async function confirmDeleteFolder() {
       if (!_deleteFolderTarget) return;
       const name = _deleteFolderTarget;
@@ -1717,12 +2130,15 @@
         for (const leafPath of leafPaths) {
           await fetch(`/image-manager/api/folders/${encodeURIComponent(leafPath)}`, { method: 'DELETE' });
         }
-        if (leafPaths.includes(_activeFilter.rootName) || leafPaths.some(p => _activeFilter.rootName && _activeFilter.rootName.startsWith(p + '/'))) clearFilter();
+        const an = _activeFilter.rootName, ap = _activeFilter.rootPrefix;
+        const filterHit = (an && (leafPaths.includes(an) || leafPaths.some(p => an.startsWith(p + '/'))))
+                       || (ap && (leafPaths.includes(ap) || leafPaths.some(p => ap === p || ap.startsWith(p + '/'))));
+        if (filterHit) clearFilter();
         else { loadSidebar(); _dispatchView(); }
       } else {
         const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(name)}`, { method: 'DELETE' });
         if (resp.ok) {
-          if (_activeFilter.rootName === name) clearFilter();
+          if (_activeFilter.rootName === name || _activeFilter.rootPrefix === name) clearFilter();
           else { loadSidebar(); _dispatchView(); }
         }
       }
@@ -1745,27 +2161,62 @@
         if (e.key !== 'Enter') return;
         const newPrefix = input.value.trim();
         if (!newPrefix) { errorEl.textContent = 'Name cannot be empty.'; return; }
-        const siblings = document.querySelectorAll(`.sidebar-root-name`);
-        const leafNames = [];
-        document.querySelectorAll(`.sidebar-group[data-path="${CSS.escape(groupPath)}"] ~ .sidebar-group-children .sidebar-root-name`).forEach(el => {
-          leafNames.push(el.dataset.rootName);
-        });
         const allLeaves = Array.from(document.querySelectorAll('.sidebar-root-name[data-root-name]'))
           .map(el => el.dataset.rootName)
           .filter(n => n === groupPath || n.startsWith(groupPath + '/'));
+        const collisions = computeGroupRenameCollisions(_lastFolders, groupPath, newPrefix);
+        if (collisions.length > 0) {
+          openGroupMergeDialog(groupPath, newPrefix, allLeaves, collisions);
+          return;
+        }
         let failed = false;
         for (const leafPath of allLeaves) {
           const newLeafPath = groupRenamePath(groupPath, newPrefix, leafPath);
           const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(leafPath)}`,
             { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newLeafPath}) });
           if (!resp.ok) { failed = true; const body = await resp.text(); errorEl.textContent = body; break; }
-          if (_activeFilter.rootName === leafPath) _activeFilter = { rootName: newLeafPath };
+          if (_activeFilter.rootName === leafPath) _activeFilter = { rootName: newLeafPath, rootPrefix: null };
         }
         if (!failed) { await loadSidebar(); await _dispatchView(); }
       };
       row.insertBefore(input, label);
       input.focus();
       input.select();
+    }
+
+    let _groupMergeState = null;
+
+    function openGroupMergeDialog(groupPath, newPrefix, allLeaves, collisions) {
+      _groupMergeState = { groupPath, newPrefix, allLeaves, collisions };
+      const listEl = document.getElementById('group-merge-list');
+      listEl.innerHTML = collisions.map(c =>
+        `<li>Folder "${escHtml(c.newName)}" already exists with ${c.newCount} image${c.newCount !== 1 ? 's' : ''}. ` +
+        `Renaming will merge ${c.oldCount} image${c.oldCount !== 1 ? 's' : ''} from "${escHtml(c.oldName)}" into it.</li>`
+      ).join('');
+      document.getElementById('group-merge-dialog').classList.add('open');
+    }
+
+    function closeGroupMergeDialog() {
+      _groupMergeState = null;
+      document.getElementById('group-merge-dialog').classList.remove('open');
+      loadSidebar();
+    }
+
+    async function confirmGroupMerge() {
+      if (!_groupMergeState) return;
+      const { groupPath, newPrefix, allLeaves, collisions } = _groupMergeState;
+      const collidingOldNames = new Set(collisions.map(c => c.oldName));
+      document.getElementById('group-merge-dialog').classList.remove('open');
+      _groupMergeState = null;
+      for (const leafPath of allLeaves) {
+        const newLeafPath = groupRenamePath(groupPath, newPrefix, leafPath);
+        const merge = collidingOldNames.has(leafPath) ? '?merge=true' : '';
+        const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(leafPath)}${merge}`,
+          { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newLeafPath}) });
+        if (resp.ok && _activeFilter.rootName === leafPath) _activeFilter = { rootName: newLeafPath, rootPrefix: null };
+      }
+      await loadSidebar();
+      await _dispatchView();
     }
 
     function startFolderRename(rootName) {
@@ -1788,12 +2239,16 @@
         const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(rootName)}`,
           { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newName}) });
         if (resp.ok) {
-          if (_activeFilter.rootName === rootName) _activeFilter = { rootName: newName };
+          if (_activeFilter.rootName === rootName) _activeFilter = { rootName: newName, rootPrefix: null };
           await loadSidebar();
           await _dispatchView();
+        } else if (resp.status === 409) {
+          const oldCount = (_lastFolders.find(f => f.root_name === rootName) || {}).count ?? 0;
+          const newCount = (_lastFolders.find(f => f.root_name === newName) || {}).count ?? 0;
+          openMergeFolderDialog(rootName, newName, oldCount, newCount);
         } else {
           const body = await resp.text();
-          errorEl.textContent = resp.status === 409 ? 'A folder with that name already exists.' : body;
+          errorEl.textContent = body;
         }
       };
       row.insertBefore(input, label);
@@ -1802,7 +2257,15 @@
     }
 
     function selectRootNameFilter(rootName) {
-      _activeFilter = { rootName };
+      _activeFilter = { rootName, rootPrefix: null };
+      clearSelection();
+      loadSidebar();
+      if (_searchQuery) enterSearchMode(_searchQuery);
+      else _dispatchView();
+    }
+
+    function selectRootPrefixFilter(rootPrefix) {
+      _activeFilter = { rootName: null, rootPrefix };
       clearSelection();
       loadSidebar();
       if (_searchQuery) enterSearchMode(_searchQuery);
@@ -1810,7 +2273,7 @@
     }
 
     function clearFilter() {
-      _activeFilter = { rootName: null };
+      _activeFilter = { rootName: null, rootPrefix: null };
       clearSelection();
       loadSidebar();
       if (_searchQuery) enterSearchMode(_searchQuery);
@@ -1820,6 +2283,7 @@
     function _buildFilterParams() {
       const p = new URLSearchParams();
       if (_activeFilter.rootName) p.set('root_name', _activeFilter.rootName);
+      if (_activeFilter.rootPrefix) p.set('root_prefix', _activeFilter.rootPrefix);
       return p.toString() ? '?' + p.toString() : '';
     }
 
@@ -1827,14 +2291,14 @@
       const resp = await fetch('/image-manager/api/roots' + _buildFilterParams());
       const roots = await resp.json();
       if (roots.length === 0) {
-        const msg = (_activeFilter.rootName)
+        const msg = (_activeFilter.rootName || _activeFilter.rootPrefix)
           ? 'No images in this folder.'
           : 'No images yet. Save some with ManagedSaveImage.';
         document.getElementById('content').innerHTML = `<div class="empty">${msg}</div>`;
         return;
       }
       const cardHtml = img => {
-        _cardData[img.uuid] = {lbUuid: img.latest_uuid, name: img.root_name, lbRoot: img.uuid, hasParent: !!img.parent_uuid};
+        _cardData[img.uuid] = {lbUuid: img.latest_uuid, name: img.root_name, lbRoot: img.uuid, chainRoot: img.uuid, hasParent: !!img.parent_uuid};
         return `
                 <div class="card" data-uuid="${img.uuid}">
                   <img data-im-uuid="${img.latest_uuid}" loading="lazy" alt="${escHtml(img.root_name)}">
@@ -1999,10 +2463,11 @@
       _searchQuery = q;
       const params = new URLSearchParams({q});
       if (_activeFilter.rootName) params.set('root_name', _activeFilter.rootName);
+      if (_activeFilter.rootPrefix) params.set('root_prefix', _activeFilter.rootPrefix);
       const resp = await fetch('/image-manager/api/search?' + params.toString());
       const images = await resp.json();
       const content = document.getElementById('content');
-      ['flat-btn', 'filmstrip-btn', 'cluster-btn', 'link-btn'].forEach(id => {
+      ['flat-btn', 'filmstrip-btn', 'cluster-btn'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.disabled = true; el.style.opacity = '0.4'; }
       });
@@ -2012,7 +2477,7 @@
       }
       const cardHtml = img => {
         const stem = img.filename.split('/').pop().replace(/\.[^.]+$/, '');
-        _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, hasParent: !!img.parent_uuid};
+        _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, chainRoot: img.root_uuid, hasParent: !!img.parent_uuid};
         return `
           <div class="card" data-uuid="${img.uuid}">
             <img data-im-uuid="${img.uuid}" loading="lazy" alt="${escHtml(stem)}">
@@ -2038,7 +2503,7 @@
 
     function exitSearchMode() {
       _searchQuery = '';
-      ['flat-btn', 'filmstrip-btn', 'cluster-btn', 'link-btn'].forEach(id => {
+      ['flat-btn', 'filmstrip-btn', 'cluster-btn'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.disabled = false; el.style.opacity = ''; }
       });
@@ -2049,12 +2514,30 @@
       if (_clusterMode) await enterClusterMode();
       else if (_orderMode) await renderOrderChecker();
       else if (_filmstripMode) await renderFilmstrip();
-      else if (_orphanMode) await renderFlat();
+      else if (_orphanMode) { await renderFlat(); await _loadOrphanMatches(); }
       else await enterFlatMode();
     }
 
+    async function loadMergeNotices() {
+      const notices = await fetch('/image-manager/api/merge-notices').then(r => r.json());
+      const container = document.getElementById('merge-notices');
+      container.innerHTML = notices.map(n => `
+        <div class="merge-notice" data-id="${n.id}">
+          <span>${n.merged_count} image(s) auto-merged into existing folder '${escHtml(n.root_name)}' from a previous save.</span>
+          <button onclick="dismissMergeNotice('${n.id}')" title="Dismiss">✕</button>
+        </div>`).join('');
+    }
+
+    async function dismissMergeNotice(id) {
+      await fetch(`/image-manager/api/merge-notices/${id}`, { method: 'DELETE' });
+      const el = document.querySelector(`.merge-notice[data-id="${id}"]`);
+      if (el) el.remove();
+    }
+
     initSettingsDrawer();
+    loadMergeNotices();
     loadSidebar();
+    refreshTagCache();
     if (_filmstripMode) {
       document.getElementById('filmstrip-btn').classList.add('active');
       document.getElementById('filmstrip-btn').textContent = 'Filmstrip ✓';
@@ -2154,12 +2637,26 @@
 
     function _updateSelectionBar() {
       const bar = document.getElementById('selection-bar');
+      const n = _selectedUUIDs.size;
+      const countEl = document.getElementById('selection-count');
+      const deleteBtn = document.getElementById('selection-delete-btn');
       if (_pickingParent) {
-        bar.classList.add('open'); // always visible in pick-parent phase
+        bar.classList.add('open');
+        if (countEl) countEl.style.display = 'none';
+        if (deleteBtn) deleteBtn.style.display = 'none';
         document.getElementById('pick-parent-message').style.display = '';
         document.getElementById('pick-parent-cancel-btn').style.display = '';
+      } else if (n > 0) {
+        bar.classList.add('open');
+        if (countEl) { countEl.style.display = ''; countEl.textContent = `${n} selected`; }
+        if (deleteBtn) deleteBtn.style.display = '';
+        document.getElementById('pick-parent-message').style.display = 'none';
+        document.getElementById('pick-parent-cancel-btn').style.display = 'none';
+        document.getElementById('pick-parent-confirm').style.display = 'none';
       } else {
         bar.classList.remove('open');
+        if (countEl) countEl.style.display = 'none';
+        if (deleteBtn) deleteBtn.style.display = 'none';
         document.getElementById('pick-parent-message').style.display = 'none';
         document.getElementById('pick-parent-cancel-btn').style.display = 'none';
         document.getElementById('pick-parent-confirm').style.display = 'none';
@@ -2273,10 +2770,138 @@
       _showContextMenu(e.clientX, e.clientY, uuid);
     });
 
+    // Background context menu
+    function _showBgContextMenu(x, y) {
+      _hideBgContextMenu();
+      const groups = document.querySelectorAll('.sidebar-group');
+      const openGroups = document.querySelectorAll('.sidebar-group.open');
+      document.getElementById('bg-ctx-collapse').classList.toggle('ctx-item-disabled', openGroups.length === 0);
+      document.getElementById('bg-ctx-expand').classList.toggle('ctx-item-disabled', openGroups.length === groups.length);
+      const menu = document.getElementById('bg-context-menu');
+      menu.style.display = 'block';
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const mw = menu.offsetWidth || 160, mh = menu.offsetHeight || 160;
+      menu.style.left = (x + mw > vw ? vw - mw - 4 : x) + 'px';
+      menu.style.top  = (y + mh > vh ? vh - mh - 4 : y) + 'px';
+    }
+
+    function _hideBgContextMenu() {
+      document.getElementById('bg-context-menu').style.display = 'none';
+    }
+
+    document.addEventListener('contextmenu', function(e) {
+      if (e.target.closest(_SELECTABLE)) return;
+      if (!e.target.closest('#content')) return;
+      e.preventDefault();
+      _showBgContextMenu(e.clientX, e.clientY);
+    });
+
+    function _bgCtxSelectAll() {
+      _hideBgContextMenu();
+      document.querySelectorAll('#content [data-uuid]').forEach(el => {
+        _selectedUUIDs.add(el.dataset.uuid);
+        el.classList.add('card-selected');
+      });
+      _updateSelectionBar();
+    }
+
+    function _bgCtxDeselectAll() {
+      _hideBgContextMenu();
+      clearSelection();
+    }
+
+    function _bgCtxCollapseAll() {
+      _hideBgContextMenu();
+      const expanded = _getSidebarExpanded();
+      document.querySelectorAll('.sidebar-group').forEach(group => {
+        group.classList.remove('open');
+        const children = group.nextElementSibling;
+        if (children?.classList.contains('sidebar-group-children')) {
+          children.classList.add('collapsed');
+        }
+        expanded.delete(group.dataset.path);
+      });
+      _setSidebarExpanded(expanded);
+    }
+
+    function _bgCtxExpandAll() {
+      _hideBgContextMenu();
+      const expanded = _getSidebarExpanded();
+      document.querySelectorAll('.sidebar-group').forEach(group => {
+        group.classList.add('open');
+        const children = group.nextElementSibling;
+        if (children?.classList.contains('sidebar-group-children')) {
+          children.classList.remove('collapsed');
+        }
+        expanded.add(group.dataset.path);
+      });
+      _setSidebarExpanded(expanded);
+    }
+
     document.addEventListener('click', function(e) {
       if (!e.target.closest('#context-menu')) _hideContextMenu();
+      if (!e.target.closest('#bg-context-menu')) _hideBgContextMenu();
     });
     document.addEventListener('scroll', _hideContextMenu, true);
+
+    // ── Rubber-band drag-to-select ───────────────────────────────────────────
+
+    let _dragStart = null;
+    let _dragActive = false;
+
+    function _onDragMouseMove(e) {
+      if (!_dragStart) return;
+      if (!_dragActive) {
+        if (Math.abs(e.clientX - _dragStart.x) <= 4 &&
+            Math.abs(e.clientY - _dragStart.y) <= 4) return;
+        _dragActive = true;
+        document.getElementById('select-rect').style.display = 'block';
+      }
+      const left   = Math.min(e.clientX, _dragStart.x);
+      const top    = Math.min(e.clientY, _dragStart.y);
+      const right  = Math.max(e.clientX, _dragStart.x);
+      const bottom = Math.max(e.clientY, _dragStart.y);
+      const sel = document.getElementById('select-rect');
+      sel.style.left   = left + 'px';
+      sel.style.top    = top + 'px';
+      sel.style.width  = (right - left) + 'px';
+      sel.style.height = (bottom - top) + 'px';
+    }
+
+    function _onDragMouseUp(e) {
+      document.removeEventListener('mousemove', _onDragMouseMove);
+      document.removeEventListener('mouseup', _onDragMouseUp);
+      document.getElementById('select-rect').style.display = 'none';
+      if (!_dragActive || !_dragStart) { _dragStart = null; _dragActive = false; return; }
+      const dragRect = {
+        left:   Math.min(e.clientX, _dragStart.x),
+        top:    Math.min(e.clientY, _dragStart.y),
+        right:  Math.max(e.clientX, _dragStart.x),
+        bottom: Math.max(e.clientY, _dragStart.y),
+      };
+      _dragStart = null;
+      _dragActive = false;
+      if (!e.ctrlKey && !e.metaKey) clearSelection();
+      document.querySelectorAll('#content .card[data-uuid]').forEach(card => {
+        const r = card.getBoundingClientRect();
+        if (r.left < dragRect.right && r.right > dragRect.left &&
+            r.top  < dragRect.bottom && r.bottom > dragRect.top) {
+          _selectedUUIDs.add(card.dataset.uuid);
+          card.classList.add('card-selected');
+        }
+      });
+      _updateSelectionBar();
+    }
+
+    document.getElementById('content').addEventListener('mousedown', function(e) {
+      if (_pickingParent) return;
+      if (_filmstripMode) return;
+      if (e.target.closest('.card') || e.target.closest('.filmstrip-thumb') || e.target.closest('button')) return;
+      _dragStart = { x: e.clientX, y: e.clientY };
+      _dragActive = false;
+      document.addEventListener('mousemove', _onDragMouseMove);
+      document.addEventListener('mouseup', _onDragMouseUp);
+    });
 
     function _ctxOpen() {
       const d = _cardData[_ctxUuid];
@@ -2442,15 +3067,17 @@
     async function confirmMove() {
       const target = document.getElementById('move-folder-input').value.trim();
       if (!target) { showToast('Enter a folder name', 'error'); return; }
-      const root_uuids = [..._selectedUUIDs];
+      const root_uuids = [...new Set([..._selectedUUIDs].map(u => _cardData[u]?.chainRoot || u))];
       const resp = await fetch('/image-manager/api/move-chains', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({root_uuids, target_folder: target}),
       });
       if (!resp.ok) { showToast('Move failed', 'error'); return; }
+      const result = await resp.json();
       closeMoveDialog();
       clearSelection();
+      if (result.moved === 0) { showToast('Nothing moved — select a chain root', 'warn'); return; }
       showToast(`Moved to "${target}"`, 'success');
       await loadSidebar();
       _dispatchView();
@@ -2514,9 +3141,25 @@
       }
       const cardHtml = img => {
         const stem = img.filename.split('/').pop().replace(/\.[^.]+$/, '');
-        _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, hasParent: !!img.parent_uuid, generation: img.generation, orphan: img.orphan, is_forked_root: !!img.is_forked_root};
+        _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, chainRoot: img.root_uuid, hasParent: !!img.parent_uuid, generation: img.generation, orphan: img.orphan, is_forked_root: !!img.is_forked_root};
         const borderStyle = img.orphan ? '' : `border: 3px solid ${chainColor(img.root_uuid)};`;
         const genBadge = img.orphan ? '' : `<span class="gen-badge">G${img.generation}</span>`;
+        // Orphans get a wide horizontal card so candidate match thumbnails can be
+        // shown large, side-by-side with the orphan image.
+        if (_orphanMode && img.orphan) {
+          return `
+            <div class="card orphan-card" data-uuid="${img.uuid}" style="${borderStyle}">
+              <img class="orphan-card-img" data-im-uuid="${img.uuid}" loading="lazy" alt="${stem}">
+              <div class="orphan-card-info">
+                <div class="card-name">${stem}</div>
+                <div class="card-root-name" style="font-size:0.7rem;color:var(--im-text-muted)">${img.root_name}</div>
+                <div style="display:flex;gap:6px;margin-top:4px;">
+                  <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="card-btn">Send to Comfy</button>
+                  <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')" class="card-btn-secondary">Lineage</button>
+                </div>
+              </div>
+            </div>`;
+        }
         return `
           <div class="card" data-uuid="${img.uuid}" style="${borderStyle}">
             <div style="position:relative">
@@ -2571,16 +3214,26 @@
       _filmstripMode ? exitFilmstripMode() : enterFilmstripMode();
     }
 
-    function exitFilmstripMode() {
+    // Clears filmstrip mode's flag/UI without triggering a re-render — used when
+    // switching directly into another mode, where the caller is about to render
+    // its own content. Calling exitFilmstripMode() there would fire a redundant
+    // _dispatchView() that races the new mode's render and can win, leaving the
+    // grid showing the wrong view while the toolbar shows the right one active.
+    function _clearFilmstripModeUI() {
+      if (!_filmstripMode) return;
       _filmstripMode = false;
       document.getElementById('filmstrip-btn').classList.remove('active');
       document.getElementById('filmstrip-btn').textContent = 'Filmstrip';
+    }
+
+    function exitFilmstripMode() {
+      _clearFilmstripModeUI();
       _dispatchView();
     }
 
     async function enterFilmstripMode() {
       clearSelection();
-      if (_clusterMode) exitClusterMode();
+      _clearClusterModeUI();
       if (_orphanMode) {
         _orphanMode = false;
         document.getElementById('orphan-btn').classList.remove('active');
@@ -2604,7 +3257,7 @@
       const strips = await resp.json();
       const content = document.getElementById('content');
       if (strips.length === 0) {
-        const msg = (_activeFilter.rootName)
+        const msg = (_activeFilter.rootName || _activeFilter.rootPrefix)
           ? 'No images in this folder.'
           : 'No images yet. Save some with ManagedSaveImage.';
         content.innerHTML = `<div class="empty">${msg}</div>`;
@@ -2614,7 +3267,7 @@
       const stemOf = name => name.replace(/\.[^.]+$/, '');
       const renderStripRow = strip => {
         const thumbHtml = strip.images.map((img, i) => {
-          _cardData[img.uuid] = {lbUuid: img.uuid, name: strip.root_name, lbRoot: strip.leaf_uuid, hasParent: false, is_forked_root: !!img.is_forked_root};
+          _cardData[img.uuid] = {lbUuid: img.uuid, name: strip.root_name, lbRoot: strip.leaf_uuid, chainRoot: strip.root_uuid, hasParent: false, is_forked_root: !!img.is_forked_root};
           return `<div class="filmstrip-thumb${i === 0 ? ' chain-tip' : ''}" data-uuid="${img.uuid}">
             <img data-im-uuid="${img.uuid}" loading="lazy" alt="${strip.root_name}">
           </div>`;
@@ -2664,17 +3317,23 @@
       document.getElementById('cluster-group-' + i).classList.toggle('collapsed');
     }
 
-    function exitClusterMode() {
+    // See _clearFilmstripModeUI() for why this exists separately from exitClusterMode().
+    function _clearClusterModeUI() {
+      if (!_clusterMode) return;
       _clusterMode = false;
       document.getElementById('cluster-btn').classList.remove('active');
       document.getElementById('cluster-btn').textContent = 'Cluster';
       document.getElementById('cluster-progress').style.display = 'none';
+    }
+
+    function exitClusterMode() {
+      _clearClusterModeUI();
       _dispatchView();
     }
 
     async function enterClusterMode() {
       clearSelection();
-      if (_filmstripMode) exitFilmstripMode();
+      _clearFilmstripModeUI();
       if (_orphanMode) {
         _orphanMode = false;
         document.getElementById('orphan-btn').classList.remove('active');
@@ -2749,7 +3408,7 @@
               const badge = item.orphan ? '' : `<span class="gen-badge">G${item.generation}</span>`;
               const rootName = item.filename ? item.filename.split('/').slice(-2, -1)[0] || item.filename : '';
               const shortName = item.filename ? item.filename.split('/').pop().replace(/\.[^.]+$/, '') : item.uuid.slice(0, 8);
-              _cardData[item.uuid] = {lbUuid: item.uuid, name: rootName, lbRoot: item.root_uuid, hasParent: !!item.parent_uuid};
+              _cardData[item.uuid] = {lbUuid: item.uuid, name: rootName, lbRoot: item.root_uuid, chainRoot: item.root_uuid, hasParent: !!item.parent_uuid};
               return `
                 <div class="card" data-uuid="${item.uuid}" style="${borderStyle}">
                   ${badge}
@@ -2805,8 +3464,8 @@
     }
 
     function enterOrderMode() {
-      if (_clusterMode) exitClusterMode();
-      if (_filmstripMode) exitFilmstripMode();
+      _clearClusterModeUI();
+      _clearFilmstripModeUI();
       if (_orphanMode) {
         _orphanMode = false;
         document.getElementById('orphan-btn').classList.remove('active');
@@ -2910,7 +3569,7 @@
             <span class="orphan-match-score">${c.score.toFixed(2)}</span>
           </div>
         `).join('');
-        card.querySelector('.card-body').appendChild(strip);
+        card.appendChild(strip);
       }
     }
 

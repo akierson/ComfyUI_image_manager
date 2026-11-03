@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 import torch
 
-from lineage import save_image, load_image, init_db, import_image, import_from_input, scan_and_import, _png_created_at, rename_folder, delete_folder, set_parent, _db_connection
+from lineage import save_image, load_image, init_db, import_image, import_from_input, scan_and_import, _png_created_at, rename_folder, delete_folder, set_parent, _db_connection, get_pending_notices, dismiss_notice, move_chains, _create_missing_sidecars
 
 
 @pytest.fixture
@@ -17,6 +17,13 @@ def workspace(tmp_path):
     db_path = tmp_path / "image_manager.db"
     init_db(db_path)
     return {"root": tmp_path, "db": db_path}
+
+
+@pytest.fixture(autouse=True)
+def clear_pending_notices():
+    get_pending_notices().clear()
+    yield
+    get_pending_notices().clear()
 
 
 def make_image_tensor(h=8, w=8):
@@ -395,6 +402,26 @@ def test_create_missing_sidecars_falls_back_to_now_on_stat_failure(workspace):
     assert dt.tzinfo is not None
 
 
+def test_scan_nested_dir_produces_both_parent_and_child_root_names(workspace):
+    """Images at parent/ and parent/child/ produce separate root_name rows in DB."""
+    from PIL import Image as PilImage
+
+    (workspace["root"] / "people").mkdir()
+    PilImage.new("RGB", (4, 4)).save(workspace["root"] / "people" / "direct.png")
+
+    (workspace["root"] / "people" / "alice").mkdir()
+    PilImage.new("RGB", (4, 4)).save(workspace["root"] / "people" / "alice" / "child.png")
+
+    _create_missing_sidecars(workspace["root"])
+    scan_and_import(workspace["root"], workspace["db"])
+
+    con = sqlite3.connect(workspace["db"])
+    root_names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
+    con.close()
+    assert "people" in root_names
+    assert "people/alice" in root_names
+
+
 # --- save_image unchanged ---
 
 def test_save_image_created_at_is_not_file_mtime(workspace):
@@ -552,6 +579,24 @@ def test_rename_folder_rejects_duplicate_name(workspace):
         rename_folder("folder_a", "folder_b", workspace["db"], workspace["root"])
 
 
+def test_rename_folder_duplicate_leaves_db_and_sidecar_unchanged(workspace):
+    img = make_image_tensor()
+    result_a = save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
+    save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
+
+    sidecar_path = Path(result_a["abs_path"]).with_suffix(".json")
+    sidecar_before = sidecar_path.read_text()
+
+    with pytest.raises(ValueError):
+        rename_folder("folder_a", "folder_b", workspace["db"], workspace["root"])
+
+    con = sqlite3.connect(workspace["db"])
+    row = con.execute("SELECT root_name FROM images WHERE uuid = ?", (result_a["uuid"],)).fetchone()
+    con.close()
+    assert row[0] == "folder_a"
+    assert sidecar_path.read_text() == sidecar_before
+
+
 def test_rename_folder_rolls_back_db_on_sidecar_error(workspace):
     from unittest.mock import patch
 
@@ -567,6 +612,98 @@ def test_rename_folder_rolls_back_db_on_sidecar_error(workspace):
     row = con.execute("SELECT root_name FROM images WHERE uuid = ?", (result["uuid"],)).fetchone()
     con.close()
     assert row[0] == "myname"
+
+
+def test_rename_folder_merge_true_no_collision_behaves_like_normal_rename(workspace):
+    img = make_image_tensor()
+    save_image(img, "oldname", {}, workspace["root"], workspace["db"])
+
+    rename_folder("oldname", "newname", workspace["db"], workspace["root"], merge=True)
+
+    con = sqlite3.connect(workspace["db"])
+    rows = con.execute("SELECT root_name FROM images").fetchall()
+    con.close()
+    assert all(r[0] == "newname" for r in rows)
+
+
+def test_rename_folder_merge_true_succeeds_on_collision(workspace):
+    img = make_image_tensor()
+    save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
+    save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
+
+    rename_folder("folder_a", "folder_b", workspace["db"], workspace["root"], merge=True)
+
+    con = sqlite3.connect(workspace["db"])
+    rows = con.execute("SELECT root_name FROM images").fetchall()
+    con.close()
+    assert all(r[0] == "folder_b" for r in rows)
+    assert len(rows) == 2
+
+
+def test_rename_folder_merge_true_updates_sidecars_on_collision(workspace):
+    img = make_image_tensor()
+    result_a = save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
+    save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
+
+    rename_folder("folder_a", "folder_b", workspace["db"], workspace["root"], merge=True)
+
+    sidecar = json.loads(Path(result_a["abs_path"]).with_suffix(".json").read_text())
+    assert sidecar["root_name"] == "folder_b"
+
+    con = sqlite3.connect(workspace["db"])
+    remaining = con.execute("SELECT root_name FROM images WHERE root_name = 'folder_a'").fetchall()
+    con.close()
+    assert remaining == []
+
+
+# --- cross-day auto-merge notices ---
+
+def test_save_into_existing_root_with_same_day_images_produces_no_notice(workspace):
+    img = make_image_tensor()
+    save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+
+    save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+
+    assert get_pending_notices() == []
+
+
+def test_save_into_existing_root_with_only_earlier_day_images_adds_notice(workspace):
+    img = make_image_tensor()
+    first = save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute(
+        "UPDATE images SET created_at = ? WHERE uuid = ?",
+        ("2020-01-01T00:00:00+00:00", first["uuid"]),
+    )
+    con.commit()
+    con.close()
+
+    result = save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+
+    assert Path(result["abs_path"]).exists()
+    notices = get_pending_notices()
+    assert len(notices) == 1
+    assert notices[0]["root_name"] == "portraits"
+    assert notices[0]["merged_count"] == 1
+    assert notices[0]["matched_created_at"] == "2020-01-01T00:00:00+00:00"
+
+
+def test_dismiss_notice_removes_it(workspace):
+    img = make_image_tensor()
+    first = save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute(
+        "UPDATE images SET created_at = ? WHERE uuid = ?",
+        ("2020-01-01T00:00:00+00:00", first["uuid"]),
+    )
+    con.commit()
+    con.close()
+    save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+    notice_id = get_pending_notices()[0]["id"]
+
+    dismiss_notice(notice_id)
+
+    assert get_pending_notices() == []
 
 
 # --- delete_folder ---
@@ -1153,3 +1290,35 @@ def test_scan_and_import_does_not_drop_image_tags(workspace):
     row = con.execute("SELECT tag FROM image_tags WHERE image_uuid = ?", (img_uuid,)).fetchone()
     con.close()
     assert row == ("favorite",)
+
+
+# --- move_chains ---
+
+def test_move_chains_non_root_uuid_moves_nothing(workspace):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "folder", {}, workspace["root"], workspace["db"])
+    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    child = save_image(img, "folder", child_prompt, workspace["root"], workspace["db"])
+
+    result = move_chains([child["uuid"]], "new_folder", workspace["db"], workspace["root"])
+
+    assert result["moved"] == 0
+    with _db_connection(workspace["db"]) as con:
+        names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
+    assert names == {"folder"}
+
+
+def test_move_chains_root_uuid_moves_entire_chain(workspace):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "old_folder", {}, workspace["root"], workspace["db"])
+    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    child = save_image(img, "old_folder", child_prompt, workspace["root"], workspace["db"])
+    grandchild_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
+    grandchild = save_image(img, "old_folder", grandchild_prompt, workspace["root"], workspace["db"])
+
+    result = move_chains([root["uuid"]], "new_folder", workspace["db"], workspace["root"])
+
+    assert result["moved"] == 3
+    with _db_connection(workspace["db"]) as con:
+        names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
+    assert names == {"new_folder"}

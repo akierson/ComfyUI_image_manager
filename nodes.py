@@ -1,4 +1,5 @@
 import hashlib
+import os
 import folder_paths
 from pathlib import Path
 
@@ -39,9 +40,12 @@ class ManagedLoadImage:
 class ManagedLoadImageFromInput:
     @classmethod
     def INPUT_TYPES(cls):
+        input_dir = folder_paths.get_input_directory()
+        files = [f for f in os.listdir(input_dir) if os.path.isfile(os.path.join(input_dir, f))]
+        files = folder_paths.filter_files_content_types(files, ["image"])
         return {
             "required": {
-                "image": (folder_paths.get_filename_list("input"),),
+                "image": (sorted(files),),
             }
         }
 

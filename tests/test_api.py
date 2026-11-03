@@ -9,7 +9,7 @@ import pytest
 import torch
 from PIL import Image as PilImage
 
-from lineage import save_image, init_db, scan_and_import, fork_chain, promote_child, swap_adjacent, import_from_input
+from lineage import save_image, init_db, scan_and_import, fork_chain, promote_child, swap_adjacent, import_from_input, get_pending_notices
 from api import make_app, _inject_parent_into_workflow
 
 
@@ -18,6 +18,13 @@ def workspace(tmp_path):
     db_path = tmp_path / "image_manager.db"
     init_db(db_path)
     return {"root": tmp_path, "db": db_path}
+
+
+@pytest.fixture(autouse=True)
+def clear_pending_notices():
+    get_pending_notices().clear()
+    yield
+    get_pending_notices().clear()
 
 
 @pytest.fixture
@@ -432,6 +439,25 @@ async def test_roots_filter_by_date_and_root_name(workspace, aiohttp_client):
 
 
 @pytest.mark.asyncio
+async def test_roots_filter_by_root_prefix_includes_parent_and_subfolders(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    save_image(img, "people", {}, workspace["root"], workspace["db"])
+    r_sub = save_image(img, "alice", {}, workspace["root"], workspace["db"])
+    save_image(img, "other", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET root_name='people/alice', root_uuid=? WHERE uuid=?", (r_sub["uuid"], r_sub["uuid"]))
+    con.commit(); con.close()
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+
+    resp = await client.get("/image-manager/api/roots?root_prefix=people")
+    data = await resp.json()
+    root_names = {d["root_name"] for d in data}
+    assert root_names == {"people", "people/alice"}
+
+
+@pytest.mark.asyncio
 async def test_roots_no_filter_returns_all(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     save_image(img, "alpha", {}, workspace["root"], workspace["db"])
@@ -580,6 +606,25 @@ async def test_leaf_strips_root_name_filter_scopes_to_folder(workspace, aiohttp_
 
 
 @pytest.mark.asyncio
+async def test_leaf_strips_root_prefix_includes_parent_and_subfolders(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    save_image(img, "people", {}, workspace["root"], workspace["db"])
+    r_sub = save_image(img, "alice", {}, workspace["root"], workspace["db"])
+    save_image(img, "other", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET root_name='people/alice', root_uuid=? WHERE uuid=?", (r_sub["uuid"], r_sub["uuid"]))
+    con.commit(); con.close()
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+
+    resp = await client.get("/image-manager/api/leaf-strips?root_prefix=people")
+    data = await resp.json()
+    root_names = {d["root_name"] for d in data}
+    assert root_names == {"people", "people/alice"}
+
+
+@pytest.mark.asyncio
 async def test_leaf_strips_date_filter_uses_leaf_date_not_root_date(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
@@ -670,6 +715,22 @@ async def test_leaf_strips_linear_chain_all_images_newest_first(workspace, aioht
     assert strip["generation"] == 2
     assert len(strip["images"]) == 3
     assert [i["uuid"] for i in strip["images"]] == [grandchild["uuid"], child["uuid"], root["uuid"]]
+
+
+@pytest.mark.asyncio
+async def test_leaf_strips_includes_root_uuid_per_strip(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
+    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    child = save_image(img, "base", child_prompt, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.get("/image-manager/api/leaf-strips")
+    data = await resp.json()
+
+    assert len(data) == 1
+    assert data[0]["root_uuid"] == root["uuid"]
 
 
 # --- cluster ---
@@ -2863,6 +2924,44 @@ async def test_patch_folder_duplicate_name_returns_409(workspace, aiohttp_client
     assert resp.status == 409
 
 
+@pytest.mark.asyncio
+async def test_patch_folder_duplicate_409_leaves_old_folder_visible(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
+    save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+
+    await client.patch("/image-manager/api/folders/folder_a", json={"name": "folder_b"})
+
+    folders = await (await client.get("/image-manager/api/folders")).json()
+    names = [f["root_name"] for f in folders]
+    assert "folder_a" in names
+    assert "folder_b" in names
+
+
+@pytest.mark.asyncio
+async def test_patch_folder_merge_true_succeeds_on_collision(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
+    save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+
+    resp = await client.patch(
+        "/image-manager/api/folders/folder_a?merge=true",
+        json={"name": "folder_b"},
+    )
+    assert resp.status == 200
+
+    folders = await (await client.get("/image-manager/api/folders")).json()
+    assert len(folders) == 1
+    assert folders[0]["root_name"] == "folder_b"
+    assert folders[0]["count"] == 2
+
+
 # --- DELETE /image-manager/api/folders/{root_name} ---
 
 @pytest.mark.asyncio
@@ -3053,6 +3152,79 @@ async def test_search_matches_positive_prompt(workspace, aiohttp_client):
     data = await resp.json()
     assert len(data) == 1
     assert data[0]["uuid"] == img_uuid
+
+
+@pytest.mark.asyncio
+async def test_search_hash_token_matches_tag(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    a = save_image(img, "golden_hour", {}, workspace["root"], workspace["db"])
+    save_image(img, "nightscape", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    await client.put(f"/image-manager/api/tags/{a['uuid']}", json={"tag": "cat"})
+
+    resp = await client.get("/image-manager/api/search?q=%23cat")
+    assert resp.status == 200
+    data = await resp.json()
+    assert len(data) == 1
+    assert data[0]["root_name"] == "golden_hour"
+
+
+@pytest.mark.asyncio
+async def test_search_multiple_hash_tokens_require_all_tags(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    both = save_image(img, "golden_hour", {}, workspace["root"], workspace["db"])
+    one_only = save_image(img, "nightscape", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    await client.put(f"/image-manager/api/tags/{both['uuid']}", json={"tag": "cat"})
+    await client.put(f"/image-manager/api/tags/{both['uuid']}", json={"tag": "outdoor"})
+    await client.put(f"/image-manager/api/tags/{one_only['uuid']}", json={"tag": "cat"})
+
+    resp = await client.get("/image-manager/api/search?q=%23cat%20%23outdoor")
+    assert resp.status == 200
+    data = await resp.json()
+    assert len(data) == 1
+    assert data[0]["root_name"] == "golden_hour"
+
+
+@pytest.mark.asyncio
+async def test_search_combines_free_text_and_hash_token(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    match = save_image(img, "landscape", {}, workspace["root"], workspace["db"])
+    wrong_tag = save_image(img, "landscape", {}, workspace["root"], workspace["db"])
+    save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    await client.put(f"/image-manager/api/tags/{match['uuid']}", json={"tag": "cat"})
+    await client.put(f"/image-manager/api/tags/{wrong_tag['uuid']}", json={"tag": "dog"})
+
+    resp = await client.get("/image-manager/api/search?q=landscape%20%23cat")
+    assert resp.status == 200
+    data = await resp.json()
+    assert len(data) == 1
+    assert data[0]["uuid"] == match["uuid"]
+
+
+@pytest.mark.asyncio
+async def test_search_hash_token_scoped_to_root_name(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    in_folder = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    other_folder = save_image(img, "landscape", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    await client.put(f"/image-manager/api/tags/{in_folder['uuid']}", json={"tag": "cat"})
+    await client.put(f"/image-manager/api/tags/{other_folder['uuid']}", json={"tag": "cat"})
+
+    resp = await client.get("/image-manager/api/search?q=%23cat&root_name=portrait")
+    assert resp.status == 200
+    data = await resp.json()
+    assert len(data) == 1
+    assert data[0]["uuid"] == in_folder["uuid"]
 
 
 @pytest.mark.asyncio
@@ -3635,3 +3807,70 @@ async def test_put_tag_ignores_duplicate(workspace, aiohttp_client):
     assert resp.status == 200
     data = await resp.json()
     assert data["tags"] == ["favorite"]
+
+
+@pytest.mark.asyncio
+async def test_put_tag_lowercases_before_insert(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "origin", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "Cat"})
+    resp = await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "cat"})
+    assert resp.status == 200
+    data = await resp.json()
+    assert data["tags"] == ["cat"]
+
+
+@pytest.mark.asyncio
+async def test_merge_notices_empty_when_none_pending(workspace, aiohttp_client):
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.get("/image-manager/api/merge-notices")
+    assert resp.status == 200
+    data = await resp.json()
+    assert data == []
+
+
+@pytest.mark.asyncio
+async def test_merge_notices_returns_pending_notice_after_cross_day_save(workspace, aiohttp_client):
+    import sqlite3
+    img = torch.zeros(1, 8, 8, 3)
+    first = save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET created_at = ? WHERE uuid = ?", ("2020-01-01T00:00:00+00:00", first["uuid"]))
+    con.commit()
+    con.close()
+    save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.get("/image-manager/api/merge-notices")
+    data = await resp.json()
+    assert len(data) == 1
+    assert data[0]["root_name"] == "portraits"
+    assert data[0]["merged_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_dismiss_merge_notice_removes_it(workspace, aiohttp_client):
+    import sqlite3
+    img = torch.zeros(1, 8, 8, 3)
+    first = save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET created_at = ? WHERE uuid = ?", ("2020-01-01T00:00:00+00:00", first["uuid"]))
+    con.commit()
+    con.close()
+    save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    notices = await (await client.get("/image-manager/api/merge-notices")).json()
+    notice_id = notices[0]["id"]
+
+    resp = await client.delete(f"/image-manager/api/merge-notices/{notice_id}")
+    assert resp.status == 200
+
+    notices_after = await (await client.get("/image-manager/api/merge-notices")).json()
+    assert notices_after == []

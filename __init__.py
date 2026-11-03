@@ -60,10 +60,15 @@ WEB_DIRECTORY = "./web"
 
 # --- Mount API routes ---
 try:
+    from aiohttp.web import StaticResource
+
     from server import PromptServer
     from .api import make_app
     _api_app = make_app(MANAGED_ROOT, DB_PATH, ws_send=PromptServer.instance.send_sync)
     for resource in _api_app.router.resources():
+        if isinstance(resource, StaticResource):
+            PromptServer.instance.app.router.add_static(resource.canonical, _PKG_DIR / "web" / "js")
+            continue
         for route in resource:
             PromptServer.instance.app.router.add_route(route.method, resource.canonical, route.handler)
 except Exception as _e:
