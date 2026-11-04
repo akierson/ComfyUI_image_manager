@@ -364,7 +364,7 @@
     .card.card-selected, .filmstrip-thumb.card-selected { outline: 2px solid var(--im-selected-border); background: var(--im-selected-bg); }
     body.picking-parent .card:not(.card-selected), body.picking-parent .filmstrip-thumb:not(.card-selected) { outline: 1px dashed #888; }
     body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmstrip-thumb:not(.card-selected):hover { outline: 2px solid #aaa; }
-    #context-menu, #bg-context-menu { background: var(--im-bg-elevated); border: 1px solid var(--im-border); }
+    #bg-context-menu, #context-menu { background: var(--im-bg-elevated); border: 1px solid var(--im-border); }
     .ctx-item { padding: 7px 16px; cursor: pointer; font-size: 0.85rem; color: var(--im-text); white-space: nowrap; }
     .ctx-item:hover { background: var(--im-bg-card); }
     .ctx-item-danger { color: #ef8080; }
@@ -773,8 +773,6 @@
 
   <!-- Selection bar (always-on; visible when ≥1 card selected) -->
   <div id="selection-bar">
-    <span id="selection-count" style="display:none"></span>
-    <button id="selection-delete-btn" style="display:none" onclick="_deleteSelected()">Delete</button>
     <span id="pick-parent-message" style="display:none">Click a parent image — Esc to cancel</span>
     <button id="pick-parent-cancel-btn" style="display:none" onclick="cancelPickParentPhase()">Cancel</button>
     <span id="pick-parent-confirm" style="display:none">
@@ -1852,6 +1850,10 @@
 
     document.addEventListener('keydown', e => {
       if (document.activeElement && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (document.getElementById('lightbox').classList.contains('open')) {
+        if (e.key === 'ArrowRight') { lbNavigate(1); }
+        if (e.key === 'ArrowLeft')  { lbNavigate(-1); }
+      }
       if (e.key === 'Escape') {
         if (document.getElementById('bg-context-menu').style.display !== 'none') { _hideBgContextMenu(); return; }
         if (document.getElementById('context-menu').style.display !== 'none') { _hideContextMenu(); return; }
@@ -1859,10 +1861,6 @@
         closeLightbox(); closeTree(); closeDrawer(); closeSettings(); closeForkDialog(); closeMoveDialog(); clearSelection();
       }
       if (e.key === 'l' || e.key === 'L') { enterPickParentPhase(); }
-      if (document.getElementById('lightbox').classList.contains('open')) {
-        if (e.key === 'ArrowRight') { lbNavigate(1); }
-        if (e.key === 'ArrowLeft')  { lbNavigate(-1); }
-      }
     });
 
     document.getElementById('lb-panel-content').addEventListener('click', e => {
@@ -2637,26 +2635,12 @@
 
     function _updateSelectionBar() {
       const bar = document.getElementById('selection-bar');
-      const n = _selectedUUIDs.size;
-      const countEl = document.getElementById('selection-count');
-      const deleteBtn = document.getElementById('selection-delete-btn');
       if (_pickingParent) {
         bar.classList.add('open');
-        if (countEl) countEl.style.display = 'none';
-        if (deleteBtn) deleteBtn.style.display = 'none';
         document.getElementById('pick-parent-message').style.display = '';
         document.getElementById('pick-parent-cancel-btn').style.display = '';
-      } else if (n > 0) {
-        bar.classList.add('open');
-        if (countEl) { countEl.style.display = ''; countEl.textContent = `${n} selected`; }
-        if (deleteBtn) deleteBtn.style.display = '';
-        document.getElementById('pick-parent-message').style.display = 'none';
-        document.getElementById('pick-parent-cancel-btn').style.display = 'none';
-        document.getElementById('pick-parent-confirm').style.display = 'none';
       } else {
         bar.classList.remove('open');
-        if (countEl) countEl.style.display = 'none';
-        if (deleteBtn) deleteBtn.style.display = 'none';
         document.getElementById('pick-parent-message').style.display = 'none';
         document.getElementById('pick-parent-cancel-btn').style.display = 'none';
         document.getElementById('pick-parent-confirm').style.display = 'none';
