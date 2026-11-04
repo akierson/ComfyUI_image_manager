@@ -219,44 +219,49 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         root_uuid = request.match_info["root_uuid"]
         with _db_connection(db_path) as con:
 
-            def build_node(img_uuid, generation=0, cross_chain=False, visited=None):
-                if visited is None:
-                    visited = set()
+            entry_row = con.execute(
+                "SELECT root_uuid FROM images WHERE uuid = ?", (root_uuid,)
+            ).fetchone()
+            if not entry_row:
+                raise web.HTTPNotFound()
+            chain_root = entry_row[0]
+
+            # Fetch the whole chain plus its one-level cross-chain stubs up front.
+            cols = "uuid, root_name, filename, created_at, parent_uuid, root_uuid"
+            chain_rows = {
+                r[0]: r for r in con.execute(
+                    "SELECT " + cols + " FROM images WHERE root_uuid = ? ORDER BY rowid",
+                    (chain_root,),
+                )
+            }
+            stub_rows = con.execute(
+                "SELECT " + cols + " FROM images WHERE root_uuid != ? AND parent_uuid IN "
+                "(SELECT uuid FROM images WHERE root_uuid = ?) ORDER BY rowid",
+                (chain_root, chain_root),
+            ).fetchall()
+            children_of = {}
+            for u, r in chain_rows.items():
+                if r[4] in chain_rows:
+                    children_of.setdefault(r[4], []).append(u)
+            stubs_of = {}
+            for r in stub_rows:
+                stubs_of.setdefault(r[4], []).append(r)
+            # Parents outside the chain count as "no parent" so depth is chain-relative.
+            gens = _lineage.compute_generations({
+                u: (r[4] if r[4] in chain_rows else None) for u, r in chain_rows.items()
+            })
+
+            def build_node(img_uuid, offset, visited):
+                """offset maps a precomputed chain depth to the displayed generation."""
                 if img_uuid in visited:
                     return None
                 visited.add(img_uuid)
-
-                row = con.execute(
-                    "SELECT uuid, root_name, filename, created_at, parent_uuid, root_uuid FROM images WHERE uuid = ?",
-                    (img_uuid,)
-                ).fetchone()
+                row = chain_rows.get(img_uuid)
                 if not row:
                     return None
-                # Cross-chain stubs are always leaves — never recurse into their descendants
-                if cross_chain:
-                    return {
-                        "uuid": row[0],
-                        "root_name": row[1],
-                        "filename": row[2],
-                        "created_at": row[3],
-                        "parent_uuid": row[4],
-                        "generation": generation,
-                        "cross_chain": True,
-                        "children": [],
-                    }
-                node_root_uuid = row[5]
-                # Same-chain children: parent_uuid matches AND they belong to the same chain
-                same_chain_rows = con.execute(
-                    "SELECT uuid FROM images WHERE parent_uuid = ? AND root_uuid = ?",
-                    (img_uuid, node_root_uuid)
-                ).fetchall()
-                # Cross-chain children: parent_uuid matches but belong to a different chain
-                cross_chain_rows = con.execute(
-                    "SELECT uuid FROM images WHERE parent_uuid = ? AND root_uuid != ?",
-                    (img_uuid, node_root_uuid)
-                ).fetchall()
+                generation = gens[img_uuid] + offset
                 children = [
-                    n for n in (build_node(c[0], generation + 1, visited=visited) for c in same_chain_rows)
+                    n for n in (build_node(c, offset, visited) for c in children_of.get(img_uuid, []))
                     if n is not None
                 ]
                 node = {
@@ -269,33 +274,39 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                     "cross_chain": False,
                     "children": children,
                 }
-                for (cid,) in cross_chain_rows:
-                    child_node = build_node(cid, generation + 1, cross_chain=True, visited=visited)
-                    if child_node:
-                        node["children"].append(child_node)
+                # Cross-chain stubs are always leaves — never recurse into their descendants
+                for srow in stubs_of.get(img_uuid, []):
+                    if srow[0] in visited:
+                        continue
+                    visited.add(srow[0])
+                    node["children"].append({
+                        "uuid": srow[0],
+                        "root_name": srow[1],
+                        "filename": srow[2],
+                        "created_at": srow[3],
+                        "parent_uuid": srow[4],
+                        "generation": generation + 1,
+                        "cross_chain": True,
+                        "children": [],
+                    })
                 # At the chain root, also surface members whose parent_uuid is outside the chain.
                 # This handles the case where a chain was reorganised (root_uuid updated) but
-                # parent_uuid still points to a node in another chain.
-                if img_uuid == node_root_uuid:
-                    orphan_rows = con.execute(
-                        """SELECT uuid FROM images
-                           WHERE root_uuid = ? AND uuid != ?
-                             AND (parent_uuid IS NULL
-                                  OR parent_uuid NOT IN (
-                                      SELECT uuid FROM images WHERE root_uuid = ?
-                                  ))""",
-                        (node_root_uuid, img_uuid, node_root_uuid),
-                    ).fetchall()
-                    seen = {c["uuid"] for c in node["children"] if c} | {img_uuid}
-                    for (oid,) in orphan_rows:
-                        if oid not in seen:
-                            orphan_node = build_node(oid, generation + 1, visited=visited)
-                            if orphan_node:
-                                node["children"].append(orphan_node)
-                                seen.add(oid)
+                # parent_uuid still points to a node in another chain. Display quirk (preserved):
+                # each such member shows root generation + 1, and its descendants continue from it.
+                if img_uuid == chain_root:
+                    seen = {c["uuid"] for c in node["children"]} | {img_uuid}
+                    for oid, orow in chain_rows.items():
+                        if oid == img_uuid or oid in seen:
+                            continue
+                        if orow[4] is not None and orow[4] in chain_rows:
+                            continue
+                        orphan_node = build_node(oid, generation + 1 - gens[oid], visited)
+                        if orphan_node:
+                            node["children"].append(orphan_node)
+                            seen.add(oid)
                 return node
 
-            tree = build_node(root_uuid)
+            tree = build_node(root_uuid, -gens[root_uuid], set())
             if not tree:
                 raise web.HTTPNotFound()
             # If the root's parent belongs to a different chain, surface its chain info for ghost navigation

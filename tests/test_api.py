@@ -3683,3 +3683,70 @@ async def test_put_tag_ignores_duplicate(workspace, aiohttp_client):
     assert resp.status == 200
     data = await resp.json()
     assert data["tags"] == ["favorite"]
+
+
+# --- tree generation characterization (orphans, stubs) ---
+
+def _tree_find(node, uuid):
+    if node["uuid"] == uuid:
+        return node
+    for c in node.get("children", []):
+        found = _tree_find(c, uuid)
+        if found:
+            return found
+    return None
+
+
+@pytest.mark.asyncio
+async def test_tree_orphan_members_display_root_generation_plus_one(workspace, aiohttp_client):
+    """Orphan-surfaced members show root_generation+1; their descendants continue from there."""
+    import uuid as _uuid, datetime
+    img = torch.zeros(1, 8, 8, 3)
+    anchor_root = save_image(img, "anchor", {}, workspace["root"], workspace["db"])
+    target_root = save_image(img, "target", {}, workspace["root"], workspace["db"])
+    t_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": target_root["filename"]}}}
+    t_child = save_image(img, "target", t_prompt, workspace["root"], workspace["db"])
+
+    orphan_uuid = str(_uuid.uuid4())
+    orphan_child_uuid = str(_uuid.uuid4())
+    orphan_grandchild_uuid = str(_uuid.uuid4())
+    now = datetime.datetime.utcnow().isoformat()
+    con = sqlite3.connect(workspace["db"])
+    for u, p, n in (
+        (orphan_uuid, anchor_root["uuid"], "o"),
+        (orphan_child_uuid, orphan_uuid, "oc"),
+        (orphan_grandchild_uuid, orphan_child_uuid, "og"),
+    ):
+        con.execute(
+            "INSERT INTO images (uuid, parent_uuid, root_uuid, root_name, filename, abs_path, created_at) VALUES (?,?,?,?,?,?,?)",
+            (u, p, target_root["uuid"], "target", "target/" + n + ".png", str(workspace["root"] / "target" / (n + ".png")), now),
+        )
+    con.commit()
+    con.close()
+
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    resp = await client.get("/image-manager/api/tree/" + target_root["uuid"])
+    tree = await resp.json()
+    assert tree["generation"] == 0
+    assert _tree_find(tree, t_child["uuid"])["generation"] == 1
+    assert _tree_find(tree, orphan_uuid)["generation"] == 1
+    assert _tree_find(tree, orphan_child_uuid)["generation"] == 2
+    assert _tree_find(tree, orphan_grandchild_uuid)["generation"] == 3
+
+
+@pytest.mark.asyncio
+async def test_tree_cross_chain_stub_generation_is_parent_plus_one(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "a", {}, workspace["root"], workspace["db"])
+    p = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    child = save_image(img, "a", p, workspace["root"], workspace["db"])
+    p2 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
+    grand = save_image(img, "a", p2, workspace["root"], workspace["db"])
+    fork_chain(grand["uuid"], "b", workspace["db"], workspace["root"])
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    resp = await client.get("/image-manager/api/tree/" + root["uuid"])
+    tree = await resp.json()
+    stub = _tree_find(tree, grand["uuid"])
+    assert stub is not None
+    assert stub["cross_chain"] is True and stub["children"] == []
+    assert stub["generation"] == 2
