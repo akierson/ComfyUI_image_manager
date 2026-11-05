@@ -2833,18 +2833,38 @@
     let _dragStart = null;
     let _dragActive = false;
 
+    function rectsOverlap(a, b) {
+      return a.left < b.right && a.right > b.left &&
+             a.top  < b.bottom && a.bottom > b.top;
+    }
+
+    function computeDragRect(start, end) {
+      return {
+        left:   Math.min(start.x, end.x),
+        top:    Math.min(start.y, end.y),
+        right:  Math.max(start.x, end.x),
+        bottom: Math.max(start.y, end.y),
+      };
+    }
+
+    function exceedsThreshold(start, cur, threshold = 4) {
+      return Math.abs(cur.x - start.x) > threshold ||
+             Math.abs(cur.y - start.y) > threshold;
+    }
+
+    function shouldSuppressDrag(pickingParent, filmstripMode) {
+      return pickingParent || filmstripMode;
+    }
+
     function _onDragMouseMove(e) {
       if (!_dragStart) return;
+      const cur = { x: e.clientX, y: e.clientY };
       if (!_dragActive) {
-        if (Math.abs(e.clientX - _dragStart.x) <= 4 &&
-            Math.abs(e.clientY - _dragStart.y) <= 4) return;
+        if (!exceedsThreshold(_dragStart, cur)) return;
         _dragActive = true;
         document.getElementById('select-rect').style.display = 'block';
       }
-      const left   = Math.min(e.clientX, _dragStart.x);
-      const top    = Math.min(e.clientY, _dragStart.y);
-      const right  = Math.max(e.clientX, _dragStart.x);
-      const bottom = Math.max(e.clientY, _dragStart.y);
+      const { left, top, right, bottom } = computeDragRect(_dragStart, cur);
       const sel = document.getElementById('select-rect');
       sel.style.left   = left + 'px';
       sel.style.top    = top + 'px';
@@ -2857,19 +2877,13 @@
       document.removeEventListener('mouseup', _onDragMouseUp);
       document.getElementById('select-rect').style.display = 'none';
       if (!_dragActive || !_dragStart) { _dragStart = null; _dragActive = false; return; }
-      const dragRect = {
-        left:   Math.min(e.clientX, _dragStart.x),
-        top:    Math.min(e.clientY, _dragStart.y),
-        right:  Math.max(e.clientX, _dragStart.x),
-        bottom: Math.max(e.clientY, _dragStart.y),
-      };
+      const dragRect = computeDragRect(_dragStart, { x: e.clientX, y: e.clientY });
       _dragStart = null;
       _dragActive = false;
       if (!e.ctrlKey && !e.metaKey) clearSelection();
       document.querySelectorAll('#content .card[data-uuid]').forEach(card => {
         const r = card.getBoundingClientRect();
-        if (r.left < dragRect.right && r.right > dragRect.left &&
-            r.top  < dragRect.bottom && r.bottom > dragRect.top) {
+        if (rectsOverlap(r, dragRect)) {
           _selectedUUIDs.add(card.dataset.uuid);
           card.classList.add('card-selected');
         }
@@ -2878,8 +2892,7 @@
     }
 
     document.getElementById('content').addEventListener('mousedown', function(e) {
-      if (_pickingParent) return;
-      if (_filmstripMode) return;
+      if (shouldSuppressDrag(_pickingParent, _filmstripMode)) return;
       if (e.target.closest('.card') || e.target.closest('.filmstrip-thumb') || e.target.closest('button')) return;
       _dragStart = { x: e.clientX, y: e.clientY };
       _dragActive = false;

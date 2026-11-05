@@ -10,30 +10,25 @@ const html = fs.readFileSync(
   'utf8'
 );
 
-// ── Pure functions under test (must match index.html implementation) ──────────
+// ── Pure functions under test, loaded from index.html (the shipped code) ──────
 
-function rectsOverlap(a, b) {
-  return a.left < b.right && a.right > b.left &&
-         a.top  < b.bottom && a.bottom > b.top;
+function loadFunction(name) {
+  const m = html.match(new RegExp(`function ${name}\\(`));
+  assert.ok(m, `function ${name} must be defined in web/index.html`);
+  let i = html.indexOf('{', m.index);
+  let depth = 0;
+  let j = i;
+  for (; j < html.length; j++) {
+    if (html[j] === '{') depth++;
+    else if (html[j] === '}' && --depth === 0) break;
+  }
+  return new Function(`${html.slice(m.index, j + 1)}; return ${name};`)();
 }
 
-function computeDragRect(start, end) {
-  return {
-    left:   Math.min(start.x, end.x),
-    top:    Math.min(start.y, end.y),
-    right:  Math.max(start.x, end.x),
-    bottom: Math.max(start.y, end.y),
-  };
-}
-
-function exceedsThreshold(start, cur, threshold = 4) {
-  return Math.abs(cur.x - start.x) > threshold ||
-         Math.abs(cur.y - start.y) > threshold;
-}
-
-function shouldSuppressDrag(pickingParent, filmstripMode) {
-  return pickingParent || filmstripMode;
-}
+const rectsOverlap = (...a) => loadFunction('rectsOverlap')(...a);
+const computeDragRect = (...a) => loadFunction('computeDragRect')(...a);
+const exceedsThreshold = (...a) => loadFunction('exceedsThreshold')(...a);
+const shouldSuppressDrag = (...a) => loadFunction('shouldSuppressDrag')(...a);
 
 // ── Phase 1: rectsOverlap ─────────────────────────────────────────────────────
 
