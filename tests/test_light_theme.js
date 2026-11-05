@@ -59,11 +59,15 @@ describe('Phase 2 — toolbar CSS classes', () => {
 // ─── Phase 3: toolbar elements stripped of inline color styles ────────────────
 
 describe('Phase 3 — toolbar inline styles replaced with classes', () => {
-  const btnIds = ['flat-btn', 'filmstrip-btn', 'cluster-btn', 'order-btn', 'orphan-btn', 'link-btn'];
+  // order-btn / orphan-btn now live in the Diagnostics dropdown as themed menu items;
+  // link-btn was replaced by the 'L' shortcut; Rebuild Index is a menu item in the Actions dropdown.
+  const btnIds = ['flat-btn', 'filmstrip-btn', 'cluster-btn', 'order-btn', 'orphan-btn'];
+  const dropdownItemIds = ['order-btn', 'orphan-btn'];
 
   for (const id of btnIds) {
-    it(`#${id} has class="toolbar-btn"`, () => {
-      assert.match(html, new RegExp(`id="${id}"[^>]*class="toolbar-btn"|class="toolbar-btn"[^>]*id="${id}"`));
+    it(`#${id} has class="toolbar-btn" or is a themed dropdown item`, () => {
+      const cls = dropdownItemIds.includes(id) ? 'ctx-item toolbar-dropdown-item-btn' : 'toolbar-btn';
+      assert.match(html, new RegExp(`id="${id}"[^>]*class="${cls}"|class="${cls}"[^>]*id="${id}"`));
     });
 
     it(`#${id} has no inline background: #444`, () => {
@@ -73,8 +77,8 @@ describe('Phase 3 — toolbar inline styles replaced with classes', () => {
     });
   }
 
-  it('Rebuild Index button has class="toolbar-btn"', () => {
-    assert.match(html, /rebuildIndex\(\)[^>]*class="toolbar-btn"|class="toolbar-btn"[^>]*rebuildIndex\(\)/);
+  it('Rebuild Index is a themed ctx-item in the Actions dropdown', () => {
+    assert.match(html, /class="ctx-item"[^>]*rebuildIndex\(\)/);
   });
 
   it('#sort-select has class="toolbar-select"', () => {
