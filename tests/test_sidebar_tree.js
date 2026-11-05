@@ -5,53 +5,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// ── Pure function under test (must match index.html implementation) ───────────
-
-function collectLeaves(node) {
-  const fromChildren = (node.childList || []).flatMap(collectLeaves);
-  if (node.isLeaf) return [node, ...fromChildren];
-  return fromChildren;
-}
-
-function buildFolderTree(folders) {
-  const root = { children: {} };
-  for (const { root_name, count } of folders) {
-    const segments = root_name.split('/');
-    let node = root;
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i];
-      if (!node.children[seg]) {
-        node.children[seg] = { name: seg, count: 0, children: {}, path: segments.slice(0, i + 1).join('/') };
-      }
-      node = node.children[seg];
-      if (i === segments.length - 1) {
-        node.count = count;
-        node.isLeaf = true;
-      }
-    }
-  }
-
-  function sumAndCollect(node) {
-    const childList = Object.values(node.children)
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-      .map(sumAndCollect);
-    node.childList = childList;
-    if (childList.length > 0) {
-      node.isGroup = true;
-      if (!node.isLeaf) {
-        node.count = childList.reduce((s, c) => s + c.count, 0);
-      }
-    } else {
-      node.isGroup = false;
-    }
-    return node;
-  }
-
-  return Object.values(root.children)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-    .map(sumAndCollect);
-}
-
 // ── collectLeaves tests ───────────────────────────────────────────────────────
 
 describe('collectLeaves', () => {
@@ -82,14 +35,6 @@ describe('collectLeaves', () => {
     assert.deepEqual(leaves.map(l => l.path).sort(), ['a/b/c', 'a/b/d']);
   });
 });
-
-// ── groupRenamePath pure function ─────────────────────────────────────────────
-
-function groupRenamePath(oldPrefix, newPrefix, leafPath) {
-  if (leafPath === oldPrefix) return newPrefix;
-  if (leafPath.startsWith(oldPrefix + '/')) return newPrefix + leafPath.slice(oldPrefix.length);
-  return leafPath;
-}
 
 describe('groupRenamePath', () => {
   it('replaces a top-level prefix', () => {
@@ -139,6 +84,25 @@ const html = fs.readFileSync(
   path.join(__dirname, '..', 'web', 'index.html'),
   'utf8'
 );
+
+// ── Functions under test, loaded from index.html (the shipped code) ───────────
+
+function loadFunction(name) {
+  const m = html.match(new RegExp(`function ${name}\\(`));
+  assert.ok(m, `function ${name} must be defined in web/index.html`);
+  const open = html.indexOf('{', html.indexOf(')', m.index));
+  let depth = 0;
+  let j = open;
+  for (; j < html.length; j++) {
+    if (html[j] === '{') depth++;
+    else if (html[j] === '}' && --depth === 0) break;
+  }
+  return new Function(`${html.slice(m.index, j + 1)}; return ${name};`)();
+}
+
+const buildFolderTree = (...a) => loadFunction('buildFolderTree')(...a);
+const collectLeaves = (...a) => loadFunction('collectLeaves')(...a);
+const groupRenamePath = (...a) => loadFunction('groupRenamePath')(...a);
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
@@ -236,7 +200,8 @@ describe('buildFolderTree — parent has both direct images and subfolders', () 
     const node = result[0];
     assert.equal(node.childList.length, 2);
     const childNames = node.childList.map(c => c.name).sort();
-    assert.deepEqual(childNames, ['bella', 'alice']);
+    assert.deepEqual(childNames, ['alice', 'bella']);
+    assert.deepEqual(node.childList.map(c => c.name), ['alice', 'bella']);
   });
 });
 
