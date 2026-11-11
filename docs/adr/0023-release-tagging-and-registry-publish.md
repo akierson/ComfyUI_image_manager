@@ -1,7 +1,7 @@
 # ADR 0023: Releases are proposed by an agent, accepted by a human, published by a version bump, tagged by CI
 
 ## Status
-Accepted
+Accepted. The cross-project rules (scope, bump rule, classification, publish workflow, merge branch) are generalised in the hub's `docs/adr/0018-versioning-and-releases-across-projects.md`, which wins on any conflict; this record keeps the image-manager specifics.
 
 ## Context
 The plugin had no git tags, `pyproject.toml` and `package.json` both claimed `1.0.0`, and nothing was published. The plugin is registered with ComfyUI Manager through the Comfy Registry. The Registry action publishes the `version` in `pyproject.toml` when it changes on `main`; Manager's "latest" is the newest Registry version. Manager does not use git tags, so a tag is a bookmark and rollback point, not the publish trigger.
