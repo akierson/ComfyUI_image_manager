@@ -496,6 +496,15 @@
     #group-merge-list { list-style: none; margin: 0 0 16px; padding: 0; }
     #group-merge-list li { margin-bottom: 8px; color: var(--im-text-muted); font-size: 0.85rem; }
     #main-area { flex: 1; min-width: 0; overflow-y: auto; height: 100%; }
+    #go-top-btn {
+      display: none; position: fixed; right: 20px; bottom: 20px; z-index: 150;
+      width: 44px; height: 44px; border-radius: 50%; border: none;
+      align-items: center; justify-content: center; font-size: 1.3rem; line-height: 1;
+      background: var(--im-btn-bg); color: var(--im-btn-text); cursor: pointer;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    #go-top-btn.visible { display: flex; }
+    #go-top-btn:hover { filter: brightness(1.15); }
 
     #fork-dialog {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
@@ -770,6 +779,8 @@
       </div>
     </div>
   </div>
+
+  <button id="go-top-btn" aria-label="Back to top" onclick="goToTop()">&#8593;</button>
 
   <!-- Selection bar (always-on; visible when ≥1 card selected) -->
   <div id="selection-bar">
@@ -3817,6 +3828,17 @@
         btn.disabled = false;
       }
     }
+
+    // Go-to-top button: #main-area is the scroll container (body is overflow:hidden).
+    function updateGoTopButton() {
+      const main = document.getElementById('main-area');
+      const btn = document.getElementById('go-top-btn');
+      btn.classList.toggle('visible', main.scrollTop > main.clientHeight);
+    }
+    function goToTop() {
+      document.getElementById('main-area').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    document.getElementById('main-area').addEventListener('scroll', updateGoTopButton, { passive: true });
   </script>
 </body>
 </html>
