@@ -2891,6 +2891,23 @@
       _updateSelectionBar();
     }
 
+    // Abandon an in-progress drag without changing the selection.
+    function _cancelDrag() {
+      document.removeEventListener('mousemove', _onDragMouseMove);
+      document.removeEventListener('mouseup', _onDragMouseUp);
+      document.getElementById('select-rect').style.display = 'none';
+      _dragStart = null;
+      _dragActive = false;
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && _dragStart) _cancelDrag();
+    });
+    // Pointer released outside the window never delivers mouseup here.
+    window.addEventListener('blur', function() {
+      if (_dragStart) _cancelDrag();
+    });
+
     document.getElementById('content').addEventListener('mousedown', function(e) {
       if (shouldSuppressDrag(_pickingParent, _filmstripMode)) return;
       if (e.target.closest('.card') || e.target.closest('.filmstrip-thumb') || e.target.closest('button')) return;

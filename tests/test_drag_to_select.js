@@ -195,3 +195,93 @@ describe('drag-to-select JS wiring in index.html', () => {
     assert.match(html, /_filmstripMode/);
   });
 });
+
+// ── Phase 2: drag lifecycle (runs the shipped block against a fake DOM) ───────
+
+function makeDragHarness() {
+  const start = html.indexOf('// ── Rubber-band drag-to-select');
+  const end = html.indexOf('function _ctxOpen');
+  assert.ok(start >= 0 && end > start, 'rubber-band block must be present');
+  const block = html.slice(start, end);
+
+  const docListeners = {};
+  const winListeners = {};
+  const addTo = (store) => (t, fn) => { (store[t] ||= new Set()).add(fn); };
+  const removeFrom = (store) => (t, fn) => { store[t]?.delete(fn); };
+  const rectEl = { style: { display: 'none' } };
+  let contentMousedown = null;
+  const contentEl = { addEventListener: (t, fn) => { if (t === 'mousedown') contentMousedown = fn; } };
+  const fakeDocument = {
+    getElementById: (id) => (id === 'select-rect' ? rectEl : contentEl),
+    addEventListener: addTo(docListeners),
+    removeEventListener: removeFrom(docListeners),
+    querySelectorAll: () => [],
+  };
+  const fakeWindow = { addEventListener: addTo(winListeners), removeEventListener: removeFrom(winListeners) };
+  const selected = new Set(['keep-me']);
+  const factory = new Function(
+    'document', 'window', '_pickingParent', '_filmstripMode', '_selectedUUIDs', 'clearSelection', '_updateSelectionBar',
+    block + '; return { getStart: () => _dragStart };'
+  );
+  const api = factory(fakeDocument, fakeWindow, false, false, selected, () => selected.clear(), () => {});
+  const fire = (store, type, ev = {}) => [...(store[type] || [])].forEach(fn => fn(ev));
+  return {
+    rectEl, selected, docListeners, winListeners, api,
+    mousedown: (target) => contentMousedown({ target, clientX: 10, clientY: 10 }),
+    fireDoc: (t, ev) => fire(docListeners, t, ev),
+    fireWin: (t, ev) => fire(winListeners, t, ev),
+  };
+}
+
+const emptyBg = { closest: () => null };
+const cardEl = { closest: (sel) => (sel === '.card' ? {} : null) };
+
+describe('drag lifecycle — origin, cancel, blur', () => {
+  it('mousedown on a card never arms _dragStart', () => {
+    const h = makeDragHarness();
+    h.mousedown(cardEl);
+    assert.equal(h.api.getStart(), null);
+    assert.equal(h.docListeners.mousemove?.size ?? 0, 0);
+  });
+
+  it('mousedown on empty background arms _dragStart', () => {
+    const h = makeDragHarness();
+    h.mousedown(emptyBg);
+    assert.notEqual(h.api.getStart(), null);
+  });
+
+  it('Escape during an armed drag cancels without touching selection', () => {
+    const h = makeDragHarness();
+    h.mousedown(emptyBg);
+    h.fireDoc('mousemove', { clientX: 100, clientY: 100 });
+    assert.equal(h.rectEl.style.display, 'block');
+    h.fireDoc('keydown', { key: 'Escape' });
+    assert.equal(h.api.getStart(), null);
+    assert.equal(h.rectEl.style.display, 'none');
+    assert.deepEqual([...h.selected], ['keep-me']);
+    assert.equal(h.docListeners.mousemove.size, 0);
+    assert.equal(h.docListeners.mouseup.size, 0);
+  });
+
+  it('window blur during an armed drag abandons it and removes listeners', () => {
+    const h = makeDragHarness();
+    h.mousedown(emptyBg);
+    h.fireDoc('mousemove', { clientX: 100, clientY: 100 });
+    h.fireWin('blur');
+    assert.equal(h.api.getStart(), null);
+    assert.equal(h.rectEl.style.display, 'none');
+    assert.equal(h.docListeners.mousemove.size, 0);
+    assert.equal(h.docListeners.mouseup.size, 0);
+    assert.deepEqual([...h.selected], ['keep-me']);
+  });
+
+  it('listeners do not leak across repeated drags', () => {
+    const h = makeDragHarness();
+    for (let i = 0; i < 3; i++) {
+      h.mousedown(emptyBg);
+      h.fireDoc('mouseup', { clientX: 10, clientY: 10 });
+    }
+    assert.equal(h.docListeners.mousemove.size, 0);
+    assert.equal(h.docListeners.mouseup.size, 0);
+  });
+});
