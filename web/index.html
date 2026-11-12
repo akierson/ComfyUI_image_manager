@@ -784,7 +784,7 @@
 
   <!-- Selection bar (always-on; visible when ≥1 card selected) -->
   <div id="selection-bar">
-    <span id="pick-parent-message" style="display:none">Click a parent image — Esc to cancel</span>
+    <span id="pick-parent-message" style="display:none"></span>
     <button id="pick-parent-cancel-btn" style="display:none" onclick="cancelPickParentPhase()">Cancel</button>
     <span id="pick-parent-confirm" style="display:none">
       <span id="pick-parent-confirm-msg"></span>
@@ -2658,10 +2658,14 @@
       }
     }
 
+    const LINK_MODE_CHILD_TOAST = 'Select a child image first';
+    const LINK_MODE_PARENT_PROMPT = 'Now select the parent image — Esc to cancel';
+    document.getElementById('pick-parent-message').textContent = LINK_MODE_PARENT_PROMPT;
+
     function enterPickParentPhase() {
       _pickingParent = true;
       document.body.classList.add('picking-parent');
-      if (_selectedUUIDs.size === 0) showToast('Select a child image', false);
+      if (_selectedUUIDs.size === 0) showToast(LINK_MODE_CHILD_TOAST, false);
       _updateSelectionBar();
     }
 
