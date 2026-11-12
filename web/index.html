@@ -798,14 +798,14 @@
   <!-- Context menu -->
   <div id="context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:0 4px 16px rgba(0,0,0,0.5)">
     <div class="ctx-item" onclick="_ctxOpen()">Open</div>
-    <div class="ctx-item" onclick="_ctxLink()">Link selected to…</div>
+    <div class="ctx-item ctx-grid-only" onclick="_ctxLink()">Link selected to…</div>
     <div class="ctx-item" onclick="_ctxSendToComfy()">Send to Comfy</div>
     <div class="ctx-item" onclick="_ctxFork()">Fork chain</div>
     <div class="ctx-item" id="ctx-unfork-item" onclick="_ctxUnfork()">Unfork</div>
-    <div class="ctx-item" onclick="_ctxMove()">Move to folder</div>
+    <div class="ctx-item ctx-grid-only" onclick="_ctxMove()">Move to folder</div>
     <div class="ctx-item" id="ctx-unlink-item" onclick="_ctxUnlinkParent()">Unlink parent</div>
-    <div class="ctx-separator"></div>
-    <div class="ctx-item ctx-item-danger" onclick="_deleteSelected()">Delete</div>
+    <div class="ctx-separator ctx-grid-only"></div>
+    <div class="ctx-item ctx-item-danger ctx-grid-only" onclick="_deleteSelected()">Delete</div>
     <div class="ctx-item" onclick="_ctxCopyUUID()">Copy UUID</div>
   </div>
 
@@ -2722,6 +2722,7 @@
       const mw = menu.offsetWidth || 160, mh = menu.offsetHeight || 200;
       menu.style.left = (x + mw > vw ? vw - mw - 4 : x) + 'px';
       menu.style.top  = (y + mh > vh ? vh - mh - 4 : y) + 'px';
+      menu.querySelectorAll('.ctx-grid-only').forEach(el => { el.style.display = ''; });
       const unlinkItem = document.getElementById('ctx-unlink-item');
       if (unlinkItem) {
         const hasParent = _cardData[uuid]?.hasParent;
@@ -2733,6 +2734,37 @@
         unforkItem.classList.toggle('ctx-item-disabled', !isForkedRoot);
       }
     }
+
+    // Tree variant: only single-UUID items; state comes from the tree node data.
+    function _showTreeContextMenu(x, y, uuid) {
+      _showContextMenu(x, y, uuid);
+      const menu = document.getElementById('context-menu');
+      menu.querySelectorAll('.ctx-grid-only').forEach(el => { el.style.display = 'none'; });
+      const unlinkItem = document.getElementById('ctx-unlink-item');
+      if (unlinkItem) {
+        const hasParent = !!_treeNodeMap[uuid]?.parent_uuid;
+        unlinkItem.classList.toggle('ctx-item-disabled', !hasParent);
+      }
+      const unforkItem = document.getElementById('ctx-unfork-item');
+      if (unforkItem) unforkItem.classList.remove('ctx-item-disabled');
+    }
+
+    function _treeContextMenuUuid(target) {
+      const g = target && target.closest && target.closest('g.tree-node');
+      if (!g) return null;
+      const node = _treeNodeMap[g.dataset.uuid];
+      if (!node || node.cross_chain) return null;
+      return g.dataset.uuid;
+    }
+
+    function _onTreeContextMenu(e) {
+      const uuid = _treeContextMenuUuid(e.target);
+      if (!uuid) return;
+      e.preventDefault();
+      _showTreeContextMenu(e.clientX, e.clientY, uuid);
+    }
+
+    document.getElementById('tree-svg').addEventListener('contextmenu', _onTreeContextMenu);
 
     function _hideContextMenu() {
       document.getElementById('context-menu').style.display = 'none';
@@ -2902,7 +2934,9 @@
 
     function _ctxOpen() {
       const d = _cardData[_ctxUuid];
+      const treeNode = _treeNodeMap[_ctxUuid];
       if (d) openLightbox(d.lbUuid, d.name, d.lbRoot);
+      else if (treeNode) openLightbox(treeNode.uuid, treeNode.filename);
       _hideContextMenu();
     }
 
@@ -2928,8 +2962,17 @@
       openMoveDialog();
     }
 
+    // Re-render the open tree after an unlink. If the node left the displayed
+    // chain it is now its own root, so reopen on its own chain.
+    async function _refreshTreeAfterUnlink(uuid, nodeName) {
+      await openTree(_currentTreeRootUuid, _currentTreeRootName, _currentTreeEntryUuid);
+      if (!_treeNodeMap[uuid]) await openTree(uuid, nodeName, uuid);
+    }
+
     async function _ctxUnlinkParent() {
       const uuid = _ctxUuid;
+      const inTree = _currentTreeRootUuid !== null && !!_treeNodeMap[uuid];
+      const nodeName = inTree ? _treeNodeMap[uuid].root_name : null;
       _hideContextMenu();
       try {
         const resp = await fetch('/image-manager/api/unlink-parent', {
@@ -2947,6 +2990,7 @@
         showToast('Unlinked', false);
         loadSidebar();
         _dispatchView();
+        if (inTree) await _refreshTreeAfterUnlink(uuid, nodeName);
       } catch (e) {
         showToast('Unlink failed', true);
       }
