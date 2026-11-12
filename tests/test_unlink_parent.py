@@ -86,8 +86,8 @@ def test_unlink_parent_child_becomes_new_root(workspace):
     db_row = _db_row(workspace, child["uuid"])
     assert db_row[2] == child["uuid"]  # root_uuid in DB
 
-    # root_name = first path segment of child's filename
-    expected_root_name = child["filename"].split("/")[0]
+    # root_name is unchanged: the child keeps its own folder
+    expected_root_name = "portraits"
     assert result["new_root_name"] == expected_root_name
     assert db_row[3] == expected_root_name
 
@@ -106,7 +106,7 @@ def test_unlink_parent_cascades_to_descendants(workspace):
     unlink_parent(child["uuid"], workspace["db"], workspace["root"])
 
     new_root_uuid = child["uuid"]
-    expected_root_name = child["filename"].split("/")[0]
+    expected_root_name = "portraits"
 
     gc_row = _db_row(workspace, grandchild["uuid"])
     assert gc_row[2] == new_root_uuid   # root_uuid cascaded
@@ -151,4 +151,4 @@ async def test_unlink_parent_route_returns_200_with_payload(workspace, aiohttp_c
     data = await resp.json()
     assert data["child_uuid"] == child["uuid"]
     assert data["new_root_uuid"] == child["uuid"]
-    assert data["new_root_name"] == child["filename"].split("/")[0]
+    assert data["new_root_name"] == "portraits"
