@@ -827,6 +827,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             "root_uuid": root_uuid,
             "parent_uuid": parent_uuid,
             "filename": filename,
+            "abs_path": abs_path,
             "created_at": created_at,
             "generation": generation,
             "file_size": file_size,
