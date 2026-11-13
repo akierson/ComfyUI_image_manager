@@ -5,10 +5,18 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(
+const pageHtml = fs.readFileSync(
   path.join(__dirname, '..', 'web', 'index.html'),
   'utf8'
 );
+// Stylesheets live in static/css (outside ComfyUI's auto-loaded web/ tree).
+const cssDir = path.join(__dirname, '..', 'static', 'css');
+const css = ['themes.css', 'base.css', 'components.css']
+  .map((f) => fs.readFileSync(path.join(cssDir, f), 'utf8'))
+  .join('\n');
+// `html` below is the stylesheet text (CSS-rule assertions); markup assertions
+// use `pageHtml` via a local shadow in the Phase 3 block.
+const html = css;
 
 // ─── Phase 1: CSS variable palette ───────────────────────────────────────────
 
@@ -59,6 +67,11 @@ describe('Phase 2 — toolbar CSS classes', () => {
 // ─── Phase 3: toolbar elements stripped of inline color styles ────────────────
 
 describe('Phase 3 — toolbar inline styles replaced with classes', () => {
+  const html = pageHtml;
+  it('index.html has no inline <style> block', () => {
+    assert.doesNotMatch(html, /<style[\s>]/);
+  });
+
   // order-btn / orphan-btn now live in the Diagnostics dropdown as themed menu items;
   // link-btn was replaced by the 'L' shortcut; Rebuild Index is a menu item in the Actions dropdown.
   const btnIds = ['flat-btn', 'filmstrip-btn', 'cluster-btn', 'order-btn', 'orphan-btn'];

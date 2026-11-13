@@ -3874,3 +3874,13 @@ async def test_dismiss_merge_notice_removes_it(workspace, aiohttp_client):
 
     notices_after = await (await client.get("/image-manager/api/merge-notices")).json()
     assert notices_after == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["themes.css", "base.css", "components.css"])
+async def test_css_assets_served(workspace, aiohttp_client, name):
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.get(f"/image-manager/css/{name}")
+    assert resp.status == 200
+    assert "css" in resp.headers["Content-Type"]

@@ -80,10 +80,11 @@ describe('HTML — startGroupRename and openDeleteGroupDialog', () => {
 
 // ── CSS structural checks ─────────────────────────────────────────────────────
 
-const html = fs.readFileSync(
-  path.join(__dirname, '..', 'web', 'index.html'),
-  'utf8'
-);
+// Page markup/JS plus the extracted stylesheets (static/css), CSS first.
+const html = ['themes', 'base', 'components']
+  .map((f) => fs.readFileSync(path.join(__dirname, '..', 'static', 'css', f + '.css'), 'utf8'))
+  .concat(fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8'))
+  .join('\n');
 
 // ── Functions under test, loaded from index.html (the shipped code) ───────────
 
