@@ -146,14 +146,30 @@ def _detect_parent(prompt: dict, db_path: Path):
     return {"uuid": row[0], "root_uuid": row[1], "root_name": row[2]}
 
 
-def _check_cross_day_merge(root_name: str, today_utc: str, db_path: Path) -> None:
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _server_local_date(iso: str) -> str:
+    """YYYY-MM-DD of a stored created_at in the server's local timezone.
+    Naive timestamps are treated as UTC."""
+    try:
+        dt = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso[:10]
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone().strftime("%Y-%m-%d")
+
+
+def _check_cross_day_merge(root_name: str, today_local: str, db_path: Path) -> None:
     with _db_connection(db_path) as con:
         rows = con.execute(
             "SELECT created_at FROM images WHERE root_name = ?", (root_name,)
         ).fetchall()
     if not rows:
         return
-    if any(r[0][:10] == today_utc for r in rows):
+    if any(_server_local_date(r[0]) == today_local for r in rows):
         return
     _pending_notices.append({
         "id": str(uuid.uuid4()),
@@ -179,7 +195,7 @@ def save_image(image: torch.Tensor, filename_prefix: str, prompt: dict,
     else:
         parent = _detect_parent(prompt, db_path)
     img_uuid = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).isoformat()
+    now = _now_utc().isoformat()
     date_str = datetime.now().strftime("%Y-%m-%d")
 
     if parent:
@@ -190,7 +206,7 @@ def save_image(image: torch.Tensor, filename_prefix: str, prompt: dict,
         parent_uuid = None
         root_uuid = img_uuid
         root_name = _resolve_prefix(filename_prefix)
-        _check_cross_day_merge(root_name, now[:10], db_path)
+        _check_cross_day_merge(root_name, _server_local_date(now), db_path)
 
     folder = Path(managed_root) / root_name
     folder.mkdir(parents=True, exist_ok=True)

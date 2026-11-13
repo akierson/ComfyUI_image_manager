@@ -3874,3 +3874,42 @@ async def test_dismiss_merge_notice_removes_it(workspace, aiohttp_client):
 
     notices_after = await (await client.get("/image-manager/api/merge-notices")).json()
     assert notices_after == []
+
+
+# --- date filter with tz_offset_minutes (local-day boundary) ---
+
+def _save_root_at(workspace, created_at):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "tzroot", {}, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET created_at = ? WHERE uuid = ?", (created_at, root["uuid"]))
+    con.commit()
+    con.close()
+    return root
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["roots", "all-images", "leaf-strips"])
+async def test_date_filter_with_offset_matches_local_date(workspace, aiohttp_client, path):
+    _save_root_at(workspace, "2026-06-05T02:30:00+00:00")
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    base = f"/image-manager/api/{path}"
+
+    # UTC-5: local date is 2026-06-04 even though the UTC date is 2026-06-05
+    resp = await client.get(f"{base}?date=2026-06-04&tz_offset_minutes=-300")
+    assert len(await resp.json()) == 1
+    resp = await client.get(f"{base}?date=2026-06-05&tz_offset_minutes=-300")
+    assert await resp.json() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["roots", "all-images", "leaf-strips"])
+async def test_date_filter_without_offset_uses_utc(workspace, aiohttp_client, path):
+    _save_root_at(workspace, "2026-06-05T02:30:00+00:00")
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    base = f"/image-manager/api/{path}"
+
+    resp = await client.get(f"{base}?date=2026-06-05")
+    assert len(await resp.json()) == 1
+    resp = await client.get(f"{base}?date=2026-06-04")
+    assert await resp.json() == []

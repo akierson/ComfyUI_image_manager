@@ -1322,3 +1322,43 @@ def test_move_chains_root_uuid_moves_entire_chain(workspace):
     with _db_connection(workspace["db"]) as con:
         names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
     assert names == {"new_folder"}
+
+
+# --- cross-day check uses the server's local date ---
+
+def _save_with_existing_created_at(workspace, monkeypatch, existing_created_at, now):
+    import time
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    img = make_image_tensor()
+    first = save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+    with _db_connection(workspace["db"]) as con:
+        con.execute("UPDATE images SET created_at = ? WHERE uuid = ?", (existing_created_at, first["uuid"]))
+        con.commit()
+    # "Now" is 2026-06-04 20:00 New York local (2026-06-05 00:00 UTC).
+    monkeypatch.setattr("lineage._now_utc", lambda: now)
+    save_image(img, "portraits", {}, workspace["root"], workspace["db"])
+
+
+def test_same_local_day_different_utc_day_produces_no_notice(workspace, monkeypatch):
+    import time
+    try:
+        # 2026-06-04 12:00 local, UTC date is also 06-04; "now" UTC date is 06-05.
+        _save_with_existing_created_at(workspace, monkeypatch, "2026-06-04T16:00:00+00:00",
+                                        datetime(2026, 6, 5, 0, 0, tzinfo=timezone.utc))
+        assert get_pending_notices() == []
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_save_on_different_local_day_still_adds_notice(workspace, monkeypatch):
+    import time
+    try:
+        # existing is 2026-06-04 23:00 local (UTC date 06-05); now is 06-05 01:00 local (UTC 06-05)
+        _save_with_existing_created_at(workspace, monkeypatch, "2026-06-05T03:00:00+00:00",
+                                        datetime(2026, 6, 5, 5, 0, tzinfo=timezone.utc))
+        assert len(get_pending_notices()) == 1
+    finally:
+        monkeypatch.undo()
+        time.tzset()
