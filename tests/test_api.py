@@ -3884,3 +3884,19 @@ async def test_css_assets_served(workspace, aiohttp_client, name):
     resp = await client.get(f"/image-manager/css/{name}")
     assert resp.status == 200
     assert "css" in resp.headers["Content-Type"]
+
+
+APP_JS_FILES = [
+    "core.js", "tree.js", "lightbox.js", "sidebar.js", "browse.js", "cards.js",
+    "context-menu.js", "views.js", "order-orphan.js", "settings-import.js", "main.js",
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", APP_JS_FILES)
+async def test_app_js_assets_served(workspace, aiohttp_client, name):
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.get(f"/image-manager/app/js/{name}")
+    assert resp.status == 200
+    assert "javascript" in resp.headers["Content-Type"]

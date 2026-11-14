@@ -5,10 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(
-  path.join(__dirname, '..', 'web', 'index.html'),
-  'utf8'
-);
+const html = require('./page_source').readPageHtml();
 
 describe('Phase 1 — removed HTML elements', () => {
   it('selection-count is not in the HTML', () => {

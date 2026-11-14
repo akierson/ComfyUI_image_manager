@@ -10,7 +10,7 @@ const vm = require('node:vm');
 // Page markup/JS plus the extracted stylesheets (static/css), CSS first.
 const html = ['themes', 'base', 'components']
   .map((f) => fs.readFileSync(path.join(__dirname, '..', 'static', 'css', f + '.css'), 'utf8'))
-  .concat(fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8'))
+  .concat(require('./page_source').readPageHtml())
   .join('\n');
 
 function extractFunction(name) {

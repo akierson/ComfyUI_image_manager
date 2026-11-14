@@ -11,12 +11,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CSS_PREFIX = "/image-manager/css/"
+APP_JS_PREFIX = "/image-manager/app/js/"  # maps to static/js/
 
 
 class Handler(SimpleHTTPRequestHandler):
     def translate_path(self, path):
         if path.startswith(CSS_PREFIX):
             path = "/static/css/" + path[len(CSS_PREFIX):]
+        if path.startswith(APP_JS_PREFIX):
+            path = "/static/js/" + path[len(APP_JS_PREFIX):]
         return super().translate_path(path)
 
 

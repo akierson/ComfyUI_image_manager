@@ -1077,6 +1077,8 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     app.router.add_static("/image-manager/js", Path(__file__).parent / "web" / "js")
     # CSS lives outside web/ (WEB_DIRECTORY), which ComfyUI scans for extension modules.
     app.router.add_static("/image-manager/css", Path(__file__).parent / "static" / "css")
+    # App scripts extracted from index.html; /image-manager/js is already web/js (tiff-pool etc).
+    app.router.add_static("/image-manager/app/js", Path(__file__).parent / "static" / "js")
     return app
 
 

@@ -5,10 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const pageHtml = fs.readFileSync(
-  path.join(__dirname, '..', 'web', 'index.html'),
-  'utf8'
-);
+const pageHtml = require('./page_source').readPageHtml();
 // Stylesheets live in static/css (outside ComfyUI's auto-loaded web/ tree).
 const cssDir = path.join(__dirname, '..', 'static', 'css');
 const css = ['themes.css', 'base.css', 'components.css']
