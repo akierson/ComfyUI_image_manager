@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 function fixture(name) {
   return fs.readFileSync(path.join(__dirname, 'fixtures', name));
@@ -24,6 +25,7 @@ function makeImages(n) {
 async function mockApi(page, images) {
   let fetchCount = 0;
   const pngBytes = fixture('sample.png');
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/**', async route => {
     const url = route.request().url();
     if (url.includes('/all-images')) return route.fulfill({ json: images });

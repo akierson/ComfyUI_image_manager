@@ -1,6 +1,8 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 async function setupSidebar(page, folders) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/folders', r => r.fulfill({ json: folders }));
   await page.route('**/image-manager/api/all-images**', r => r.fulfill({ json: [] }));
   await page.route('**/image-manager/api/chains**', r => r.fulfill({ json: [] }));
@@ -30,6 +32,7 @@ test('renaming a folder to a colliding name shows a merge confirmation dialog wi
     return r.continue();
   });
 
+  await page.locator(".sidebar-root-name[data-root-name=\"folder_a\"]").hover();
   await page.locator('.sidebar-root-name[data-root-name="folder_a"] button[title="Rename"]').click();
   const input = page.locator('.sidebar-rename-input');
   await input.fill('folder_b');
@@ -66,6 +69,7 @@ test('accepting the merge dialog re-issues the PATCH with merge=true and updates
         ],
   }));
 
+  await page.locator(".sidebar-root-name[data-root-name=\"folder_a\"]").hover();
   await page.locator('.sidebar-root-name[data-root-name="folder_a"] button[title="Rename"]').click();
   const input = page.locator('.sidebar-rename-input');
   await input.fill('folder_b');
@@ -96,6 +100,7 @@ test('declining the merge dialog leaves both folders untouched', async ({ page }
     return r.continue();
   });
 
+  await page.locator(".sidebar-root-name[data-root-name=\"folder_a\"]").hover();
   await page.locator('.sidebar-root-name[data-root-name="folder_a"] button[title="Rename"]').click();
   const input = page.locator('.sidebar-rename-input');
   await input.fill('folder_b');

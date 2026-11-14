@@ -7,6 +7,10 @@ async function mockStaticAndAuxRoutes(page) {
     contentType: 'application/javascript',
     body: fs.readFileSync(path.join(__dirname, '..', '..', '..', 'web', 'js', 'tiff-pool.js'), 'utf8'),
   }));
+  await page.route('**/image-manager/js/tiff-worker.js', r => r.fulfill({
+    contentType: 'application/javascript',
+    body: fs.readFileSync(path.join(__dirname, '..', '..', '..', 'web', 'js', 'tiff-worker.js'), 'utf8'),
+  }));
   await page.route('**/image-manager/api/merge-notices**', r => r.fulfill({ json: [] }));
   await page.route('**/image-manager/api/tags', r => r.fulfill({ json: [] }));
 }

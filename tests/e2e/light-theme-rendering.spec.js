@@ -35,9 +35,9 @@ test('light theme: toolbar buttons have light background', async ({ page }) => {
     document.body.classList.add('light-theme');
   });
 
-  // Use #order-btn — not active on startup, so no active-state override
+  // Use #actions-dropdown-btn — a real .toolbar-btn with no active-state override
   const bg = await page.evaluate(() => {
-    const btn = document.getElementById('order-btn');
+    const btn = document.getElementById('actions-dropdown-btn');
     return window.getComputedStyle(btn).backgroundColor;
   });
 
@@ -97,9 +97,9 @@ test('light theme: sort dropdown appears light when visible', async ({ page }) =
 test('dark theme: toolbar buttons have dark background', async ({ page }) => {
   await setup(page);
 
-  // No light-theme class — default dark theme; use #order-btn (not active on startup)
+  // No light-theme class — default dark theme; use #actions-dropdown-btn (a real .toolbar-btn)
   const bg = await page.evaluate(() => {
-    const btn = document.getElementById('order-btn');
+    const btn = document.getElementById('actions-dropdown-btn');
     return window.getComputedStyle(btn).backgroundColor;
   });
 

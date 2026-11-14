@@ -6,6 +6,14 @@ function fixture(name) {
   return fs.readFileSync(path.join(__dirname, 'fixtures', name));
 }
 
+// tiff-pool.js spawns Worker('/image-manager/js/tiff-worker.js'); the plain http.server only serves /web/js.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/image-manager/js/tiff-worker.js', r => r.fulfill({
+    contentType: 'application/javascript',
+    body: fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'js', 'tiff-worker.js'), 'utf8'),
+  }));
+});
+
 test('utif.js is loadable via importScripts from a worker context', async ({ page }) => {
   await page.goto('/tests/e2e/fixtures/tiff-harness.html');
 

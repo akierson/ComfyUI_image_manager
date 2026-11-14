@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 function fixture(name) {
   return fs.readFileSync(path.join(__dirname, 'fixtures', name));
@@ -17,6 +18,7 @@ async function mockApi(page, { tiffUuid, pngUuid, corruptUuid } = {}) {
   if (tiffUuid) images.push({ uuid: tiffUuid, filename: 'test/img.tiff', root_name: 'test', root_uuid: 'root-1', created_at: '2024-01-01T00:01:00' });
   if (corruptUuid) images.push({ uuid: corruptUuid, filename: 'test/bad.tiff', root_name: 'test', root_uuid: 'root-1', created_at: '2024-01-01T00:02:00' });
 
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/**', async route => {
     const url = route.request().url();
     if (url.includes('/all-images')) return route.fulfill({ json: images });
