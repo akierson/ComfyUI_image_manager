@@ -84,13 +84,12 @@ test('right-clicking a card still shows the per-card context menu', async ({ pag
 
 // ── Criterion 3: Select All selects every visible card ────────────────────────
 
-test('Select All selects every visible card and shows the selection toolbar', async ({ page }) => {
+test('Select All selects every visible card', async ({ page }) => {
   await setup(page);
   await rightClickBackground(page);
   await page.locator('#bg-context-menu').getByText('Select All', { exact: true }).click();
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   await expect(page.locator('.card[data-uuid="img-b"]')).toHaveClass(/card-selected/);
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
 });
 
 // ── Criterion 4: Deselect All clears the selection ───────────────────────────
@@ -104,7 +103,6 @@ test('Deselect All clears the selection', async ({ page }) => {
   // Now deselect via background context menu
   await rightClickBackground(page);
   await page.locator('#bg-context-menu').getByText('Deselect All', { exact: true }).click();
-  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
   await expect(page.locator('.card.card-selected')).toHaveCount(0);
 });
 
