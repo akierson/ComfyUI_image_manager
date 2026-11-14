@@ -1855,6 +1855,7 @@
         if (e.key === 'ArrowLeft')  { lbNavigate(-1); }
       }
       if (e.key === 'Escape') {
+        if (_dragStart) { _cancelDrag(); return; }
         if (document.getElementById('bg-context-menu').style.display !== 'none') { _hideBgContextMenu(); return; }
         if (document.getElementById('context-menu').style.display !== 'none') { _hideContextMenu(); return; }
         if (_pickingParent) { cancelPickParentPhase(); return; }
@@ -2900,9 +2901,7 @@
       _dragActive = false;
     }
 
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape' && _dragStart) _cancelDrag();
-    });
+    // Escape cancels an armed drag in the global keydown handler (early return).
     // Pointer released outside the window never delivers mouseup here.
     window.addEventListener('blur', function() {
       if (_dragStart) _cancelDrag();

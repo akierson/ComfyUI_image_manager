@@ -250,19 +250,6 @@ describe('drag lifecycle — origin, cancel, blur', () => {
     assert.notEqual(h.api.getStart(), null);
   });
 
-  it('Escape during an armed drag cancels without touching selection', () => {
-    const h = makeDragHarness();
-    h.mousedown(emptyBg);
-    h.fireDoc('mousemove', { clientX: 100, clientY: 100 });
-    assert.equal(h.rectEl.style.display, 'block');
-    h.fireDoc('keydown', { key: 'Escape' });
-    assert.equal(h.api.getStart(), null);
-    assert.equal(h.rectEl.style.display, 'none');
-    assert.deepEqual([...h.selected], ['keep-me']);
-    assert.equal(h.docListeners.mousemove.size, 0);
-    assert.equal(h.docListeners.mouseup.size, 0);
-  });
-
   it('window blur during an armed drag abandons it and removes listeners', () => {
     const h = makeDragHarness();
     h.mousedown(emptyBg);
@@ -283,5 +270,82 @@ describe('drag lifecycle — origin, cancel, blur', () => {
     }
     assert.equal(h.docListeners.mousemove.size, 0);
     assert.equal(h.docListeners.mouseup.size, 0);
+  });
+});
+
+// ── Phase 2: Escape through the real global keydown handler chain ─────────────
+
+describe('Escape during an armed drag runs the real global keydown handler', () => {
+  function makeChain() {
+    const gStart = html.indexOf("document.addEventListener('keydown', e => {\n      if (document.activeElement");
+    const gEnd = html.indexOf("document.getElementById('lb-panel-content')", gStart);
+    assert.ok(gStart >= 0 && gEnd > gStart, 'global keydown handler must be present');
+    const globalBlock = html.slice(gStart, gEnd);
+    const dStart = html.indexOf('// ── Rubber-band drag-to-select');
+    const dEnd = html.indexOf('function _ctxOpen');
+    const dragBlock = html.slice(dStart, dEnd);
+
+    const docListeners = {};
+    const winListeners = {};
+    const addTo = (store) => (t, fn) => { (store[t] ||= []).push(fn); };
+    const removeFrom = (store) => (t, fn) => { store[t] = (store[t] || []).filter(f => f !== fn); };
+    const rectEl = { style: { display: 'none' } };
+    let contentMousedown = null;
+    const hidden = { style: { display: 'none' }, classList: { contains: () => false } };
+    const els = {
+      'select-rect': rectEl,
+      content: { addEventListener: (t, fn) => { if (t === 'mousedown') contentMousedown = fn; } },
+    };
+    const fakeDocument = {
+      activeElement: null,
+      getElementById: (id) => els[id] || hidden,
+      addEventListener: addTo(docListeners),
+      removeEventListener: removeFrom(docListeners),
+      querySelectorAll: () => [],
+    };
+    const fakeWindow = { addEventListener: addTo(winListeners), removeEventListener: removeFrom(winListeners) };
+    const selected = new Set(['keep-me']);
+    const calls = [];
+    const rec = (n) => () => { calls.push(n); };
+    const body =
+      'let _pickingParent = false; let _filmstripMode = false;\n' +
+      globalBlock + '\n' + dragBlock + '\nreturn { getStart: () => _dragStart };';
+    const factory = new Function(
+      'document', 'window', '_selectedUUIDs', 'clearSelection', '_updateSelectionBar',
+      '_hideBgContextMenu', '_hideContextMenu', 'cancelPickParentPhase', 'enterPickParentPhase',
+      'closeLightbox', 'closeTree', 'closeDrawer', 'closeSettings', 'closeForkDialog', 'closeMoveDialog',
+      body
+    );
+    const api = factory(
+      fakeDocument, fakeWindow, selected,
+      () => { calls.push('clearSelection'); selected.clear(); }, () => {},
+      rec('_hideBgContextMenu'), rec('_hideContextMenu'), rec('cancelPickParentPhase'), rec('enterPickParentPhase'),
+      rec('closeLightbox'), rec('closeTree'), rec('closeDrawer'), rec('closeSettings'),
+      rec('closeForkDialog'), rec('closeMoveDialog')
+    );
+    return {
+      api, selected, calls, rectEl,
+      mousedown: () => contentMousedown({ target: { closest: () => null }, clientX: 10, clientY: 10 }),
+      fireDoc: (t, ev) => [...(docListeners[t] || [])].forEach(fn => fn(ev)),
+    };
+  }
+
+  it('cancels the drag and skips clearSelection and the dialog closers', () => {
+    const h = makeChain();
+    h.mousedown();
+    h.fireDoc('mousemove', { clientX: 100, clientY: 100 });
+    h.calls.length = 0;
+    h.fireDoc('keydown', { key: 'Escape' });
+    assert.equal(h.api.getStart(), null);
+    assert.equal(h.rectEl.style.display, 'none');
+    assert.deepEqual([...h.selected], ['keep-me']);
+    assert.deepEqual(h.calls, []);
+  });
+
+  it('without an armed drag Escape still clears selection', () => {
+    const h = makeChain();
+    h.fireDoc('keydown', { key: 'Escape' });
+    assert.ok(h.calls.includes('clearSelection'));
+    assert.ok(h.calls.includes('closeLightbox'));
   });
 });
