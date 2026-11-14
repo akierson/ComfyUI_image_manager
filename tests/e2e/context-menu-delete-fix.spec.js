@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 const IMG_A = {
   uuid: 'img-a', filename: 'folder-a/img_a.png', root_name: 'folder-a',
@@ -10,6 +11,7 @@ const IMG_B = {
 };
 
 async function setupFlatView(page) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', r => r.fulfill({ json: [IMG_A, IMG_B] }));
   await page.route('**/image-manager/api/chains**', r => r.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', r => r.fulfill({ json: [] }));
@@ -35,6 +37,16 @@ async function setupFlatView(page) {
   );
 }
 
+async function openContextMenu(page, uuid) {
+  const box = await page.locator(`.card[data-uuid="${uuid}"]`).boundingBox();
+  // Dispatch contextmenu event directly — Playwright headless right-click doesn't reliably fire it
+  await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y);
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  await expect(page.locator('#context-menu')).toBeVisible();
+}
+
 // ── Criterion 1: context menu Delete shows confirmation dialog ────────────────
 
 test('right-clicking a card and clicking Delete shows a confirmation dialog', async ({ page }) => {
@@ -55,16 +67,17 @@ test('right-clicking a card and clicking Delete shows a confirmation dialog', as
   expect(dialogMessage).toContain('Delete');
 });
 
-// ── Criterion 2: selection bar Delete shows confirmation dialog ───────────────
+// ── Criterion 2: selected card context menu Delete shows confirmation dialog ───────────────
 
-test('clicking Delete in the selection bar shows a confirmation dialog', async ({ page }) => {
+test('clicking Delete in the context menu of a selected card shows a confirmation dialog', async ({ page }) => {
   await setupFlatView(page);
   await page.locator('.card[data-uuid="img-a"]').click();
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
+  await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
+  await openContextMenu(page, 'img-a');
 
   let dialogMessage = '';
   page.once('dialog', d => { dialogMessage = d.message(); d.dismiss(); });
-  await page.locator('#selection-delete-btn').click();
+  await page.locator('#context-menu .ctx-item-danger').click();
   await page.waitForTimeout(200);
   expect(dialogMessage).toContain('Delete');
 });
@@ -75,11 +88,12 @@ test('confirming delete clears selection and shows a toast with the count', asyn
   await setupFlatView(page);
   await page.route('**/image-manager/api/delete-images', r => r.fulfill({ json: { deleted: 1 } }));
 
-  await page.locator('.card[data-uuid="img-a"]').click();
+  // Opening the context menu on an unselected card selects it
+  await openContextMenu(page, 'img-a');
   page.once('dialog', d => d.accept());
-  await page.locator('#selection-delete-btn').click();
+  await page.locator('#context-menu .ctx-item-danger').click();
 
-  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
+  await expect(page.locator('.card[data-uuid="img-a"]')).not.toHaveClass(/card-selected/);
   await expect(page.locator('#toast')).toContainText('Deleted 1 image');
 });
 
@@ -90,17 +104,18 @@ test('cancelling the confirmation dialog leaves selection intact and makes no AP
   let deleteCalled = false;
   await page.route('**/image-manager/api/delete-images', r => { deleteCalled = true; r.fulfill({ json: { deleted: 0 } }); });
 
-  await page.locator('.card[data-uuid="img-a"]').click();
+  // Opening the context menu on an unselected card selects it
+  await openContextMenu(page, 'img-a');
   page.once('dialog', d => d.dismiss());
-  await page.locator('#selection-delete-btn').click();
+  await page.locator('#context-menu .ctx-item-danger').click();
 
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
+  await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   expect(deleteCalled).toBe(false);
 });
 
 // ── Criterion 5: no dialog when nothing selected ──────────────────────────────
 
-test('clicking Delete in the selection bar with nothing selected does nothing', async ({ page }) => {
+test('clicking _deleteSelected with nothing selected does nothing', async ({ page }) => {
   await setupFlatView(page);
   let dialogFired = false;
   page.on('dialog', () => { dialogFired = true; });

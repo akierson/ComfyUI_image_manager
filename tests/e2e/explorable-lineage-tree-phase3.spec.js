@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 const TREE_WITH_CHILDREN = {
   uuid: 'root-1',
@@ -65,6 +66,7 @@ const TREE_DEEP_3 = {
 };
 
 async function setupPage(page) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/chains**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', route => route.fulfill({ json: [] }));

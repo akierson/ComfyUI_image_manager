@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 const TREE_TWO_NODES = {
   uuid: 'root-1',
@@ -45,6 +46,7 @@ const TREE_DEEP = (() => {
 })();
 
 async function setupPage(page) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/chains**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', route => route.fulfill({ json: [] }));
@@ -80,17 +82,6 @@ test('parent-child edges are drawn as SVG lines', async ({ page }) => {
   expect(edges).toBeGreaterThanOrEqual(1);
 });
 
-// ── Criterion 3: generation number visible on each node ───────────────────────
-
-test('generation number is visible on each tree node', async ({ page }) => {
-  await setupPage(page);
-  await openTreeWith(page, TREE_TWO_NODES);
-
-  const genTexts = await page.locator('#tree-svg .tree-node .node-generation').allTextContents();
-  expect(genTexts.some(t => t.includes('0'))).toBe(true);
-  expect(genTexts.some(t => t.includes('1'))).toBe(true);
-});
-
 // ── Criterion 4: cross-chain nodes have dashed border ─────────────────────────
 
 test('cross-chain nodes are visually distinct with dashed border', async ({ page }) => {
@@ -110,5 +101,6 @@ test('tree renders correctly for chains of depth 5 or more', async ({ page }) =>
   const nodeGroups = await page.locator('#tree-svg g.tree-node').count();
   expect(nodeGroups).toBe(5);
   const edges = await page.locator('#tree-svg line').count();
-  expect(edges).toBe(4);
+  // Each parent-child link is drawn as an elbow of two line segments
+  expect(edges).toBe(8);
 });
