@@ -135,12 +135,12 @@ describe('Lightbox close', () => {
     w.unmount()
   })
 
-  it('backdrop click and the Close button close it', async () => {
+  it('backdrop click and the top-left X close it', async () => {
     const w = make()
     const lb = useLightbox()
     lb.open('a', 'a.png', 'ra', NAV)
     await flushPromises()
-    await w.get('[data-testid="lb-close"]').trigger('click')
+    await w.get('[data-testid="lb-close-x"]').trigger('click')
     expect(lb.isOpen.value).toBe(false)
     lb.open('a', 'a.png', 'ra', NAV)
     await flushPromises()
@@ -241,5 +241,73 @@ describe('Lightbox themes', () => {
   it('does not hardcode colors outside variable definitions', () => {
     const rules = src().split('}').filter((r) => !/--im-lb-[a-z-]+:/.test(r))
     for (const r of rules) expect(r).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
+  })
+})
+
+describe('Lightbox close X (top-left)', () => {
+  const open = async () => {
+    const w = make()
+    useLightbox().open('a', 'a.png', 'ra', NAV)
+    await flushPromises()
+    return w
+  }
+  const css = (sel: string) => {
+    const m = readFileSync('src/components/Lightbox.vue', 'utf8').match(new RegExp(sel.replace(/[.]/g, '\\.') + '\\s*\\{([^}]*)\\}'))
+    return m ? m[1] : ''
+  }
+
+  it('lives inside the image area with aria-label/title Close and an X glyph', async () => {
+    const w = await open()
+    const x = w.get('.im-lb-image-area [data-testid="lb-close-x"]')
+    expect(x.attributes('aria-label')).toBe('Close')
+    expect(x.attributes('title')).toBe('Close')
+    expect(x.text()).toMatch(/[\u2715\u00d7]/)
+    w.unmount()
+  })
+
+  it('closes the lightbox and emits close on click', async () => {
+    const w = await open()
+    await w.get('[data-testid="lb-close-x"]').trigger('click')
+    expect(useLightbox().isOpen.value).toBe(false)
+    expect(w.emitted('close')).toHaveLength(1)
+    w.unmount()
+  })
+
+  it('has no footer Close button', async () => {
+    const w = await open()
+    expect(w.find('[data-testid="lb-close"]').exists()).toBe(false)
+    expect(w.get('.im-lb-footer').text()).not.toMatch(/\bClose\b/)
+    w.unmount()
+  })
+
+  it('is a 34px circle pinned top-left at 8px above the nav buttons', () => {
+    const c = css('.im-lb-close')
+    expect(c).toMatch(/position:\s*absolute/)
+    expect(c).toMatch(/top:\s*8px/)
+    expect(c).toMatch(/left:\s*8px/)
+    expect(c).toMatch(/width:\s*34px/)
+    expect(c).toMatch(/height:\s*34px/)
+    expect(c).toMatch(/border-radius:\s*50%/)
+    expect(c).toMatch(/z-index:\s*11/)
+    expect(css('.im-lb-nav')).toMatch(/z-index:\s*10/)
+  })
+
+  it('takes its background from a theme variable defined for dark and light', () => {
+    expect(css('.im-lb-close')).toMatch(/background:\s*var\(--im-lb-nav-bg\)/)
+    const src = readFileSync('src/components/Lightbox.vue', 'utf8')
+    expect(src).toMatch(/\[data-theme='dark'\][^}]*--im-lb-nav-bg:/)
+    expect(src).toMatch(/\[data-theme='light'\][^}]*--im-lb-nav-bg:/)
+  })
+})
+
+describe('Lightbox decode failure', () => {
+  it('marks the image failed with a title when the resolver returns null', async () => {
+    const w = make({ resolveImageSrc: async () => null })
+    useLightbox().open('a', 'a.png', 'ra', NAV)
+    await flushPromises()
+    const img = w.get('[data-testid="lightbox-img"]')
+    expect(img.classes()).toContain('im-lb-failed')
+    expect(img.attributes('title')).toBe('Failed to decode image')
+    w.unmount()
   })
 })

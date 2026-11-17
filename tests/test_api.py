@@ -768,8 +768,8 @@ async def test_cluster_with_images_streams_backend_and_done(workspace, aiohttp_c
 
     # Stub clustering so the test doesn't depend on sklearn
     fake_embeddings = np.zeros((2, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0, 1]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0, 1]):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
@@ -795,8 +795,8 @@ async def test_cluster_filter_by_root_name_excludes_others(workspace, aiohttp_cl
     r_beta = save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
     fake_embeddings = np.zeros((1, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0]):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?root_name=alpha")
@@ -822,8 +822,8 @@ async def test_cluster_filter_by_date_excludes_others(workspace, aiohttp_client)
     today = folders[0]["latest_tip_at"][:10]
 
     fake_embeddings = np.zeros((1, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0]):
         resp = await client.post(f"/image-manager/api/cluster?date={today}")
 
     body = await resp.text()
@@ -833,8 +833,8 @@ async def test_cluster_filter_by_date_excludes_others(workspace, aiohttp_client)
     assert all_uuids == [r1["uuid"]]
 
     # Miss: different date returns empty clusters
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0]):
         resp_miss = await client.post("/image-manager/api/cluster?date=1999-01-01")
     body_miss = await resp_miss.text()
     events_miss = [json.loads(line[6:]) for line in body_miss.splitlines() if line.startswith("data:")]
@@ -865,8 +865,8 @@ async def test_cluster_date_filter_uses_tip_date(workspace, aiohttp_client):
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0, 0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0, 0]):
         resp = await client.post("/image-manager/api/cluster?date=2020-01-10")
 
     body = await resp.text()
@@ -877,8 +877,8 @@ async def test_cluster_date_filter_uses_tip_date(workspace, aiohttp_client):
 
     # Filtering by root's creation date should no longer match (tip is 2020-01-10)
     fake_embeddings_1 = np.zeros((1, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings_1), \
-         patch("clustering.auto_cluster", return_value=[0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings_1), \
+         patch("embeddings.auto_cluster", return_value=[0]):
         resp_miss = await client.post("/image-manager/api/cluster?date=2020-01-01")
     body_miss = await resp_miss.text()
     events_miss = [json.loads(line[6:]) for line in body_miss.splitlines() if line.startswith("data:")]
@@ -896,8 +896,8 @@ async def test_cluster_items_are_enriched_dicts(workspace, aiohttp_client):
     root = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
 
     fake_embeddings = np.zeros((1, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0]):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
@@ -927,8 +927,8 @@ async def test_cluster_root_name_filter_includes_children(workspace, aiohttp_cli
     save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
     fake_embeddings = np.zeros((2, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0, 0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0, 0]):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?root_name=alpha")
@@ -953,8 +953,8 @@ async def test_cluster_generation_depth(workspace, aiohttp_client):
     grandchild = save_image(img, "chain", grand_prompt, workspace["root"], workspace["db"])
 
     fake_embeddings = np.zeros((3, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0, 0, 0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0, 0, 0]):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
@@ -979,8 +979,8 @@ async def test_cluster_orphan_classification(workspace, aiohttp_client):
     orphan = save_image(img, "solo", {}, workspace["root"], workspace["db"])
 
     fake_embeddings = np.zeros((3, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0, 0, 1]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0, 0, 1]):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
@@ -1012,8 +1012,8 @@ async def test_cluster_items_sorted_by_creation_date(workspace, aiohttp_client):
     con.close()
 
     fake_embeddings = np.zeros((3, 192))
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", return_value=[0, 0, 0]):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", return_value=[0, 0, 0]):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
@@ -2055,8 +2055,8 @@ async def test_cluster_missing_k_scale_defaults_to_1(workspace, aiohttp_client):
         captured["k_scale"] = k_scale
         return [0]
 
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", side_effect=fake_auto_cluster):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", side_effect=fake_auto_cluster):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
@@ -2078,8 +2078,8 @@ async def test_cluster_k_scale_clamped_at_max(workspace, aiohttp_client):
         captured["k_scale"] = k_scale
         return [0]
 
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", side_effect=fake_auto_cluster):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", side_effect=fake_auto_cluster):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?k_scale=999")
@@ -2101,8 +2101,8 @@ async def test_cluster_k_scale_clamped_at_min(workspace, aiohttp_client):
         captured["k_scale"] = k_scale
         return [0]
 
-    with patch("clustering.embed_images", return_value=fake_embeddings), \
-         patch("clustering.auto_cluster", side_effect=fake_auto_cluster):
+    with patch("embeddings.embed_images", return_value=fake_embeddings), \
+         patch("embeddings.auto_cluster", side_effect=fake_auto_cluster):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?k_scale=0.001")
@@ -3567,7 +3567,7 @@ async def test_orphan_matches_returns_best_candidate_for_orphan(workspace, aioht
     orphan = save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
     fake_embeddings = np.array([[1.0, 0.0], [1.0, 0.0]])
-    with patch("clustering.embed_images", return_value=fake_embeddings):
+    with patch("embeddings.embed_images", return_value=fake_embeddings):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
@@ -3589,7 +3589,7 @@ async def test_orphan_matches_excludes_later_images_and_self(workspace, aiohttp_
     later = save_image(img, "gamma", {}, workspace["root"], workspace["db"])
 
     fake_embeddings = np.array([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]])
-    with patch("clustering.embed_images", return_value=fake_embeddings):
+    with patch("embeddings.embed_images", return_value=fake_embeddings):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
@@ -3611,7 +3611,7 @@ async def test_orphan_matches_below_threshold_omits_orphan(workspace, aiohttp_cl
 
     # Orthogonal vectors -> cosine similarity 0.0, below the 0.3 default threshold
     fake_embeddings = np.array([[1.0, 0.0], [0.0, 1.0]])
-    with patch("clustering.embed_images", return_value=fake_embeddings):
+    with patch("embeddings.embed_images", return_value=fake_embeddings):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
@@ -3632,7 +3632,7 @@ async def test_orphan_matches_threshold_query_param_overrides_default(workspace,
 
     # Orthogonal vectors -> cosine similarity 0.0, below the 0.3 default but not below 0.0
     fake_embeddings = np.array([[1.0, 0.0], [0.0, 1.0]])
-    with patch("clustering.embed_images", return_value=fake_embeddings):
+    with patch("embeddings.embed_images", return_value=fake_embeddings):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches?threshold=0")
@@ -3653,7 +3653,7 @@ async def test_orphan_matches_high_threshold_excludes_near_matches(workspace, ai
 
     # Similar but not identical vectors -> cosine similarity ~0.9, below a 1.0 threshold
     fake_embeddings = np.array([[1.0, 0.0], [0.9, 0.436]])
-    with patch("clustering.embed_images", return_value=fake_embeddings):
+    with patch("embeddings.embed_images", return_value=fake_embeddings):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches?threshold=1.0")
@@ -3682,7 +3682,7 @@ async def test_orphan_matches_returns_up_to_three_ranked_candidates(workspace, a
         [0.0, 1.0],     # below_threshold: cos == 0.0
         [1.0, 0.0],     # orphan
     ])
-    with patch("clustering.embed_images", return_value=fake_embeddings):
+    with patch("embeddings.embed_images", return_value=fake_embeddings):
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
@@ -3714,8 +3714,8 @@ async def test_orphan_matches_reuses_cached_embeddings(workspace, aiohttp_client
     con.commit()
     con.close()
 
-    with patch("clustering.detect_backend", return_value="cpu"), \
-         patch("clustering.embed_images") as mock_embed:
+    with patch("embeddings.detect_backend", return_value="cpu"), \
+         patch("embeddings.embed_images") as mock_embed:
         app = make_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")

@@ -8,11 +8,11 @@ from aiohttp import web
 try:
     from . import lineage as _lineage
     from . import workflow_parser as _workflow_parser
-    from . import clustering as _clustering
+    from . import embeddings as _embeddings
 except ImportError:
     import lineage as _lineage
     import workflow_parser as _workflow_parser
-    import clustering as _clustering
+    import embeddings as _embeddings
 
 _db_connection = _lineage._db_connection
 
@@ -567,6 +567,26 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
             await asyncio.sleep(0)
         return response
 
+    async def _ensure_embeddings_cached(rows, backend, emit):
+        """Return {uuid: embedding} for rows (uuid, abs_path, blob, backend, ...),
+        computing missing ones and writing back only the newly computed."""
+        import numpy as np
+
+        all_embeddings, newly_computed = _embeddings.ensure_embeddings(
+            [r[:4] for r in rows], backend
+        )
+        if newly_computed:
+            n = len(newly_computed)
+            await emit({"status": "progress", "current": n, "total": n})
+            with _db_connection(db_path) as con:
+                for img_uuid, emb in newly_computed.items():
+                    con.execute(
+                        "UPDATE images SET embedding = ?, embedding_backend = ? WHERE uuid = ?",
+                        (emb.astype(np.float32).tobytes(), backend, img_uuid),
+                    )
+                con.commit()
+        return all_embeddings
+
     @routes.post("/image-manager/api/cluster")
     async def cluster_images(request):
         import asyncio
@@ -635,69 +655,37 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
         from collections import Counter
         root_uuid_counts = Counter(r[4] for r in rows)
 
-        backend = _clustering.detect_backend()
+        backend = _embeddings.detect_backend()
         await emit({"status": "backend", "msg": f"Using {backend}"})
 
-        need_embed = [(r[0], r[1]) for r in rows if r[2] is None or r[3] != backend]
-        cached = {r[0]: np.frombuffer(r[2], dtype=np.float32) for r in rows if r[2] is not None and r[3] == backend}
-
-        if need_embed:
-            await emit({"status": "progress", "current": 0, "total": len(need_embed)})
-            new_uuids = [r[0] for r in need_embed]
-            new_paths = [r[1] for r in need_embed]
-            new_embeddings = _clustering.embed_images(new_paths, backend=backend)
-            await emit({"status": "progress", "current": len(need_embed), "total": len(need_embed)})
-
-            with _db_connection(db_path) as con:
-                for img_uuid, emb in zip(new_uuids, new_embeddings):
-                    con.execute(
-                        "UPDATE images SET embedding = ?, embedding_backend = ? WHERE uuid = ?",
-                        (emb.astype(np.float32).tobytes(), backend, img_uuid),
-                    )
-                    cached[img_uuid] = emb
-                con.commit()
+        cached = await _ensure_embeddings_cached(rows, backend, emit)
 
         # Build enriched records
         row_meta = {
             r[0]: {"root_uuid": r[4], "parent_uuid": r[5], "filename": r[6], "created_at": r[7]}
             for r in rows
         }
-        all_uuids = [r[0] for r in rows]
-        embeddings = np.stack([cached[u] for u in all_uuids])
-        labels = _clustering.auto_cluster(embeddings, k_scale=k_scale)
-
-        clusters: dict = {}
-        for img_uuid, label in zip(all_uuids, labels):
+        records = []
+        for r in rows:
+            img_uuid = r[0]
             meta = row_meta[img_uuid]
-            root_uuid = meta["root_uuid"]
-            generation = compute_generation(img_uuid)
-            orphan = root_uuid_counts[root_uuid] == 1
-            record = {
+            records.append({
                 "uuid": img_uuid,
-                "root_uuid": root_uuid,
-                "generation": generation,
+                "root_uuid": meta["root_uuid"],
+                "generation": compute_generation(img_uuid),
                 "parent_uuid": meta["parent_uuid"],
                 "filename": meta["filename"],
-                "orphan": orphan,
+                "orphan": root_uuid_counts[meta["root_uuid"]] == 1,
                 "created_at": meta["created_at"],
-            }
-            clusters.setdefault(str(label), []).append(record)
-
-        # Sort each cluster: chain images first (grouped by root, then generation, then date);
-        # orphans last, sorted purely by created_at (root_uuid is a random UUID, not temporal).
-        def sort_key(item):
-            if item["orphan"]:
-                return (True, "", 0, item["created_at"])
-            return (False, item["root_uuid"], item["generation"], item["created_at"])
-
-        clusters = {k: sorted(v, key=sort_key) for k, v in clusters.items()}
+                "embedding": cached[img_uuid],
+            })
+        clusters = _embeddings.build_clusters(records, k_scale)
 
         await emit({"status": "done", "clusters": clusters})
         return response
 
     @routes.get("/image-manager/api/orphan-matches")
     async def orphan_matches(request):
-        import numpy as np
         from collections import Counter
 
         threshold = float(request.query.get("threshold", 0.3))
@@ -729,45 +717,22 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
             await emit({"status": "done", "matches": {}})
             return response
 
-        backend = _clustering.detect_backend()
+        backend = _embeddings.detect_backend()
         await emit({"status": "backend", "msg": f"Using {backend}"})
 
-        need_embed = [(r[0], r[1]) for r in rows if r[2] is None or r[3] != backend]
-        cached = {r[0]: np.frombuffer(r[2], dtype=np.float32) for r in rows if r[2] is not None and r[3] == backend}
+        cached = await _ensure_embeddings_cached(rows, backend, emit)
 
-        if need_embed:
-            await emit({"status": "progress", "current": 0, "total": len(need_embed)})
-            new_uuids = [r[0] for r in need_embed]
-            new_paths = [r[1] for r in need_embed]
-            new_embeddings = _clustering.embed_images(new_paths, backend=backend)
-            await emit({"status": "progress", "current": len(need_embed), "total": len(need_embed)})
-
-            with _db_connection(db_path) as con:
-                for img_uuid, emb in zip(new_uuids, new_embeddings):
-                    con.execute(
-                        "UPDATE images SET embedding = ?, embedding_backend = ? WHERE uuid = ?",
-                        (emb.astype(np.float32).tobytes(), backend, img_uuid),
-                    )
-                    cached[img_uuid] = emb
-                con.commit()
-
-        created_at = {r[0]: r[5] for r in rows}
-        matches = {}
-        for orphan_uuid, _path, _emb, _backend, _root, orphan_created_at in orphans:
-            candidates = [r[0] for r in rows if r[0] != orphan_uuid and r[5] < orphan_created_at]
-            if not candidates:
-                continue
-            orphan_vec = cached[orphan_uuid]
-            scored = []
-            for cand_uuid in candidates:
-                cand_vec = cached[cand_uuid]
-                denom = (np.linalg.norm(orphan_vec) * np.linalg.norm(cand_vec))
-                score = float(np.dot(orphan_vec, cand_vec) / denom) if denom else 0.0
-                if score >= threshold:
-                    scored.append({"uuid": cand_uuid, "score": score})
-            if scored:
-                scored.sort(key=lambda c: c["score"], reverse=True)
-                matches[orphan_uuid] = scored[:3]
+        records = [
+            {
+                "uuid": r[0],
+                "root_uuid": r[4],
+                "created_at": r[5],
+                "embedding": cached[r[0]],
+                "orphan": root_uuid_counts[r[4]] == 1,
+            }
+            for r in rows
+        ]
+        matches = _embeddings.match_orphans(records, threshold)
 
         await emit({"status": "done", "matches": matches})
         return response

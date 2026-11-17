@@ -66,7 +66,7 @@ test('clicking a node thumbnail asks the shell to open the lightbox with that im
 });
 
 // ── Criterion 2/3: the tree stays open behind the lightbox and after it closes ─
-// (the lightbox overlay and its Close button are Vue: frontend/tests/lightbox.test.ts)
+// (the lightbox overlay and its close X are Vue: frontend/tests/lightbox.test.ts)
 
 test('opening and closing the lightbox leaves the tree overlay open', async ({ page }) => {
   await setupPage(page);

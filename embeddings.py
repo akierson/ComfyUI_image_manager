@@ -87,6 +87,82 @@ def embed_images(abs_paths: list, backend: str = None) -> np.ndarray:
     raise ValueError(f"Unknown backend: {backend}")
 
 
+def partition_cached(rows, backend: str):
+    """Split (uuid, abs_path, embedding_blob, embedding_backend) rows into
+    cached embeddings and (uuid, path) pairs that still need computing."""
+    cached = {}
+    need = []
+    for uuid, path, blob, row_backend in rows:
+        if blob is not None and row_backend == backend:
+            cached[uuid] = np.frombuffer(blob, dtype=np.float32)
+        else:
+            need.append((uuid, path))
+    return cached, need
+
+
+def ensure_embeddings(rows, backend: str):
+    """Return (all_embeddings, newly_computed); only rows lacking a cached
+    embedding for `backend` are embedded."""
+    all_embeddings, need = partition_cached(rows, backend)
+    newly_computed = {}
+    if need:
+        vectors = embed_images([p for _, p in need], backend=backend)
+        for (uuid, _), vec in zip(need, vectors):
+            newly_computed[uuid] = vec
+            all_embeddings[uuid] = vec
+    return all_embeddings, newly_computed
+
+
+def build_clusters(records: list, k_scale: float) -> dict:
+    """Cluster records by embedding; return {label: [record without embedding]}.
+
+    Within each cluster, chain images come first (by root_uuid, generation,
+    created_at); orphans last, ordered purely by created_at.
+    """
+    if not records:
+        return {}
+    matrix = np.stack([r["embedding"] for r in records])
+    labels = auto_cluster(matrix, k_scale=k_scale)
+
+    clusters: dict = {}
+    for record, label in zip(records, labels):
+        out = {k: v for k, v in record.items() if k != "embedding"}
+        clusters.setdefault(str(label), []).append(out)
+
+    def sort_key(item):
+        if item["orphan"]:
+            return (True, "", 0, item["created_at"])
+        return (False, item["root_uuid"], item["generation"], item["created_at"])
+
+    return {k: sorted(v, key=sort_key) for k, v in clusters.items()}
+
+
+def match_orphans(records: list, threshold: float) -> dict:
+    """For each orphan record, return up to 3 earlier-created records by cosine score.
+
+    Candidates are any other record with created_at strictly earlier than the
+    orphan's. Scores below threshold are dropped; orphans with no matches are omitted.
+    """
+    matches: dict = {}
+    for orphan in records:
+        if not orphan["orphan"]:
+            continue
+        orphan_vec = orphan["embedding"]
+        scored = []
+        for cand in records:
+            if cand["uuid"] == orphan["uuid"] or not cand["created_at"] < orphan["created_at"]:
+                continue
+            cand_vec = cand["embedding"]
+            denom = np.linalg.norm(orphan_vec) * np.linalg.norm(cand_vec)
+            score = float(np.dot(orphan_vec, cand_vec) / denom) if denom else 0.0
+            if score >= threshold:
+                scored.append({"uuid": cand["uuid"], "score": score})
+        if scored:
+            scored.sort(key=lambda c: c["score"], reverse=True)
+            matches[orphan["uuid"]] = scored[:3]
+    return matches
+
+
 def auto_cluster(embeddings: np.ndarray, k_scale: float = 1.0) -> list:
     import math
     from sklearn.cluster import KMeans

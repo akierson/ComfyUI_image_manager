@@ -147,6 +147,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
     <div class="im-lb-inner">
       <div class="im-lb-image-area">
         <button
+          class="im-lb-close"
+          data-testid="lb-close-x"
+          aria-label="Close"
+          title="Close"
+          @click="close()"
+        >&#10005;</button>
+        <button
           class="im-lb-nav im-lb-prev"
           data-testid="lb-prev"
           title="Previous"
@@ -243,7 +250,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           </div>
           <div class="im-lb-footer-row">
             <Button label="Send to Comfy" size="small" severity="secondary" data-testid="lb-send" @click="emit('send', current.uuid)" />
-            <Button label="Close" size="small" severity="secondary" data-testid="lb-close" @click="close()" />
           </div>
         </div>
       </div>
@@ -278,6 +284,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .im-lb-image-area { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; position: relative; }
 .im-lb-img { max-width: 100%; max-height: 85vh; object-fit: contain; border-radius: 6px; }
 .im-lb-nav { position: absolute; top: 50%; transform: translateY(-50%); background: var(--im-lb-nav-bg); border: none; color: var(--im-lb-nav-text); font-size: 1.6rem; line-height: 1; padding: 10px 14px; border-radius: 6px; cursor: pointer; z-index: 10; }
+.im-lb-close { position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; border-radius: 50%; background: var(--im-lb-nav-bg); border: none; color: var(--im-lb-nav-text); font-size: 1.1rem; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 11; }
+.im-lb-close:hover { filter: brightness(1.4); }
 .im-lb-nav:disabled { opacity: 0.2; cursor: default; }
 .im-lb-prev { left: 6px; }
 .im-lb-next { right: 6px; }
