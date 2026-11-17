@@ -33,6 +33,36 @@ def dismiss_notice(notice_id: str) -> None:
     _pending_notices[:] = [n for n in _pending_notices if n["id"] != notice_id]
 
 
+def compute_generations(parent_map: dict[str, str | None]) -> dict[str, int]:
+    """Depth of every uuid in parent_map (0 for roots). Cycle-safe: a walk
+    stops when it revisits a uuid."""
+    result: dict[str, int] = {}
+    for start in parent_map:
+        depth = 0
+        visited = {start}
+        cur = parent_map.get(start)
+        while cur is not None and cur not in visited:
+            visited.add(cur)
+            depth += 1
+            cur = parent_map.get(cur)
+        result[start] = depth
+    return result
+
+
+def compute_forked_roots(parent_map: dict[str, str | None],
+                         root_map: dict[str, str]) -> dict[str, bool]:
+    """True for each uuid that is a Root Image with a Cross-Chain Parent."""
+    result: dict[str, bool] = {}
+    for u in parent_map:
+        parent = parent_map[u]
+        result[u] = (
+            root_map.get(u) == u
+            and parent is not None
+            and root_map.get(parent) != u
+        )
+    return result
+
+
 @contextmanager
 def _db_connection(db_path: Path):
     con = sqlite3.connect(db_path, timeout=10)

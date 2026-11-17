@@ -1322,3 +1322,51 @@ def test_move_chains_root_uuid_moves_entire_chain(workspace):
     with _db_connection(workspace["db"]) as con:
         names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
     assert names == {"new_folder"}
+
+
+# --- compute_generations / compute_forked_roots (pure) ---
+
+def test_compute_generations_multi_level_chain():
+    from lineage import compute_generations
+    parent_map = {"a": None, "b": "a", "c": "b", "d": "c"}
+    assert compute_generations(parent_map) == {"a": 0, "b": 1, "c": 2, "d": 3}
+
+
+def test_compute_generations_root_is_depth_zero():
+    from lineage import compute_generations
+    assert compute_generations({"solo": None}) == {"solo": 0}
+
+
+def test_compute_generations_parent_missing_from_map():
+    from lineage import compute_generations
+    assert compute_generations({"b": "ghost"}) == {"b": 1}
+
+
+def test_compute_generations_cycle_terminates():
+    from lineage import compute_generations
+    result = compute_generations({"a": "b", "b": "a", "c": "a"})
+    assert set(result) == {"a", "b", "c"}
+    assert all(isinstance(v, int) for v in result.values())
+
+
+def test_compute_forked_roots_ordinary_root():
+    from lineage import compute_forked_roots
+    assert compute_forked_roots({"r": None}, {"r": "r"}) == {"r": False}
+
+
+def test_compute_forked_roots_normal_child():
+    from lineage import compute_forked_roots
+    result = compute_forked_roots({"r": None, "c": "r"}, {"r": "r", "c": "r"})
+    assert result["c"] is False
+
+
+def test_compute_forked_roots_genuine_forked_root():
+    from lineage import compute_forked_roots
+    parent_map = {"r1": None, "f": "r1"}
+    root_map = {"r1": "r1", "f": "f"}
+    assert compute_forked_roots(parent_map, root_map) == {"r1": False, "f": True}
+
+
+def test_compute_forked_roots_parent_absent_from_root_map():
+    from lineage import compute_forked_roots
+    assert compute_forked_roots({"f": "ghost"}, {"f": "f"}) == {"f": True}
