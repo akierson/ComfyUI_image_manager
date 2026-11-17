@@ -29,3 +29,31 @@ describe('app shell', () => {
     }
   })
 })
+
+describe('lightbox bridge', () => {
+  it('opens the Vue lightbox when the legacy page posts im:lightbox-open', async () => {
+    const { useLightbox } = await import('../src/lightbox')
+    useLightbox().close()
+    const w = mount(App, { attachTo: document.body })
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: window.location.origin,
+        data: { type: 'im:lightbox-open', uuid: 'u1', name: 'n.png', rootUuid: 'r1', nav: [{ uuid: 'u1', name: 'n.png' }], light: true },
+      }),
+    )
+    expect(useLightbox().current.value?.uuid).toBe('u1')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, data: { type: 'im:lightbox-close' } }))
+    expect(useLightbox().isOpen.value).toBe(false)
+    w.unmount()
+  })
+
+  it('ignores messages from other origins', async () => {
+    const { useLightbox } = await import('../src/lightbox')
+    useLightbox().close()
+    const w = mount(App, { attachTo: document.body })
+    window.dispatchEvent(new MessageEvent('message', { origin: 'https://evil.example', data: { type: 'im:lightbox-open', uuid: 'x', name: 'x' } }))
+    expect(useLightbox().isOpen.value).toBe(false)
+    w.unmount()
+  })
+})

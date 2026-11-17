@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { captureLightboxMessages, waitForLightboxOpen, lightboxMessages } = require('./helpers/lightbox-bridge');
 
 const TREE_TWO_NODES = {
   uuid: 'root-1',
@@ -37,6 +38,7 @@ const TREE_CROSS_CHAIN = {
 };
 
 async function setupPage(page) {
+  await captureLightboxMessages(page);
   await page.route('**/image-manager/api/all-images**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/chains**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', route => route.fulfill({ json: [] }));
@@ -55,53 +57,28 @@ async function openTreeWith(page, treeData) {
 
 // ── Criterion 1: clicking thumbnail opens lightbox ────────────────────────────
 
-test('clicking a node thumbnail opens the lightbox with that image', async ({ page }) => {
+test('clicking a node thumbnail asks the shell to open the lightbox with that image', async ({ page }) => {
   await setupPage(page);
   await openTreeWith(page, TREE_TWO_NODES);
 
   await page.locator('#tree-svg g.tree-node[data-uuid="root-1"] image').click();
-  await page.waitForFunction(() => document.getElementById('lightbox')?.classList.contains('open'));
-
-  const lbVisible = await page.locator('#lightbox').isVisible();
-  expect(lbVisible).toBe(true);
+  await waitForLightboxOpen(page, 'root-1');
 });
 
-// ── Criterion 2: tree overlay visible behind lightbox ─────────────────────────
+// ── Criterion 2/3: the tree stays open behind the lightbox and after it closes ─
+// (the lightbox overlay and its Close button are Vue: frontend/tests/lightbox.test.ts)
 
-test('tree overlay remains visible behind the open lightbox', async ({ page }) => {
+test('opening and closing the lightbox leaves the tree overlay open', async ({ page }) => {
   await setupPage(page);
   await openTreeWith(page, TREE_TWO_NODES);
 
   await page.locator('#tree-svg g.tree-node[data-uuid="root-1"] image').click();
-  await page.waitForFunction(() => document.getElementById('lightbox')?.classList.contains('open'));
+  await waitForLightboxOpen(page, 'root-1');
+  expect(await page.locator('#tree-overlay').isVisible()).toBe(true);
 
-  const treeVisible = await page.locator('#tree-overlay').isVisible();
-  expect(treeVisible).toBe(true);
-
-  const lbZIndex = await page.evaluate(() => {
-    const lb = document.getElementById('lightbox');
-    return parseInt(getComputedStyle(lb).zIndex, 10);
-  });
-  const treeZIndex = await page.evaluate(() => {
-    const tree = document.getElementById('tree-overlay');
-    return parseInt(getComputedStyle(tree).zIndex, 10);
-  });
-  expect(lbZIndex).toBeGreaterThan(treeZIndex);
-});
-
-// ── Criterion 3: closing lightbox returns to tree without closing it ──────────
-
-test('closing the lightbox returns focus to the tree without closing it', async ({ page }) => {
-  await setupPage(page);
-  await openTreeWith(page, TREE_TWO_NODES);
-
-  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"] image').click();
-  await page.waitForFunction(() => document.getElementById('lightbox')?.classList.contains('open'));
-
-  // Close lightbox via Close button
-  await page.locator('#lightbox button:has-text("Close")').click();
-  await page.waitForFunction(() => !document.getElementById('lightbox')?.classList.contains('open'));
-
+  await page.evaluate(() => window.closeLightbox());
+  const msgs = await lightboxMessages(page);
+  expect(msgs.some(m => m.type === 'im:lightbox-close')).toBe(true);
   expect(await page.locator('#tree-overlay').isVisible()).toBe(true);
 });
 

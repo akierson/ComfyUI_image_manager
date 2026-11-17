@@ -113,10 +113,6 @@ describe('Phase 4 — CSS rules use --im-* variables', () => {
     assert.match(html, /\.card\s*\{[^}]*background\s*:\s*var\(--im-bg-card\)/);
   });
 
-  it('#lb-panel uses --im-bg-card for background', () => {
-    assert.match(html, /#lb-panel\s*\{[^}]*background\s*:\s*var\(--im-bg-card\)/);
-  });
-
   it('#sidebar uses --im-bg-elevated for background', () => {
     assert.match(html, /#sidebar\s*\{[^}]*background\s*:\s*var\(--im-bg-elevated\)/);
   });
