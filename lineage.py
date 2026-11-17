@@ -507,8 +507,8 @@ def scan_and_import(managed_root: Path, db_path: Path) -> int:
 
 def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: Path) -> dict:
     """
-    Assign parent_uuid as the parent of child_uuid. Cascades root_uuid/root_name
-    to all descendants. Updates both DB and sidecar JSONs. Returns info about child.
+    Assign parent_uuid as the parent of child_uuid. Cascades root_uuid
+    to all descendants; root_name (the folder) is left untouched. Updates both DB and sidecar JSONs. Returns info about child.
     Raises ValueError on cycle or unknown UUIDs.
     """
     print(f"[set_parent] child={child_uuid} parent={parent_uuid}")
@@ -543,7 +543,6 @@ def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: P
                 cursor = row[1] if row else None
 
             new_root_uuid = parent_row[2]
-            new_root_name = parent_row[3]
 
             # Cascade: collect all descendants of child via BFS
             to_update = [child_uuid]
@@ -555,15 +554,15 @@ def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: P
                     to_update.append(cid)
                     queue.append(cid)
 
-            # Update child's parent_uuid; update root_uuid/root_name for child + all descendants
+            # Update child's parent_uuid; cascade root_uuid (not root_name: folders are per-image)
             con.execute(
-                "UPDATE images SET parent_uuid = ?, root_uuid = ?, root_name = ? WHERE uuid = ?",
-                (parent_uuid, new_root_uuid, new_root_name, child_uuid)
+                "UPDATE images SET parent_uuid = ?, root_uuid = ? WHERE uuid = ?",
+                (parent_uuid, new_root_uuid, child_uuid)
             )
             for uid in to_update[1:]:
                 con.execute(
-                    "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
-                    (new_root_uuid, new_root_name, uid)
+                    "UPDATE images SET root_uuid = ? WHERE uuid = ?",
+                    (new_root_uuid, uid)
                 )
 
             # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
@@ -576,7 +575,7 @@ def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: P
                     if uid == child_uuid:
                         meta["parent_uuid"] = parent_uuid
                     meta["root_uuid"] = new_root_uuid
-                    meta["root_name"] = new_root_name
+                    meta["root_name"] = row[3]
 
                 _update_sidecar(Path(row[5]), _mutate, log_prefix="set_parent")
 
@@ -588,7 +587,7 @@ def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: P
             "child_uuid": child_uuid,
             "parent_uuid": parent_uuid,
             "root_uuid": new_root_uuid,
-            "root_name": new_root_name,
+            "root_name": child_row[3],
             "had_existing_parent": existed,
             "descendants_updated": len(to_update) - 1,
         }
@@ -628,7 +627,6 @@ def promote_child(parent_uuid: str, promoted_uuid: str, db_path: Path, managed_r
 
         a_uuid = p_row[1]  # P's former parent (may be None)
         old_root_uuid = p_row[2]
-        root_name = p_row[3]
 
         other_children = [
             r[0] for r in con.execute(
@@ -725,7 +723,6 @@ def swap_adjacent(uuid_a: str, uuid_b: str, db_path: Path, managed_root: Path) -
             raise ValueError(f"uuid_b {uuid_b!r} not found")
 
         a_parent = a_row[1]  # may be None if A is root
-        root_name = a_row[3]
 
         # B takes A's former parent slot; A becomes B's child
         con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (a_parent, uuid_b))
@@ -742,8 +739,8 @@ def swap_adjacent(uuid_a: str, uuid_b: str, db_path: Path, managed_root: Path) -
                 for (cid,) in con.execute("SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)).fetchall():
                     queue.append(cid)
             con.executemany(
-                "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
-                [(new_root_uuid, root_name, uid) for uid in all_nodes]
+                "UPDATE images SET root_uuid = ? WHERE uuid = ?",
+                [(new_root_uuid, uid) for uid in all_nodes]
             )
             to_rewrite = all_nodes
         else:
@@ -785,7 +782,7 @@ def fork_chain(img_uuid: str, target_root_name: str, db_path: Path, managed_root
         if not row:
             raise ValueError(f"uuid {img_uuid!r} not found")
 
-        if row[3] == target_root_name:
+        if row[3] == target_root_name and row[2] == img_uuid:
             raise ValueError(f"image is already in chain {target_root_name!r}")
 
         # Collect forked image + all descendants via BFS
@@ -859,7 +856,7 @@ def unfork_chain(img_uuid: str, db_path: Path, managed_root: Path) -> dict:
         parent_row = _get(parent_uuid)
         if not parent_row:
             raise ValueError(f"parent {parent_uuid!r} not found")
-        target_root_uuid, target_root_name = parent_row[2], parent_row[3]
+        target_root_uuid = parent_row[2]
         if target_root_uuid == img_uuid:
             raise ValueError(f"image {img_uuid!r} has no cross-chain parent to rejoin")
 
@@ -876,8 +873,8 @@ def unfork_chain(img_uuid: str, db_path: Path, managed_root: Path) -> dict:
 
         for uid in to_update:
             con.execute(
-                "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
-                (target_root_uuid, target_root_name, uid)
+                "UPDATE images SET root_uuid = ? WHERE uuid = ?",
+                (target_root_uuid, uid)
             )
 
         # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
@@ -888,7 +885,6 @@ def unfork_chain(img_uuid: str, db_path: Path, managed_root: Path) -> dict:
 
             def _mutate(meta):
                 meta["root_uuid"] = target_root_uuid
-                meta["root_name"] = target_root_name
 
             _update_sidecar(Path(r[5]), _mutate, log_prefix="unfork_chain")
 
@@ -896,7 +892,7 @@ def unfork_chain(img_uuid: str, db_path: Path, managed_root: Path) -> dict:
     return {
         "unforked_count": len(to_update),
         "root_uuid": target_root_uuid,
-        "root_name": target_root_name,
+        "root_name": row[3],
     }
 
 
@@ -997,6 +993,45 @@ def move_chains(root_uuids: list, target_folder: str, db_path: Path, managed_roo
     return {"moved": moved, "target_folder": target_folder}
 
 
+def _reroot_children(con, img_uuid: str) -> None:
+    """Orphan direct children of img_uuid: make each its own root and cascade the new root_uuid
+    to their subtrees, rewriting their sidecars. Leaves every root_name untouched."""
+    children = con.execute(
+        "SELECT uuid FROM images WHERE parent_uuid = ?", (img_uuid,)
+    ).fetchall()
+    for (child_uuid,) in children:
+        to_update = [child_uuid]
+        queue = [child_uuid]
+        while queue:
+            cur = queue.pop()
+            desc = con.execute(
+                "SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)
+            ).fetchall()
+            for (did,) in desc:
+                to_update.append(did)
+                queue.append(did)
+        con.execute(
+            "UPDATE images SET parent_uuid = NULL, root_uuid = ? WHERE uuid = ?",
+            (child_uuid, child_uuid)
+        )
+        for desc_uuid in to_update[1:]:
+            con.execute(
+                "UPDATE images SET root_uuid = ? WHERE uuid = ?",
+                (child_uuid, desc_uuid)
+            )
+        for uid in to_update:
+            r = con.execute("SELECT abs_path FROM images WHERE uuid = ?", (uid,)).fetchone()
+            if not r:
+                continue
+
+            def _mutate(meta, uid=uid, child_uuid=child_uuid):
+                if uid == child_uuid:
+                    meta["parent_uuid"] = None
+                meta["root_uuid"] = child_uuid
+
+            _update_sidecar(Path(r[0]), _mutate)
+
+
 def delete_images(uuids: list, db_path: Path) -> dict:
     """Delete images by UUID: removes files, sidecars, DB records. Orphans direct children."""
     deleted = 0
@@ -1009,37 +1044,7 @@ def delete_images(uuids: list, db_path: Path) -> dict:
                 continue
             abs_path = Path(row[0])
             sidecar = abs_path.with_suffix(".json")
-            # Orphan direct children: make each its own root and cascade to their subtrees
-            children = con.execute(
-                "SELECT uuid, abs_path FROM images WHERE parent_uuid = ?", (img_uuid,)
-            ).fetchall()
-            for child_uuid, child_abs in children:
-                # Cascade new root_uuid down through child's subtree via BFS
-                to_update = [child_uuid]
-                queue = [child_uuid]
-                while queue:
-                    cur = queue.pop()
-                    desc = con.execute(
-                        "SELECT uuid FROM images WHERE parent_uuid = ?", (cur,)
-                    ).fetchall()
-                    for (did,) in desc:
-                        to_update.append(did)
-                        queue.append(did)
-                con.execute(
-                    "UPDATE images SET parent_uuid = NULL, root_uuid = ? WHERE uuid = ?",
-                    (child_uuid, child_uuid)
-                )
-                for desc_uuid in to_update[1:]:
-                    con.execute(
-                        "UPDATE images SET root_uuid = ? WHERE uuid = ?",
-                        (child_uuid, desc_uuid)
-                    )
-                # Update sidecar for the direct child
-                def _mutate(meta, child_uuid=child_uuid):
-                    meta["parent_uuid"] = None
-                    meta["root_uuid"] = child_uuid
-
-                _update_sidecar(Path(child_abs), _mutate)
+            _reroot_children(con, img_uuid)
             con.execute("DELETE FROM images WHERE uuid = ?", (img_uuid,))
             if abs_path.exists():
                 abs_path.unlink()
@@ -1123,6 +1128,8 @@ def delete_folder(root_name: str, db_path: Path, dry_run: bool = False) -> dict:
         for img_uuid, abs_path_str in rows:
             abs_path = Path(abs_path_str)
             sidecar = abs_path.with_suffix(".json")
+            # Children (possibly in other folders) must not be left pointing at a removed image
+            _reroot_children(con, img_uuid)
             con.execute("DELETE FROM images WHERE uuid = ?", (img_uuid,))
             if abs_path.exists():
                 abs_path.unlink()
@@ -1136,7 +1143,8 @@ def delete_folder(root_name: str, db_path: Path, dry_run: bool = False) -> dict:
 def unlink_parent(child_uuid: str, db_path: Path, managed_root: Path) -> dict:
     """
     Sever the parent link of child_uuid. The child becomes a new root; all its
-    descendants cascade to the new root_uuid/root_name. Updates DB and sidecars.
+    descendants cascade to the new root_uuid.
+    No root_name is changed: every image keeps its own folder. Updates DB and sidecars.
     Raises ValueError if child_uuid is not found or has no parent.
     """
     with _db_connection(db_path) as con:
@@ -1150,7 +1158,7 @@ def unlink_parent(child_uuid: str, db_path: Path, managed_root: Path) -> dict:
             raise ValueError(f"child uuid {child_uuid!r} has no parent (already a root)")
 
         new_root_uuid = child_uuid
-        new_root_name = row[4].split("/")[0]
+        new_root_name = row[3]  # the child keeps its own folder
 
         # Collect child + all descendants via BFS
         to_update = [child_uuid]
@@ -1163,13 +1171,13 @@ def unlink_parent(child_uuid: str, db_path: Path, managed_root: Path) -> dict:
 
         # Update DB
         con.execute(
-            "UPDATE images SET parent_uuid = NULL, root_uuid = ?, root_name = ? WHERE uuid = ?",
-            (new_root_uuid, new_root_name, child_uuid)
+            "UPDATE images SET parent_uuid = NULL, root_uuid = ? WHERE uuid = ?",
+            (new_root_uuid, child_uuid)
         )
         for uid in to_update[1:]:
             con.execute(
-                "UPDATE images SET root_uuid = ?, root_name = ? WHERE uuid = ?",
-                (new_root_uuid, new_root_name, uid)
+                "UPDATE images SET root_uuid = ? WHERE uuid = ?",
+                (new_root_uuid, uid)
             )
 
         # Rewrite sidecars before committing
@@ -1184,7 +1192,6 @@ def unlink_parent(child_uuid: str, db_path: Path, managed_root: Path) -> dict:
                 if uid == child_uuid:
                     meta["parent_uuid"] = None
                 meta["root_uuid"] = new_root_uuid
-                meta["root_name"] = new_root_name
 
             _update_sidecar(Path(r[0]), _mutate, log_prefix="unlink_parent")
 

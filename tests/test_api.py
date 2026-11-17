@@ -1652,11 +1652,11 @@ def test_unfork_rejoins_forked_root_to_origin_chain(workspace):
     ).fetchone()
     con.close()
 
-    assert row[0] == "origin"
+    assert row[0] == "forked"  # unfork rejoins root_uuid only; the folder is untouched
     assert row[1] == root["uuid"]
     assert result["unforked_count"] == 1
     assert result["root_uuid"] == root["uuid"]
-    assert result["root_name"] == "origin"
+    assert result["root_name"] == "forked"
 
 
 def test_unfork_propagates_to_same_chain_descendants_and_updates_sidecar(workspace):
@@ -1679,7 +1679,7 @@ def test_unfork_propagates_to_same_chain_descendants_and_updates_sidecar(workspa
     ).fetchall()
     con.close()
 
-    assert all(r[0] == "origin" for r in rows)
+    assert all(r[0] == "forked" for r in rows)
     assert all(r[1] == root["uuid"] for r in rows)
     assert result["unforked_count"] == 2
 
@@ -1690,7 +1690,7 @@ def test_unfork_propagates_to_same_chain_descendants_and_updates_sidecar(workspa
     # sidecar on disk also updated
     sidecar_path = Path(child["abs_path"]).with_suffix(".json")
     meta = json.loads(sidecar_path.read_text())
-    assert meta["root_name"] == "origin"
+    assert meta["root_name"] == "forked"
     assert meta["root_uuid"] == root["uuid"]
     assert meta["parent_uuid"] == root["uuid"]
 
@@ -1752,7 +1752,7 @@ async def test_unfork_api_returns_unforked_count(workspace, aiohttp_client):
     assert resp.status == 200
     data = await resp.json()
     assert data["unforked_count"] == 1
-    assert data["root_name"] == "origin"
+    assert data["root_name"] == "forked"
 
 
 @pytest.mark.asyncio

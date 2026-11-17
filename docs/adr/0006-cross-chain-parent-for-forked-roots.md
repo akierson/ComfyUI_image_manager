@@ -1,6 +1,6 @@
 # ADR 0006: Cross-Chain Parent Link for Forked Root Images
 
-**Status:** Accepted
+**Status:** Accepted. The `root_name` cascade wording below is superseded by ADR 0024 (folders are per-image; a Chain Fork changes `root_uuid` and applies its typed name only to the forked subtree).
 
 ## Context
 

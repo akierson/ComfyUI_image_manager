@@ -1,7 +1,7 @@
 # ADR-0012: Port-based drag-and-drop for lineage tree reassignment
 
 ## Status
-Accepted
+Accepted. Any wording that reassigning a parent moves the chain's `root_name` is superseded by ADR 0024: reassignment updates `parent_uuid` and `root_uuid` only, and every image keeps its own folder.
 
 ## Context
 The lineage tree view renders a zoomable SVG tree but had no mutation actions. Users needed a way to reassign parent-child relationships directly from the tree without returning to the grid's Pick-Parent Phase. Two distinct operations were needed: reassigning a single image's parent, and bulk-reparenting all children of a node to a different parent.
