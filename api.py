@@ -17,6 +17,36 @@ except ImportError:
 _db_connection = _lineage._db_connection
 
 
+def _tz_offset(request) -> int:
+    """Minutes to add to UTC to get the client's local time (e.g. -300 for UTC-5).
+    Missing or invalid values mean UTC (0)."""
+    try:
+        return int(request.rel_url.query.get("tz_offset_minutes", "0"))
+    except ValueError:
+        return 0
+
+
+def _sql_local_date(col: str, offset_minutes: int) -> str:
+    """SQL expression for the local date of an ISO timestamp column."""
+    if not offset_minutes:
+        return f"date({col})"
+    return f"date({col}, '{offset_minutes:+d} minutes')"
+
+
+def _py_local_date(iso: str, offset_minutes: int) -> str:
+    """YYYY-MM-DD of a created_at string shifted by offset_minutes from UTC."""
+    if not offset_minutes:
+        return iso[:10]
+    from datetime import datetime, timedelta, timezone
+    try:
+        dt = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso[:10]
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return (dt.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%d")
+
+
 def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application:
     app = web.Application()
     routes = web.RouteTableDef()
@@ -44,6 +74,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     @routes.get("/image-manager/api/roots")
     async def get_roots(request):
         date_filter = request.rel_url.query.get("date")
+        tz_offset = _tz_offset(request)
         name_filter = request.rel_url.query.get("root_name")
         prefix_filter = request.rel_url.query.get("root_prefix")
         tag_filter = request.rel_url.query.get("tag")
@@ -52,7 +83,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             where = "i.parent_uuid IS NULL"
             params = []
             if date_filter:
-                where += " AND date(tip.latest) = ?"
+                where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
                 params.append(date_filter)
             name_clause, name_params = _name_filter_clause(name_filter, prefix_filter)
             where += name_clause
@@ -101,6 +132,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     async def get_all_images(request):
         from collections import Counter
         date_filter = request.rel_url.query.get("date")
+        tz_offset = _tz_offset(request)
         name_filter = request.rel_url.query.get("root_name")
         prefix_filter = request.rel_url.query.get("root_prefix")
         orphan_filter = request.rel_url.query.get("orphan", "").lower() == "true"
@@ -110,7 +142,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             with _db_connection(db_path) as con:
                 if date_filter:
                     params = []
-                    where = "i.parent_uuid IS NULL AND date(tip.latest) = ?"
+                    where = f"i.parent_uuid IS NULL AND {_sql_local_date('tip.latest', tz_offset)} = ?"
                     params.append(date_filter)
                     name_clause, name_params = _name_filter_clause(name_filter, prefix_filter)
                     where += name_clause
@@ -195,6 +227,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     @routes.get("/image-manager/api/leaf-strips")
     async def get_leaf_strips(request):
         date_filter = request.rel_url.query.get("date")
+        tz_offset = _tz_offset(request)
         name_filter = request.rel_url.query.get("root_name")
         prefix_filter = request.rel_url.query.get("root_prefix")
         with _db_connection(db_path) as con:
@@ -229,7 +262,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 continue
             if prefix_filter and rn != prefix_filter and not rn.startswith(prefix_filter + "/"):
                 continue
-            if date_filter and leaf["created_at"][:10] != date_filter:
+            if date_filter and _py_local_date(leaf["created_at"], tz_offset) != date_filter:
                 continue
             strip = [leaf]
             cur = by_uuid.get(leaf["parent_uuid"])
@@ -589,6 +622,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             await asyncio.sleep(0)
 
         date_filter = request.rel_url.query.get("date")
+        tz_offset = _tz_offset(request)
         name_filter = request.rel_url.query.get("root_name")
         k_scale = max(0.1, min(10.0, float(request.rel_url.query.get("k_scale", "1.0"))))
         with _db_connection(db_path) as con:
@@ -596,7 +630,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 where_clauses = []
                 params = []
                 if date_filter:
-                    where_clauses.append("date(tip.latest) = ?")
+                    where_clauses.append(f"{_sql_local_date('tip.latest', tz_offset)} = ?")
                     params.append(date_filter)
                 if name_filter:
                     where_clauses.append("i.root_name = ?")

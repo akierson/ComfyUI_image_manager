@@ -1515,11 +1515,20 @@
       return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
+    // YYYY-MM-DD of an ISO timestamp in the browser's local timezone; null if missing/invalid.
+    function localDateKey(iso) {
+      if (!iso) return null;
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return null;
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
     function renderMetadataPanel(meta) {
       const row = (label, val) =>
         `<div class="lb-row"><span class="lb-label">${label}</span><span class="lb-val">${escHtml(val)}</span></div>`;
 
-      const date = meta.created_at ? meta.created_at.slice(0,10) : null;
+      const date = localDateKey(meta.created_at);
       const file = meta.filename ? meta.filename.split('/').pop() : null;
 
       let html = `<div class="lb-section">
@@ -2333,7 +2342,7 @@
 
       const byDate = {};
       for (const img of roots) {
-        const date = img.created_at.slice(0, 10);
+        const date = localDateKey(img.created_at) || 'Unknown date';
         (byDate[date] = byDate[date] || []).push(img);
       }
       const html = Object.entries(byDate)
@@ -3247,7 +3256,7 @@
       if (sort === 'date-desc' || sort === 'date-asc') {
         const byDate = {};
         for (const img of sorted) {
-          const date = img.created_at.slice(0, 10);
+          const date = localDateKey(img.created_at) || 'Unknown date';
           (byDate[date] = byDate[date] || []).push(img);
         }
         html = Object.entries(byDate)
@@ -3340,7 +3349,7 @@
 
       const byDate = {};
       for (const strip of strips) {
-        const date = strip.images[0].created_at.slice(0, 10);
+        const date = localDateKey(strip.images[0].created_at) || 'Unknown date';
         (byDate[date] = byDate[date] || []).push(strip);
       }
       const html = Object.entries(byDate)
