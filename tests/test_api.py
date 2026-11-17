@@ -10,7 +10,8 @@ import torch
 from PIL import Image as PilImage
 
 from lineage import save_image, init_db, scan_and_import, fork_chain, promote_child, swap_adjacent, import_from_input, get_pending_notices
-from api import make_app, _inject_parent_into_workflow
+from api import make_app
+from workflow_export import _inject_parent_into_workflow
 
 
 @pytest.fixture
