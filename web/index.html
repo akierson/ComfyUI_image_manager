@@ -2318,7 +2318,7 @@
         return;
       }
       const cardHtml = img => {
-        _cardData[img.uuid] = {lbUuid: img.latest_uuid, name: img.root_name, lbRoot: img.uuid, chainRoot: img.uuid, hasParent: !!img.parent_uuid};
+        _cardData[img.uuid] = {lbUuid: img.latest_uuid, name: img.root_name, lbRoot: img.uuid, chainRoot: img.uuid, gridChain: true, hasParent: !!img.parent_uuid};
         return `
                 <div class="card" data-uuid="${img.uuid}">
                   <img data-im-uuid="${img.latest_uuid}" loading="lazy" alt="${escHtml(img.root_name)}">
@@ -3131,20 +3131,37 @@
       ).join('');
     }
 
+    // Grid chain cards move whole chains (move-chains); every other view moves only
+    // the selected images (move-images).
+    function _moveRequests(target) {
+      const chainCards = [], images = [];
+      for (const u of _selectedUUIDs) {
+        if (_cardData[u]?.gridChain) chainCards.push(_cardData[u].chainRoot || u);
+        else images.push(u);
+      }
+      const reqs = [];
+      if (images.length) reqs.push({url: '/image-manager/api/move-images', body: {uuids: images, target_folder: target}});
+      if (chainCards.length) reqs.push({url: '/image-manager/api/move-chains', body: {root_uuids: [...new Set(chainCards)], target_folder: target}});
+      return reqs;
+    }
+
     async function confirmMove() {
       const target = document.getElementById('move-folder-input').value.trim();
       if (!target) { showToast('Enter a folder name', 'error'); return; }
-      const root_uuids = [...new Set([..._selectedUUIDs].map(u => _cardData[u]?.chainRoot || u))];
-      const resp = await fetch('/image-manager/api/move-chains', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({root_uuids, target_folder: target}),
-      });
-      if (!resp.ok) { showToast('Move failed', 'error'); return; }
-      const result = await resp.json();
+      let movedTotal = 0;
+      for (const req of _moveRequests(target)) {
+        const resp = await fetch(req.url, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(req.body),
+        });
+        if (!resp.ok) { showToast('Move failed', 'error'); return; }
+        movedTotal += (await resp.json()).moved;
+      }
+      const result = {moved: movedTotal};
       closeMoveDialog();
       clearSelection();
-      if (result.moved === 0) { showToast('Nothing moved — select a chain root', 'warn'); return; }
+      if (result.moved === 0) { showToast('Nothing moved', 'warn'); return; }
       showToast(`Moved to "${target}"`, 'success');
       await loadSidebar();
       _dispatchView();

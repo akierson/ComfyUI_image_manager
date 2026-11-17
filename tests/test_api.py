@@ -2199,6 +2199,51 @@ async def test_move_chains_missing_fields_returns_400(workspace, aiohttp_client)
     assert resp.status == 400
 
 
+# --- move-images ---
+
+@pytest.mark.asyncio
+async def test_move_images_moves_only_given_uuids(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "old_folder", {}, workspace["root"], workspace["db"])
+    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    child = save_image(img, "old_folder", child_prompt, workspace["root"], workspace["db"])
+
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    resp = await client.post(
+        "/image-manager/api/move-images",
+        json={"uuids": [child["uuid"]], "target_folder": "good"},
+    )
+    assert resp.status == 200
+    assert (await resp.json())["moved"] == 1
+
+    con = sqlite3.connect(workspace["db"])
+    names = dict(con.execute("SELECT uuid, root_name FROM images").fetchall())
+    assert names == {root["uuid"]: "old_folder", child["uuid"]: "good"}
+    sidecar = json.loads(Path(child["abs_path"]).with_suffix(".json").read_text())
+    assert sidecar["root_name"] == "good"
+
+
+@pytest.mark.asyncio
+async def test_move_images_bad_requests_return_400_and_change_nothing(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "keep", {}, workspace["root"], workspace["db"])
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+
+    for body in (
+        {"uuids": [root["uuid"]], "target_folder": ""},
+        {"uuids": [root["uuid"]], "target_folder": "  "},
+        {"uuids": [], "target_folder": "x"},
+        {"uuids": ["unknown"], "target_folder": "x"},
+        {"uuids": [root["uuid"], "unknown"], "target_folder": "x"},
+        {"target_folder": "x"},
+    ):
+        resp = await client.post("/image-manager/api/move-images", json=body)
+        assert resp.status == 400, body
+
+    con = sqlite3.connect(workspace["db"])
+    assert {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()} == {"keep"}
+
+
 # --- order-violations ---
 
 # --- promote_child ---

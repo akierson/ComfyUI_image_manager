@@ -559,6 +559,19 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             raise web.HTTPBadRequest(reason=str(e))
         return web.json_response(result)
 
+    @routes.post("/image-manager/api/move-images")
+    async def move_images_route(request):
+        body = await request.json()
+        uuids = body.get("uuids", [])
+        target_folder = (body.get("target_folder") or "").strip()
+        if not uuids or not target_folder:
+            raise web.HTTPBadRequest(reason="uuids and target_folder required")
+        try:
+            result = _lineage.move_images(uuids, target_folder, db_path, managed_root)
+        except ValueError as e:
+            raise web.HTTPBadRequest(reason=str(e))
+        return web.json_response(result)
+
     @routes.post("/image-manager/api/import-folder")
     async def import_folder_route(request):
         import asyncio
