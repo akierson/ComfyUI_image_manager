@@ -38,6 +38,10 @@
       /* Selection state */
       --im-selected-bg:     #1a2a1a;
       --im-selected-border: #5abf5a;
+
+      /* Folder cue (tree pills, filmstrip marks) */
+      --im-pill-bg:   #3a4a63;
+      --im-pill-text: #e6eefc;
     }
 
     body.light-theme {
@@ -63,6 +67,8 @@
       /* Selection state */
       --im-selected-bg:     #e0f4e0;
       --im-selected-border: #2a9a2a;
+      --im-pill-bg:   #cfdcf3;
+      --im-pill-text: #1f3558;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -351,6 +357,8 @@
     .filmstrip-thumb { flex-shrink: 0; cursor: pointer; border-radius: 6px; overflow: hidden; border: 2px solid transparent; }
     .filmstrip-thumb.chain-tip { width: 144px; height: 144px; border-color: #8f5abf; }
     .filmstrip-thumb:not(.chain-tip) { width: 120px; height: 120px; }
+    .filmstrip-thumb.in-folder { border-color: var(--im-pill-text); box-shadow: 0 0 0 2px var(--im-pill-bg); }
+    .card-here { font-size: 0.75rem; color: var(--im-pill-text); background: var(--im-pill-bg); border-radius: 8px; padding: 0 6px; display: inline-block; margin-top: 2px; }
     .filmstrip-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; background: #333; }
     #cluster-progress {
       display: none; padding: 32px 0; text-align: center;
@@ -1095,6 +1103,30 @@
       return { nodes, edges };
     }
 
+    function _treeNodeOutsideFilter(node, filter) {
+      const rn = node.root_name || '';
+      if (filter.rootName) return rn !== filter.rootName;
+      if (filter.rootPrefix) return rn !== filter.rootPrefix && !rn.startsWith(filter.rootPrefix + '/');
+      return false;
+    }
+
+    function _treeTitle(data, fallback) {
+      return (data && data.root_name) || fallback;
+    }
+
+    function _chainHereLabel(img, filter) {
+      if (!filter.rootName && !filter.rootPrefix) return '';
+      if (img.folder_count == null || img.chain_total == null) return '';
+      return `${img.folder_count} of ${img.chain_total} here`;
+    }
+
+    function _filmstripThumbClass(img, index, filter) {
+      let cls = 'filmstrip-thumb';
+      if (index === 0) cls += ' chain-tip';
+      if ((filter.rootName || filter.rootPrefix) && img.in_folder) cls += ' in-folder';
+      return cls;
+    }
+
     function renderSVGTree(data, entryUuid) {
       _treeCurrentData = data;
       _treeNodeMap = {};
@@ -1152,6 +1184,10 @@
         rect.setAttribute('stroke', node.cross_chain ? '#8fc0ef' : _clr('--im-border'));
         rect.setAttribute('stroke-width', '1.5');
         if (node.cross_chain) rect.setAttribute('stroke-dasharray', '4');
+        if (_treeNodeOutsideFilter(node, _activeFilter)) {
+          rect.setAttribute('stroke', _clr('--im-text-muted'));
+          rect.setAttribute('stroke-dasharray', '4');
+        }
         if (node.uuid === entryUuid) {
           rect.setAttribute('stroke', _clr('--im-text'));
           rect.setAttribute('stroke-width', '2.5');
@@ -1174,6 +1210,23 @@
         const maxLen = 10;
         nameText.textContent = fname.length > maxLen ? fname.slice(0, maxLen) + '…' : fname;
         g.appendChild(nameText);
+
+        const pillLabel = (node.root_name || '').length > 11 ? node.root_name.slice(0, 10) + '…' : (node.root_name || '');
+        if (pillLabel) {
+          const pillW = Math.min(NODE_W - 8, pillLabel.length * 5.6 + 8);
+          const pill = document.createElementNS(SVG_NS, 'rect');
+          pill.setAttribute('class', 'tree-folder-pill');
+          pill.setAttribute('x', 4); pill.setAttribute('y', 4);
+          pill.setAttribute('width', pillW); pill.setAttribute('height', 13); pill.setAttribute('rx', 6);
+          pill.setAttribute('fill', _clr('--im-pill-bg'));
+          g.appendChild(pill);
+          const pillText = document.createElementNS(SVG_NS, 'text');
+          pillText.setAttribute('class', 'tree-folder-pill-text');
+          pillText.setAttribute('x', 8); pillText.setAttribute('y', 14);
+          pillText.setAttribute('fill', _clr('--im-pill-text')); pillText.setAttribute('font-size', '9');
+          pillText.textContent = pillLabel;
+          g.appendChild(pillText);
+        }
 
         const hasChildren = (node.children || []).length > 0;
         if (node.cross_chain) {
@@ -1310,6 +1363,7 @@
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       document.getElementById('tree-overlay').style.display = 'flex';
       const data = await fetch(`/image-manager/api/tree/${rootUuid}`).then(r => r.json());
+      document.getElementById('tree-title').textContent = _treeTitle(data, rootName);
       renderSVGTree(data, _currentTreeEntryUuid);
     }
 
@@ -2325,6 +2379,7 @@
                   <div class="card-body">
                     <div class="card-name">${img.root_name}</div>
                     ${img.latest_filename ? `<div class="card-tip">${img.latest_filename}</div>` : ''}
+                    ${_chainHereLabel(img, _activeFilter) ? `<div class="card-here">${_chainHereLabel(img, _activeFilter)}</div>` : ''}
                     ${img.descendant_count > 0 ? `<div style="font-size:0.75rem;color:var(--im-text-muted)">${img.descendant_count} refinement${img.descendant_count !== 1 ? 's' : ''}</div>` : ''}
                     <div style="display:flex;gap:6px;margin-top:4px;">
                       <button onclick="event.stopPropagation();sendToComfy('${img.latest_uuid}',this)"
@@ -3352,7 +3407,7 @@
       const renderStripRow = strip => {
         const thumbHtml = strip.images.map((img, i) => {
           _cardData[img.uuid] = {lbUuid: img.uuid, name: strip.root_name, lbRoot: strip.leaf_uuid, chainRoot: strip.root_uuid, hasParent: false, is_forked_root: !!img.is_forked_root};
-          return `<div class="filmstrip-thumb${i === 0 ? ' chain-tip' : ''}" data-uuid="${img.uuid}">
+          return `<div class="${_filmstripThumbClass(img, i, _activeFilter)}" data-uuid="${img.uuid}">
             <img data-im-uuid="${img.uuid}" loading="lazy" alt="${strip.root_name}">
           </div>`;
         }).join('');

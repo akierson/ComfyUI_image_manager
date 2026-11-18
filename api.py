@@ -85,9 +85,12 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             if date_filter:
                 where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
                 params.append(date_filter)
-            name_clause, name_params = _name_filter_clause(name_filter, prefix_filter)
-            where += name_clause
-            params.extend(name_params)
+            # A chain card matches when ANY image of the chain is in the folder.
+            name_clause, name_params = _name_filter_clause(name_filter, prefix_filter, col="m.root_name")
+            if name_clause:
+                where += (" AND EXISTS (SELECT 1 FROM images m WHERE m.root_uuid = i.uuid"
+                          + name_clause + ")")
+                params.extend(name_params)
             tag_join = "JOIN image_tags t ON t.image_uuid = i.uuid AND t.tag = ?" if tag_filter else ""
             with _db_connection(db_path) as con:
                 tag_params = [tag_filter] if tag_filter else []
@@ -110,7 +113,15 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                         (r[0],)
                     ).fetchone()
                     tip_stem = tip[2].split("/")[-1].rsplit(".", 1)[0] if tip[2] else None
+                    folder_clause, folder_params = _name_filter_clause(
+                        name_filter, prefix_filter, col="root_name")
+                    folder_count = con.execute(
+                        f"SELECT COUNT(*) FROM images WHERE root_uuid = ?{folder_clause}",
+                        [r[0]] + folder_params,
+                    ).fetchone()[0]
                     result.append({
+                        "folder_count": folder_count,
+                        "chain_total": count + 1,
                         "uuid": r[0],
                         "root_name": r[1],
                         "filename": r[2],
@@ -255,13 +266,16 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 and parent["root_uuid"] != item["uuid"]
             )
 
+        def in_folder(item):
+            rn = item["root_name"]
+            if name_filter and rn != name_filter:
+                return False
+            if prefix_filter and rn != prefix_filter and not rn.startswith(prefix_filter + "/"):
+                return False
+            return True
+
         result = []
         for leaf in leaves:
-            rn = leaf["root_name"]
-            if name_filter and rn != name_filter:
-                continue
-            if prefix_filter and rn != prefix_filter and not rn.startswith(prefix_filter + "/"):
-                continue
             if date_filter and _py_local_date(leaf["created_at"], tz_offset) != date_filter:
                 continue
             strip = [leaf]
@@ -269,6 +283,9 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             while cur and cur["root_uuid"] == leaf["root_uuid"]:
                 strip.append(cur)
                 cur = by_uuid.get(cur["parent_uuid"])
+            # A row appears when any image of its strip is in the folder.
+            if (name_filter or prefix_filter) and not any(in_folder(i) for i in strip):
+                continue
             result.append({
                 "leaf_uuid": leaf["uuid"],
                 "root_uuid": leaf["root_uuid"],
@@ -277,7 +294,8 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
                 "generation": len(strip) - 1,
                 "images": [{"uuid": i["uuid"], "filename": i["filename"],
                              "created_at": i["created_at"],
-                             "is_forked_root": is_forked_root(i)} for i in strip],
+                             "is_forked_root": is_forked_root(i),
+                             "in_folder": in_folder(i)} for i in strip],
             })
         result.sort(key=lambda s: s["images"][0]["created_at"], reverse=True)
         return web.json_response(result)
@@ -286,6 +304,12 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
     async def get_tree(request):
         root_uuid = request.match_info["root_uuid"]
         with _db_connection(db_path) as con:
+            # A mid-chain entry shows the whole chain, whatever the folders of its images.
+            entry_row = con.execute(
+                "SELECT root_uuid FROM images WHERE uuid = ?", (root_uuid,)
+            ).fetchone()
+            if entry_row and entry_row[0]:
+                root_uuid = entry_row[0]
 
             def build_node(img_uuid, generation=0, cross_chain=False, visited=None):
                 if visited is None:
