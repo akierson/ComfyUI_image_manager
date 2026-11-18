@@ -4058,3 +4058,22 @@ async def test_cluster_folder_filter_clusters_only_images_in_folder(workspace, a
     done = next(e for e in events if e["status"] == "done")
     uuids = [i["uuid"] for c in done["clusters"].values() for i in c]
     assert uuids == [mid["uuid"]]
+
+
+@pytest.mark.asyncio
+async def test_delete_folder_dry_run_reports_orphans_and_honours_also(workspace, aiohttp_client):
+    import sqlite3
+    img = torch.zeros(1, 8, 8, 3)
+    a = save_image(img, "fa", {}, workspace["root"], workspace["db"])
+    prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": a["filename"]}}}
+    b = save_image(img, "fb", prompt, workspace["root"], workspace["db"])
+    con = sqlite3.connect(workspace["db"])
+    con.execute("UPDATE images SET root_name = 'fb' WHERE uuid = ?", (b["uuid"],))
+    con.commit()
+    con.close()
+
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    resp = await client.delete("/image-manager/api/folders/fa?dry_run=true")
+    assert (await resp.json())["orphaned_children"] == 1
+    resp = await client.delete("/image-manager/api/folders/fa?dry_run=true&also=fb")
+    assert (await resp.json())["orphaned_children"] == 0

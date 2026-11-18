@@ -2135,20 +2135,44 @@
     let _deleteFolderTarget = null;
     let _deleteFolderLeafPaths = null;
 
+    function deleteDialogMessage(base, orphaned) {
+      if (!(orphaned > 0)) return base;
+      const one = orphaned === 1;
+      return `${base} ${orphaned} image${one ? '' : 's'} in other folders will lose ${one ? 'its' : 'their'} parent and become ${one ? 'a chain root' : 'chain roots'}.`;
+    }
+
+    // Warning only: fetch the orphan count and append it unless the dialog moved on.
+    async function _addOrphanWarning(target, base, url) {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (_deleteFolderTarget !== target) return;
+        document.getElementById('delete-folder-msg').textContent =
+          deleteDialogMessage(base, data.orphaned_children);
+      } catch (e) { /* warning is best-effort */ }
+    }
+
     function openDeleteFolderDialog(rootName, count) {
       _deleteFolderTarget = rootName;
       _deleteFolderLeafPaths = null;
-      document.getElementById('delete-folder-msg').textContent =
-        `Delete "${rootName}" and its ${count} image${count !== 1 ? 's' : ''}? This cannot be undone.`;
+      const base = `Delete "${rootName}" and its ${count} image${count !== 1 ? 's' : ''}? This cannot be undone.`;
+      document.getElementById('delete-folder-msg').textContent = base;
       document.getElementById('delete-folder-dialog').classList.add('open');
+      _addOrphanWarning(rootName, base,
+        `/image-manager/api/folders/${encodeURIComponent(rootName)}?dry_run=true`);
     }
 
     function openDeleteGroupDialog(groupPath, totalCount, leafPaths) {
       _deleteFolderTarget = groupPath;
       _deleteFolderLeafPaths = leafPaths;
-      document.getElementById('delete-folder-msg').textContent =
-        `Delete group "${groupPath}" and all its ${totalCount} image${totalCount !== 1 ? 's' : ''}? This cannot be undone.`;
+      const base = `Delete group "${groupPath}" and all its ${totalCount} image${totalCount !== 1 ? 's' : ''}? This cannot be undone.`;
+      document.getElementById('delete-folder-msg').textContent = base;
       document.getElementById('delete-folder-dialog').classList.add('open');
+      if (!leafPaths.length) return;
+      const also = leafPaths.slice(1).map(p => `&also=${encodeURIComponent(p)}`).join('');
+      _addOrphanWarning(groupPath, base,
+        `/image-manager/api/folders/${encodeURIComponent(leafPaths[0])}?dry_run=true${also}`);
     }
 
     function closeDeleteFolderDialog() {

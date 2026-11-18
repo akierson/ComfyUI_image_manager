@@ -8,7 +8,7 @@ import torch
 
 from lineage import (
     init_db, save_image, set_parent, promote_child, swap_adjacent,
-    fork_chain, unfork_chain, unlink_parent, delete_folder, scan_and_import,
+    fork_chain, unfork_chain, unlink_parent, delete_folder, scan_and_import, rename_folder,
 )
 
 
@@ -186,3 +186,66 @@ def test_scan_preserves_divergent_folders_in_one_chain(ws):
 
     assert _row(ws, a) == (None, a["uuid"], "a")
     assert _row(ws, b) == (a["uuid"], a["uuid"], "other")
+
+
+def _lineage_rows(ws):
+    con = sqlite3.connect(ws["db"])
+    rows = con.execute("SELECT uuid, parent_uuid, root_uuid FROM images ORDER BY uuid").fetchall()
+    con.close()
+    return rows
+
+
+def test_dry_run_counts_orphaned_children_outside_folder(ws):
+    a = _root(ws, "doomed")
+    b = _child(ws, a)
+    _set_folder(ws, b, "keep")
+    c = _child(ws, a, "c2")
+    _set_folder(ws, c, "keep")
+    d = _child(ws, b, "d")  # grandchild: parent survives, not counted
+    _set_folder(ws, d, "keep")
+
+    result = delete_folder("doomed", ws["db"], dry_run=True)
+
+    assert result["orphaned_children"] == 2
+    assert result["count"] == 1
+
+
+def test_dry_run_orphaned_children_zero_when_no_outside_children(ws):
+    a = _root(ws, "solo")
+    _child(ws, a)  # inherits folder "solo"
+
+    result = delete_folder("solo", ws["db"], dry_run=True)
+
+    assert result["orphaned_children"] == 0
+
+
+def test_dry_run_group_counts_over_union_of_leaf_folders(ws):
+    a = _root(ws, "gone")
+    _set_folder(ws, a, "grp/one")
+    b = _child(ws, a)
+    _set_folder(ws, b, "grp/two")  # deleted in same operation
+    c = _child(ws, b, "c")
+    _set_folder(ws, c, "outside")
+
+    single = delete_folder("grp/one", ws["db"], dry_run=True)
+    union = delete_folder("grp/one", ws["db"], dry_run=True, also_deleting=["grp/two"])
+
+    assert single["orphaned_children"] == 1  # b is outside "grp/one"
+    assert union["orphaned_children"] == 1  # only c; b is deleted too
+    assert union["count"] == 1
+
+
+def test_rename_and_merge_leave_lineage_untouched(ws):
+    a = _root(ws, "src")
+    b = _child(ws, a)
+    _set_folder(ws, b, "other")
+    t = _root(ws, "target")
+    before = _lineage_rows(ws)
+
+    rename_folder("src", "renamed", ws["db"], ws["root"])
+    assert _lineage_rows(ws) == before
+
+    rename_folder("renamed", "target", ws["db"], ws["root"], merge=True)
+    assert _lineage_rows(ws) == before
+    assert _row(ws, a)[2] == "target"
+    assert _row(ws, t)[2] == "target"
