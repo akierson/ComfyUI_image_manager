@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 const IMG_A = {
   uuid: 'img-a', filename: 'folder-a/img_a.png', root_name: 'folder-a',
@@ -12,6 +13,7 @@ const IMG_B = {
 const CLUSTER_SSE = `data: {"status":"done","clusters":{"0":[{"uuid":"img-a","filename":"folder-a/img_a.png","root_uuid":"root-a","parent_uuid":null,"generation":0,"orphan":false}]}}\n\n`;
 
 async function setupFlatView(page) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', r => r.fulfill({ json: [IMG_A, IMG_B] }));
   await page.route('**/image-manager/api/chains**', r => r.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', r => r.fulfill({ json: [] }));
@@ -62,33 +64,29 @@ test('selection bar is hidden when no cards are selected', async ({ page }) => {
   await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
 });
 
-// ── Criterion 5: bar shows count + Link/Fork/Delete buttons ─────────────────
+// ── Criterion 5: selection does not open the bar (only pick-parent phase does) ──
 
-test('selecting a card shows the selection bar with count and action buttons', async ({ page }) => {
+test('selecting a card marks it selected without opening the selection bar', async ({ page }) => {
   await setupFlatView(page);
   await page.locator('.card[data-uuid="img-a"]').click();
-  const bar = page.locator('#selection-bar');
-  await expect(bar).toHaveClass(/open/);
-  await expect(bar.locator('#selection-count')).toContainText('1 selected');
-  await expect(bar.locator('#selection-link-btn')).toBeVisible();
-  await expect(bar.locator('#selection-fork-btn')).toBeVisible();
-  await expect(bar.locator('#selection-delete-btn')).toBeVisible();
+  await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
+  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
 });
 
-test('ctrl-clicking two cards updates bar count to 2 selected', async ({ page }) => {
+test('ctrl-clicking two cards selects both', async ({ page }) => {
   await setupFlatView(page);
   await page.locator('.card[data-uuid="img-a"]').click({ modifiers: ['Control'] });
   await page.locator('.card[data-uuid="img-b"]').click({ modifiers: ['Control'] });
-  await expect(page.locator('#selection-count')).toContainText('2 selected');
+  await expect(page.locator('.card.card-selected')).toHaveCount(2);
 });
 
-test('ctrl-clicking the last selected card hides the selection bar', async ({ page }) => {
+test('ctrl-clicking the last selected card leaves nothing selected', async ({ page }) => {
   await setupFlatView(page);
   const card = page.locator('.card[data-uuid="img-a"]');
   await card.click({ modifiers: ['Control'] });
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
+  await expect(card).toHaveClass(/card-selected/);
   await card.click({ modifiers: ['Control'] });
-  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
+  await expect(page.locator('.card.card-selected')).toHaveCount(0);
 });
 
 // ── Criterion 3: double-click opens lightbox without selecting ───────────────
@@ -104,22 +102,22 @@ test('double-clicking a card opens the lightbox without adding it to the selecti
 
 // ── Criterion 6: view mode switch clears selection ───────────────────────────
 
-test('switching to filmstrip view clears selection and hides the bar', async ({ page }) => {
+test('switching to filmstrip view clears selection', async ({ page }) => {
   await setupFlatView(page);
   await page.locator('.card[data-uuid="img-a"]').click();
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
+  await expect(page.locator('.card.card-selected')).toHaveCount(1);
 
   await page.locator('#filmstrip-btn').click();
-  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
+  await expect(page.locator('.card.card-selected')).toHaveCount(0);
 });
 
-test('switching to cluster view clears selection and hides the bar', async ({ page }) => {
+test('switching to cluster view clears selection', async ({ page }) => {
   await setupFlatView(page);
   await page.locator('.card[data-uuid="img-a"]').click();
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
+  await expect(page.locator('.card.card-selected')).toHaveCount(1);
 
   await page.locator('#cluster-btn').click();
-  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/, { timeout: 8000 });
+  await expect(page.locator('.card.card-selected')).toHaveCount(0, { timeout: 8000 });
 });
 
 // ── Criterion 2: cluster view selection ─────────────────────────────────────
@@ -134,17 +132,4 @@ test('single-clicking a card in cluster view selects it', async ({ page }) => {
   const card = page.locator('.card[data-uuid="img-a"]');
   await card.click();
   await expect(card).toHaveClass(/card-selected/);
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
-});
-
-// ── Criterion 7: link button is inert ───────────────────────────────────────
-
-test('clicking the Link toolbar button does not activate link mode', async ({ page }) => {
-  await setupFlatView(page);
-  await page.locator('#link-btn').click();
-  // clicking a card must still select it, not enter the old two-step link flow
-  await page.locator('.card[data-uuid="img-a"]').click();
-  await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
-  // link-btn text should not change to "Linking…"
-  await expect(page.locator('#link-btn')).not.toHaveText('Linking…');
 });

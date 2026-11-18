@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 // Three images on different dates so flat view renders them in separate date groups
 const IMG_A = {
@@ -24,6 +25,7 @@ const MOCK_STRIPS = [
 ];
 
 async function setupFlatView(page, images = [IMG_A, IMG_B, IMG_C]) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', r => r.fulfill({ json: images }));
   await page.route('**/image-manager/api/chains**', r => r.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', r => r.fulfill({ json: [] }));
@@ -50,6 +52,7 @@ async function setupFlatView(page, images = [IMG_A, IMG_B, IMG_C]) {
 }
 
 async function setupFilmstripView(page) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', r => r.fulfill({ json: [IMG_A] }));
   await page.route('**/image-manager/api/chains**', r => r.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', r => r.fulfill({ json: [] }));
@@ -82,7 +85,7 @@ test('ctrl-clicking multiple cards adds each to selection without clearing other
   await page.locator('.card[data-uuid="img-b"]').click({ modifiers: ['Control'] });
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   await expect(page.locator('.card[data-uuid="img-b"]')).toHaveClass(/card-selected/);
-  await expect(page.locator('#selection-count')).toContainText('2 selected');
+  await expect(page.locator('.card.card-selected')).toHaveCount(2);
 });
 
 // ── Criterion 4: plain click replaces selection ──────────────────────────────
@@ -96,7 +99,7 @@ test('plain-clicking a card replaces the current selection with just that card',
   await page.locator('.card[data-uuid="img-b"]').click();
   await expect(page.locator('.card[data-uuid="img-b"]')).toHaveClass(/card-selected/);
   await expect(page.locator('.card[data-uuid="img-a"]')).not.toHaveClass(/card-selected/);
-  await expect(page.locator('#selection-count')).toContainText('1 selected');
+  await expect(page.locator('.card.card-selected')).toHaveCount(1);
 });
 
 // ── Criterion 1b: ctrl-click on selected card deselects it ───────────────────
@@ -107,7 +110,6 @@ test('ctrl-clicking an already-selected card deselects it', async ({ page }) => 
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   await page.locator('.card[data-uuid="img-a"]').click({ modifiers: ['Control'] });
   await expect(page.locator('.card[data-uuid="img-a"]')).not.toHaveClass(/card-selected/);
-  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
 });
 
 // ── Criterion 2: shift-click range selection ─────────────────────────────────
@@ -121,7 +123,7 @@ test('shift-clicking selects all cards between anchor and target in DOM order', 
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   await expect(page.locator('.card[data-uuid="img-b"]')).toHaveClass(/card-selected/);
   await expect(page.locator('.card[data-uuid="img-c"]')).toHaveClass(/card-selected/);
-  await expect(page.locator('#selection-count')).toContainText('3 selected');
+  await expect(page.locator('.card.card-selected')).toHaveCount(3);
 });
 
 // ── Criterion 3: shift-click across date-group boundaries ────────────────────
@@ -135,7 +137,7 @@ test('shift-click selects cards across date-group header boundaries', async ({ p
 
   await page.locator('.card[data-uuid="img-a"]').click();
   await page.locator('.card[data-uuid="img-c"]').click({ modifiers: ['Shift'] });
-  await expect(page.locator('#selection-count')).toContainText('3 selected');
+  await expect(page.locator('.card.card-selected')).toHaveCount(3);
 });
 
 // ── Criterion 5: filmstrip thumb single-click selects ────────────────────────
@@ -145,7 +147,6 @@ test('single-clicking a filmstrip thumb selects it', async ({ page }) => {
   const thumb = page.locator('.filmstrip-thumb[data-uuid="img-a"]');
   await thumb.click({ modifiers: ['Control'] });
   await expect(thumb).toHaveClass(/card-selected/);
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
 });
 
 // ── Criterion 5b: filmstrip thumb ctrl-click adds to selection ───────────────
@@ -169,11 +170,10 @@ test('double-clicking a filmstrip thumb opens the lightbox', async ({ page }) =>
 
 // ── Criterion 7: Esc clears selection ───────────────────────────────────────
 
-test('pressing Esc clears selection and hides the selection bar', async ({ page }) => {
+test('pressing Esc clears selection', async ({ page }) => {
   await setupFlatView(page);
   await page.locator('.card[data-uuid="img-a"]').click({ modifiers: ['Control'] });
-  await expect(page.locator('#selection-bar')).toHaveClass(/open/);
+  await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
   await expect(page.locator('.card[data-uuid="img-a"]')).not.toHaveClass(/card-selected/);
 });

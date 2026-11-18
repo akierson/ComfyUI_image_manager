@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 const NON_ORPHAN = {
   uuid: 'img-1', filename: 'test/img1.png', root_name: 'portrait', root_uuid: 'root-abc',
@@ -14,6 +15,7 @@ const ORPHAN = {
 };
 
 async function setupFlatView(page, images) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', route => route.fulfill({ json: images }));
   await page.route('**/image-manager/api/chains**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', route => route.fulfill({ json: [] }));

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 const TREE_TWO_NODES = {
   uuid: 'root-1',
@@ -61,6 +62,7 @@ const TREE_CROSS_CHAIN_ROOT = {
 };
 
 async function setupPage(page) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/chains**', route => route.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', route => route.fulfill({ json: [] }));
@@ -419,6 +421,5 @@ test('confirming child port drop calls POST /set-parents-batch with all child uu
 
   await page.waitForTimeout(300);
   expect(captured).not.toBeNull();
-  expect(captured.parent_uuid).toBe('grandchild-1');
-  expect(captured.child_uuids).toContain('child-1');
+  expect(captured.pairs).toContainEqual({ child_uuid: 'child-1', parent_uuid: 'grandchild-1' });
 });

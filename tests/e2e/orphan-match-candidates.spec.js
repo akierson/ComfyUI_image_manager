@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
 
 const ORPHAN = {
   uuid: 'orphan-1', filename: 'folder-a/orphan.png', root_name: 'folder-a',
@@ -11,9 +12,10 @@ const NON_ORPHAN = {
   generation: 0, orphan: false,
 };
 
-const MATCH_SSE = `data: {"status":"done","matches":{"orphan-1":{"uuid":"candidate-1","score":0.87}}}\n\n`;
+const MATCH_SSE = `data: {"status":"done","matches":{"orphan-1":[{"uuid":"candidate-1","score":0.87}]}}\n\n`;
 
 async function setupOrphanMode(page, { matchSse = MATCH_SSE } = {}) {
+  await mockStaticAndAuxRoutes(page);
   await page.route('**/image-manager/api/all-images**', r => r.fulfill({ json: [ORPHAN, NON_ORPHAN] }));
   await page.route('**/image-manager/api/chains**', r => r.fulfill({ json: [] }));
   await page.route('**/image-manager/api/folders**', r => r.fulfill({ json: [] }));
@@ -37,6 +39,7 @@ async function setupOrphanMode(page, { matchSse = MATCH_SSE } = {}) {
     () => document.getElementById('content')?.querySelector('.card') !== null,
     { timeout: 5000 }
   );
+  await page.locator('#diagnostics-dropdown-btn').click();
   await page.locator('#orphan-btn').click();
   await page.waitForFunction(
     () => document.getElementById('content')?.querySelector('.card') !== null,
