@@ -1877,6 +1877,7 @@
         if (e.key === 'ArrowLeft')  { lbNavigate(-1); }
       }
       if (e.key === 'Escape') {
+        if (_dragStart) { _cancelDrag(); return; }
         if (document.getElementById('bg-context-menu').style.display !== 'none') { _hideBgContextMenu(); return; }
         if (document.getElementById('context-menu').style.display !== 'none') { _hideContextMenu(); return; }
         if (_pickingParent) { cancelPickParentPhase(); return; }
@@ -2948,6 +2949,21 @@
       });
       _updateSelectionBar();
     }
+
+    // Abandon an in-progress drag without changing the selection.
+    function _cancelDrag() {
+      document.removeEventListener('mousemove', _onDragMouseMove);
+      document.removeEventListener('mouseup', _onDragMouseUp);
+      document.getElementById('select-rect').style.display = 'none';
+      _dragStart = null;
+      _dragActive = false;
+    }
+
+    // Escape cancels an armed drag in the global keydown handler (early return).
+    // Pointer released outside the window never delivers mouseup here.
+    window.addEventListener('blur', function() {
+      if (_dragStart) _cancelDrag();
+    });
 
     document.getElementById('content').addEventListener('mousedown', function(e) {
       if (shouldSuppressDrag(_pickingParent, _filmstripMode)) return;
