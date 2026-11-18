@@ -125,6 +125,10 @@
     .lb-row { display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;font-size:0.82rem; }
     .lb-label { color:var(--im-text-muted);flex-shrink:0; }
     .lb-val { color:var(--im-text);text-align:right;word-break:break-word; }
+    .lb-file-row { display:flex;gap:6px;align-items:flex-start; }
+    .lb-file-path { flex:1;font-family:monospace;font-size:0.75rem;color:var(--im-text);background:var(--im-bg-subtle);border-radius:4px;padding:6px 8px;word-break:break-all; }
+    .lb-reveal-btn { background:var(--im-btn-bg);border:none;color:var(--im-btn-text);width:30px;height:30px;border-radius:5px;font-size:1rem;cursor:pointer;flex-shrink:0; }
+    .lb-reveal-btn:hover { filter:brightness(1.15); }
     .lb-prompt-block { margin-bottom:10px; }
     .lb-prompt-block .lb-label { display:block;margin-bottom:3px; }
     .lb-prompt-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:3px; }
@@ -811,6 +815,7 @@
   <!-- Context menu -->
   <div id="context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:0 4px 16px rgba(0,0,0,0.5)">
     <div class="ctx-item" onclick="_ctxOpen()">Open</div>
+    <div class="ctx-item" onclick="_ctxReveal()">Show in file manager</div>
     <div class="ctx-item ctx-grid-only" onclick="_ctxLink()">Link selected to…</div>
     <div class="ctx-item" onclick="_ctxSendToComfy()">Send to Comfy</div>
     <div class="ctx-item" onclick="_ctxFork()">Fork chain</div>
@@ -1538,6 +1543,16 @@
         ${row('Date', date)}
         ${row('File', file)}
       </div>`;
+
+      if (meta.abs_path) {
+        html += `<div class="lb-section">
+          <div class="lb-section-title">File</div>
+          <div class="lb-file-row">
+            <div class="lb-file-path">${escHtml(meta.abs_path)}</div>
+            <button class="lb-reveal-btn" title="Show in file manager" aria-label="Show in file manager" onclick="revealInFileManager('${escHtml(meta.uuid)}')">↗</button>
+          </div>
+        </div>`;
+      }
 
       if (!meta.has_workflow) {
         html += `<div class="lb-section">
@@ -2964,6 +2979,25 @@
       if (d) openLightbox(d.lbUuid, d.name, d.lbRoot);
       else if (treeNode) openLightbox(treeNode.uuid, treeNode.filename);
       _hideContextMenu();
+    }
+
+    async function revealInFileManager(uuid) {
+      try {
+        const resp = await fetch(`/image-manager/api/reveal/${uuid}`, { method: 'POST' });
+        if (!resp.ok) {
+          let msg = '';
+          try { msg = (await resp.json()).message; } catch (_) {}
+          showToast(msg || 'Could not open the file manager', true);
+        }
+      } catch (_) {
+        showToast('Could not open the file manager', true);
+      }
+    }
+
+    function _ctxReveal() {
+      const uuid = _ctxUuid;
+      _hideContextMenu();
+      return revealInFileManager(uuid);
     }
 
     function _ctxLink() {

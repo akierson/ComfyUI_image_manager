@@ -9,7 +9,9 @@ try:
     from . import lineage as _lineage
     from . import workflow_parser as _workflow_parser
     from . import embeddings as _embeddings
+    from . import file_manager as _file_manager
 except ImportError:
+    import file_manager as _file_manager
     import lineage as _lineage
     import workflow_parser as _workflow_parser
     import embeddings as _embeddings
@@ -824,6 +826,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
             "root_uuid": root_uuid,
             "parent_uuid": parent_uuid,
             "filename": filename,
+            "abs_path": abs_path,
             "created_at": created_at,
             "generation": generation,
             "file_size": file_size,
@@ -1016,6 +1019,19 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         if not row or not Path(row[0]).exists():
             raise web.HTTPNotFound()
         return web.FileResponse(row[0])
+
+    @routes.post("/image-manager/api/reveal/{uuid}")
+    async def reveal_image(request):
+        img_uuid = request.match_info["uuid"]
+        with _db_connection(db_path) as con:
+            row = con.execute("SELECT abs_path FROM images WHERE uuid = ?", (img_uuid,)).fetchone()
+        if not row or not Path(row[0]).exists():
+            raise web.HTTPNotFound()
+        try:
+            _file_manager.reveal_in_file_manager(Path(row[0]))
+        except Exception as e:
+            return web.json_response({"reason": f"could not open file manager: {e}"}, status=500)
+        return web.json_response({"ok": True})
 
     @routes.get("/image-manager/api/search")
     async def search_images(request):
