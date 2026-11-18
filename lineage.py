@@ -1159,8 +1159,12 @@ def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Pat
     return {"renamed": count, "old_name": old_name, "new_name": new_name}
 
 
-def delete_folder(root_name: str, db_path: Path, dry_run: bool = False) -> dict:
-    """Delete all images with root_name. With dry_run=True, returns count without deleting.
+def delete_folder(root_name: str, db_path: Path, dry_run: bool = False,
+                  also_deleting: list[str] | None = None) -> dict:
+    """Delete all images with root_name. With dry_run=True, returns count without deleting,
+    plus orphaned_children: surviving images whose parent is deleted (each becomes a chain
+    root). also_deleting lists further folders deleted in the same operation (group delete);
+    they are treated as deleted when counting orphans.
     Raises ValueError if folder not found."""
     with _db_connection(db_path) as con:
         rows = con.execute(
@@ -1170,7 +1174,14 @@ def delete_folder(root_name: str, db_path: Path, dry_run: bool = False) -> dict:
             raise ValueError(f"folder {root_name!r} not found")
         count = len(rows)
         if dry_run:
-            return {"count": count, "dry_run": True}
+            folders = [root_name, *(also_deleting or [])]
+            marks = ",".join("?" * len(folders))
+            orphaned = con.execute(
+                f"SELECT COUNT(*) FROM images c JOIN images p ON c.parent_uuid = p.uuid "
+                f"WHERE p.root_name IN ({marks}) AND c.root_name NOT IN ({marks})",
+                folders + folders,
+            ).fetchone()[0]
+            return {"count": count, "dry_run": True, "orphaned_children": orphaned}
 
         for img_uuid, abs_path_str in rows:
             abs_path = Path(abs_path_str)

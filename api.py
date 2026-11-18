@@ -928,7 +928,10 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application
         root_name = request.match_info["root_name"]
         dry_run = request.rel_url.query.get("dry_run", "false").lower() == "true"
         try:
-            result = _lineage.delete_folder(root_name, db_path, dry_run=dry_run)
+            result = _lineage.delete_folder(
+                root_name, db_path, dry_run=dry_run,
+                also_deleting=request.rel_url.query.getall("also", []),
+            )
         except ValueError as e:
             msg = str(e)
             if "not found" in msg:
