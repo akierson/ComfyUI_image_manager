@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { captureLightboxMessages, waitForLightboxOpen } = require('./helpers/lightbox-bridge');
 const fs = require('fs');
 const path = require('path');
 const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
@@ -43,6 +44,7 @@ async function mockApi(page, { tiffUuid, pngUuid, corruptUuid } = {}) {
 }
 
 async function loadApp(page, opts) {
+  await captureLightboxMessages(page);
   const getFetchCount = await mockApi(page, opts);
   await page.goto('/web/index.html');
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('imageManager.viewMode', 'flat'); });
@@ -51,49 +53,39 @@ async function loadApp(page, opts) {
   return getFetchCount;
 }
 
-test('opening the lightbox for a managed TIFF image displays the decoded image', async ({ page }) => {
+// The Vue lightbox resolves its image through the page's window.resolveImageSrc (same pipeline as the grid).
+
+test('opening the lightbox for a managed TIFF image posts the open request and decodes to a blob', async ({ page }) => {
   await loadApp(page, { tiffUuid: 'img-tiff' });
 
   await page.evaluate(() => window.openLightbox('img-tiff', 'img.tiff'));
+  await waitForLightboxOpen(page, undefined);
 
-  const lbImg = page.locator('#lightbox-img');
-  await expect(lbImg).toHaveAttribute('src', /^blob:/, { timeout: 5000 });
-  await expect(lbImg).not.toHaveClass(/im-decode-failed/);
+  const src = await page.evaluate(() => window.resolveImageSrc('img-tiff'));
+  expect(src).toMatch(/^blob:/);
 });
 
-test('opening the lightbox for a non-TIFF managed image is visually unchanged', async ({ page }) => {
+test('a non-TIFF managed image resolves to a blob', async ({ page }) => {
   await loadApp(page, { pngUuid: 'img-png' });
 
-  await page.evaluate(() => window.openLightbox('img-png', 'img.png'));
-
-  const lbImg = page.locator('#lightbox-img');
-  await expect(lbImg).toHaveAttribute('src', /^blob:/, { timeout: 5000 });
-  await expect(lbImg).not.toHaveClass(/im-decode-failed/);
-  await expect(lbImg).not.toHaveAttribute('title');
+  const src = await page.evaluate(() => window.resolveImageSrc('img-png'));
+  expect(src).toMatch(/^blob:/);
 });
 
-test('opening the lightbox for an undecodable TIFF shows the placeholder graphic with tooltip text', async ({ page }) => {
+test('an undecodable TIFF resolves to the decode-failed sentinel', async ({ page }) => {
   await loadApp(page, { corruptUuid: 'img-corrupt' });
 
-  await page.evaluate(() => window.openLightbox('img-corrupt', 'bad.tiff'));
-
-  const lbImg = page.locator('#lightbox-img');
-  await expect(lbImg).toHaveClass(/im-decode-failed/, { timeout: 5000 });
-  await expect(lbImg).toHaveAttribute('title', 'Failed to decode image');
-  await expect(lbImg).not.toHaveAttribute('src', /^blob:/);
+  const failed = await page.evaluate(async () => (await window.resolveImageSrc('img-corrupt')) === window.TIFF_DECODE_FAILED);
+  expect(failed).toBe(true);
 });
 
-test('re-opening the lightbox for the same TIFF uuid does not trigger a second fetch/decode', async ({ page }) => {
+test('re-resolving the same TIFF uuid does not trigger a second fetch/decode', async ({ page }) => {
   const getFetchCount = await loadApp(page, { tiffUuid: 'img-tiff' });
 
-  await page.evaluate(() => window.openLightbox('img-tiff', 'img.tiff'));
-  await expect(page.locator('#lightbox-img')).toHaveAttribute('src', /^blob:/, { timeout: 5000 });
+  await page.evaluate(() => window.resolveImageSrc('img-tiff'));
   const countAfterFirstOpen = getFetchCount();
   expect(countAfterFirstOpen).toBeGreaterThan(0);
 
-  await page.evaluate(() => window.closeLightbox());
-  await page.evaluate(() => window.openLightbox('img-tiff', 'img.tiff'));
-  await expect(page.locator('#lightbox-img')).toHaveAttribute('src', /^blob:/, { timeout: 5000 });
-
+  await page.evaluate(() => window.resolveImageSrc('img-tiff'));
   expect(getFetchCount()).toBe(countAfterFirstOpen);
 });

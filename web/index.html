@@ -102,48 +102,7 @@
     .card-name { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-tip { font-size: 0.72rem; color: var(--im-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
     .empty { color: var(--im-text-dim); text-align: center; padding: 60px 0; }
-    #lightbox { display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:200;align-items:center;justify-content:center; }
-    #lightbox.open { display:flex; }
-    #lb-inner { display:flex;gap:24px;max-height:90vh;max-width:95vw;align-items:flex-start; }
-    #lb-image-area { flex:1;min-width:0;display:flex;align-items:center;justify-content:center;position:relative; }
-    #lightbox-img { max-width:100%;max-height:85vh;object-fit:contain;border-radius:6px; }
-    .lb-nav-btn { position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.45);border:none;color:#fff;font-size:1.6rem;line-height:1;padding:10px 14px;border-radius:6px;cursor:pointer;z-index:10;transition:opacity 0.15s; }
-    .lb-nav-btn:hover { background:rgba(0,0,0,0.7); }
-    .lb-nav-btn:disabled { opacity:0.2;cursor:default; }
-    #lb-close-x { position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,0.45);border:none;color:#fff;font-size:1.1rem;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:11; }
-    #lb-close-x:hover { background:rgba(0,0,0,0.7); }
-    #lb-nav-prev { left:6px; }
-    #lb-nav-next { right:6px; }
-    #lb-panel { width:300px;flex-shrink:0;background:var(--im-bg-card);border-radius:8px;display:flex;flex-direction:column;max-height:90vh; }
-    #lb-panel-content { flex:1;overflow-y:auto;padding:16px; }
-    #lb-panel-footer { padding:12px 16px;border-top:1px solid var(--im-border-sub);display:flex;flex-direction:column;gap:8px; }
-    .lb-footer-row { display:flex;gap:8px; }
-    .lb-footer-row button, #lb-panel-footer > button { background:var(--im-btn-bg);border:none;color:var(--im-btn-text);padding:6px 12px;border-radius:5px;cursor:pointer;font-size:0.82rem;flex:1; }
-    .lb-footer-row button:hover, #lb-panel-footer > button:hover { filter: brightness(1.15); }
-    .lb-section { margin-bottom:16px; }
-    .lb-section-title { font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--im-text-dim);margin-bottom:8px;border-bottom:1px solid var(--im-border-sub);padding-bottom:4px; }
-    .lb-row { display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;font-size:0.82rem; }
-    .lb-label { color:var(--im-text-muted);flex-shrink:0; }
-    .lb-val { color:var(--im-text);text-align:right;word-break:break-word; }
-    .lb-prompt-block { margin-bottom:10px; }
-    .lb-prompt-block .lb-label { display:block;margin-bottom:3px; }
-    .lb-prompt-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:3px; }
-    .lb-copy-btn { background:none;border:none;color:var(--im-text-muted);cursor:pointer;font-size:0.72rem;padding:0 2px;opacity:0.7; }
-    .lb-copy-btn:hover { opacity:1; }
-    .lb-prompt { font-size:0.8rem;color:var(--im-text);white-space:pre-wrap;word-break:break-word;line-height:1.45;background:var(--im-bg-subtle);border-radius:4px;padding:6px 8px; }
-    .lb-no-workflow { color:var(--im-text-dim);font-size:0.82rem;font-style:italic;padding:4px 0; }
-    .lb-loras { font-size:0.8rem;color:var(--im-text); }
-    .lb-loras div { margin-bottom:2px; }
-    .lb-tag-chips { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px; }
-    .lb-tag-chip { display:inline-flex;align-items:center;gap:4px;background:var(--im-bg-subtle);border:1px solid var(--im-border-sub);border-radius:999px;padding:2px 4px 2px 10px;font-size:0.78rem;color:var(--im-text); }
-    .lb-tag-label { cursor:pointer; }
-    .lb-tag-label:hover { text-decoration:underline; }
-    .lb-tag-remove { background:none;border:none;color:var(--im-text-muted);cursor:pointer;font-size:0.85rem;line-height:1;padding:2px 6px;border-radius:50%; }
-    .lb-tag-remove:hover { color:var(--im-text);background:var(--im-border-sub); }
-    .lb-tag-add { display:flex;gap:6px; }
-    .lb-tag-add input { flex:1;background:var(--im-bg-subtle);border:1px solid var(--im-border-sub);border-radius:5px;color:var(--im-text);padding:5px 8px;font-size:0.8rem;min-width:0; }
-    .lb-tag-add button { background:var(--im-btn-bg);border:none;color:var(--im-btn-text);padding:5px 10px;border-radius:5px;cursor:pointer;font-size:0.78rem; }
-    .lb-tag-add button:hover { filter:brightness(1.15); }
+
 
     #settings-btn {
       background: var(--im-bg-card); border: 1px solid var(--im-border); color: var(--im-text-muted); padding: 6px 10px;
@@ -658,30 +617,6 @@
         <div id="cluster-backend-label"></div>
       </div>
       <div id="content"><div class="empty">Loading...</div></div>
-    </div>
-  </div>
-
-  <!-- Lightbox -->
-  <div id="lightbox" onclick="if(event.target===this)closeLightbox()">
-    <div id="lb-inner">
-      <div id="lb-image-area">
-        <button id="lb-close-x" onclick="closeLightbox()" aria-label="Close" title="Close">&#10005;</button>
-        <button id="lb-nav-prev" class="lb-nav-btn" onclick="lbNavigate(-1)" title="Previous">&#8249;</button>
-        <img id="lightbox-img" src="" alt="">
-        <button id="lb-nav-next" class="lb-nav-btn" onclick="lbNavigate(1)" title="Next">&#8250;</button>
-      </div>
-      <div id="lb-panel">
-        <div id="lb-panel-content"></div>
-        <div id="lb-panel-footer">
-          <div class="lb-footer-row">
-            <button id="lb-lineage">View Lineage</button>
-            <button id="lb-fork">Fork…</button>
-          </div>
-          <div class="lb-footer-row">
-            <button id="lb-send">Send to Comfy</button>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -1508,8 +1443,8 @@
       });
     }
 
-    let _lbUuid = null, _lbName = null;
-
+    // The lightbox is a Vue component in the shell (frontend/src/components/Lightbox.vue).
+    // This page only snapshots the grid order and posts the open request to it.
     function escHtml(s) {
       if (s === null || s === undefined) return '—';
       return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -1524,172 +1459,27 @@
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
 
-    function renderMetadataPanel(meta) {
-      const row = (label, val) =>
-        `<div class="lb-row"><span class="lb-label">${label}</span><span class="lb-val">${escHtml(val)}</span></div>`;
-
-      const date = localDateKey(meta.created_at);
-      const file = meta.filename ? meta.filename.split('/').pop() : null;
-
-      let html = `<div class="lb-section">
-        <div class="lb-section-title">Lineage</div>
-        ${row('Root', meta.root_name)}
-        ${row('Gen', meta.generation)}
-        ${row('Date', date)}
-        ${row('File', file)}
-      </div>`;
-
-      if (!meta.has_workflow) {
-        html += `<div class="lb-section">
-          <div class="lb-section-title">Generation Params</div>
-          <div class="lb-no-workflow">No workflow data</div>
-        </div>`;
-        html += renderTagsSection(meta.tags || []);
-        return html;
-      }
-
-      const dims = (meta.width && meta.height) ? `${meta.width} × ${meta.height}` : null;
-      html += `<div class="lb-section">
-        <div class="lb-section-title">Generation Params</div>
-        ${row('Checkpoint', meta.checkpoint)}
-        ${dims ? row('Size', dims) : ''}
-        ${row('Steps', meta.steps)}
-        ${row('CFG', meta.cfg)}
-        ${row('Sampler', meta.sampler)}
-        ${row('Scheduler', meta.scheduler)}
-        ${row('Seed', meta.seed)}
-        ${row('Denoise', meta.denoise)}
-      </div>`;
-
-      if (meta.positive_prompt) {
-        html += `<div class="lb-prompt-block">
-          <div class="lb-prompt-header">
-            <span class="lb-label">Positive</span>
-            <button class="lb-copy-btn" data-copy="${escHtml(meta.positive_prompt)}">copy</button>
-          </div>
-          <div class="lb-prompt">${escHtml(meta.positive_prompt)}</div>
-        </div>`;
-      }
-      if (meta.negative_prompt) {
-        html += `<div class="lb-prompt-block">
-          <div class="lb-prompt-header">
-            <span class="lb-label">Negative</span>
-            <button class="lb-copy-btn" data-copy="${escHtml(meta.negative_prompt)}">copy</button>
-          </div>
-          <div class="lb-prompt">${escHtml(meta.negative_prompt)}</div>
-        </div>`;
-      }
-      if (meta.loras && meta.loras.length > 0) {
-        html += `<div class="lb-prompt-block">
-          <span class="lb-label">LoRAs</span>
-          <div class="lb-loras">${meta.loras.map(l => `<div>${escHtml(l.name)} @ ${escHtml(l.strength)}</div>`).join('')}</div>
-        </div>`;
-      }
-
-      html += renderTagsSection(meta.tags || []);
-      return html;
-    }
-
-    function renderTagChips(tags) {
-      return tags.map(t => `<span class="lb-tag-chip"><span class="lb-tag-label" data-tag="${escHtml(t)}" title="Search this tag">${escHtml(t)}</span><button class="lb-tag-remove" data-tag="${escHtml(t)}" title="Remove tag">×</button></span>`).join('');
-    }
-
     function searchByTag(tag) {
-      closeLightbox();
       const input = document.getElementById('search-input');
       input.value = `#${tag}`;
       input.dispatchEvent(new Event('input'));
     }
 
-    function renderTagsSection(tags) {
-      return `<div class="lb-section">
-        <div class="lb-section-title">Tags</div>
-        <div class="lb-tag-chips">${renderTagChips(tags)}</div>
-        <div class="lb-tag-add">
-          <input type="text" id="lb-tag-input" placeholder="Add tag…">
-          <button id="lb-tag-add-btn">+ Add</button>
-        </div>
-      </div>`;
-    }
+    window.__imLightboxOpen = false;
 
-    let _lbNavList = [];
-    let _lbNavIdx = 0;
-
-    async function openLightbox(uuid, name, rootUuid) {
+    function openLightbox(uuid, name, rootUuid) {
       if (_pickingParent) cancelPickParentPhase();
       clearSelection();
-      _lbUuid = uuid; _lbName = name;
-
       // Snapshot current card order for arrow navigation
-      _lbNavList = [...document.querySelectorAll('#content [data-uuid]')].map(el => el.dataset.uuid);
-      _lbNavIdx = _lbNavList.indexOf(uuid);
-      if (_lbNavIdx === -1) _lbNavIdx = 0;
-      document.getElementById('lb-nav-prev').disabled = _lbNavIdx === 0;
-      document.getElementById('lb-nav-next').disabled = _lbNavIdx === _lbNavList.length - 1;
-
-      const lbImg = document.getElementById('lightbox-img');
-      lbImg.classList.remove('im-decode-failed');
-      lbImg.removeAttribute('title');
-      resolveImageSrc(uuid).then(result => {
-        if (_lbUuid !== uuid) return; // navigated away before decode finished
-        if (result === window.TIFF_DECODE_FAILED) {
-          lbImg.src = '';
-          lbImg.classList.add('im-decode-failed');
-          lbImg.setAttribute('title', 'Failed to decode image');
-        } else {
-          lbImg.src = result;
-        }
-      });
-      document.getElementById('lb-send').onclick = (e) => sendToComfy(uuid, e.currentTarget);
-      const lineageRoot = rootUuid || uuid;
-      document.getElementById('lb-lineage').onclick = () => { closeLightbox(); openTree(lineageRoot, name, uuid); };
-      document.getElementById('lb-fork').onclick = () => openForkDialog(uuid);
-      document.getElementById('lb-panel-content').innerHTML =
-        '<div style="color:var(--im-text-dim);font-size:0.82rem;padding:8px 0">Loading…</div>';
-      document.getElementById('lightbox').classList.add('open');
-
-      try {
-        const resp = await fetch(`/image-manager/api/metadata/${uuid}`);
-        if (!resp.ok) throw new Error('fetch failed');
-        const meta = await resp.json();
-        document.getElementById('lb-panel-content').innerHTML = renderMetadataPanel(meta);
-        wireTagsSection(uuid);
-      } catch (_) {
-        document.getElementById('lb-panel-content').innerHTML =
-          '<div class="lb-no-workflow">Could not load metadata.</div>';
-      }
-    }
-
-    function wireTagsSection(uuid) {
-      const input = document.getElementById('lb-tag-input');
-      const addBtn = document.getElementById('lb-tag-add-btn');
-      if (!input || !addBtn) return;
-      const submit = () => addLightboxTag(uuid, input.value);
-      addBtn.onclick = submit;
-      input.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
-    }
-
-    async function addLightboxTag(uuid, tag) {
-      const trimmed = tag.trim();
-      if (!trimmed) return;
-      const resp = await fetch(`/image-manager/api/tags/${uuid}`, {
-        method: 'PUT',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({tag: trimmed}),
-      });
-      if (!resp.ok) return;
-      const {tags} = await resp.json();
-      document.querySelector('.lb-tag-chips').innerHTML = renderTagChips(tags);
-      document.getElementById('lb-tag-input').value = '';
-      refreshTagCache();
-    }
-
-    async function removeLightboxTag(uuid, tag) {
-      const resp = await fetch(`/image-manager/api/tags/${uuid}/${encodeURIComponent(tag)}`, { method: 'DELETE' });
-      if (!resp.ok) return;
-      const {tags} = await resp.json();
-      document.querySelector('.lb-tag-chips').innerHTML = renderTagChips(tags);
-      refreshTagCache();
+      const nav = [...document.querySelectorAll('#content [data-uuid]')]
+        .map(el => _cardData[el.dataset.uuid])
+        .filter(Boolean)
+        .map(d => ({ uuid: d.lbUuid, name: d.name, rootUuid: d.lbRoot }));
+      window.__imLightboxOpen = true;
+      window.parent.postMessage({
+        type: 'im:lightbox-open', uuid, name, rootUuid,
+        nav, light: document.body.classList.contains('light-theme'),
+      }, window.location.origin);
     }
 
     // ── Tag autocomplete in search box ──────────────────────────────
@@ -1803,17 +1593,9 @@
     });
 
     function closeLightbox() {
-      document.getElementById('lightbox').classList.remove('open');
-      document.getElementById('lightbox-img').src = '';
-      document.getElementById('lb-panel-content').innerHTML = '';
-    }
-
-    function lbNavigate(delta) {
-      _lbNavIdx = Math.max(0, Math.min(_lbNavList.length - 1, _lbNavIdx + delta));
-      const uuid = _lbNavList[_lbNavIdx];
-      if (!uuid || !_cardData[uuid]) return;
-      const d = _cardData[uuid];
-      openLightbox(d.lbUuid, d.name, d.lbRoot);
+      if (!window.__imLightboxOpen) return;
+      window.__imLightboxOpen = false;
+      window.parent.postMessage({ type: 'im:lightbox-close' }, window.location.origin);
     }
 
     // ── Fork dialog ───────────────────────────────────────────────────
@@ -1872,9 +1654,8 @@
 
     document.addEventListener('keydown', e => {
       if (document.activeElement && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
-      if (document.getElementById('lightbox').classList.contains('open')) {
-        if (e.key === 'ArrowRight') { lbNavigate(1); }
-        if (e.key === 'ArrowLeft')  { lbNavigate(-1); }
+      if (window.__imLightboxOpen && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        window.parent.postMessage({ type: 'im:lightbox-key', key: e.key }, window.location.origin);
       }
       if (e.key === 'Escape') {
         if (_dragStart) { _cancelDrag(); return; }
@@ -1884,24 +1665,6 @@
         closeLightbox(); closeTree(); closeDrawer(); closeSettings(); closeForkDialog(); closeMoveDialog(); clearSelection();
       }
       if (e.key === 'l' || e.key === 'L') { enterPickParentPhase(); }
-    });
-
-    document.getElementById('lb-panel-content').addEventListener('click', e => {
-      const copyBtn = e.target.closest('.lb-copy-btn');
-      if (copyBtn) {
-        const text = copyBtn.getAttribute('data-copy');
-        navigator.clipboard.writeText(text).then(() => showToast('Copied!', false));
-        return;
-      }
-      const removeBtn = e.target.closest('.lb-tag-remove');
-      if (removeBtn) {
-        removeLightboxTag(_lbUuid, removeBtn.getAttribute('data-tag'));
-        return;
-      }
-      const tagLabel = e.target.closest('.lb-tag-label');
-      if (tagLabel) {
-        searchByTag(tagLabel.getAttribute('data-tag'));
-      }
     });
 
     // ── Toolbar dropdowns ────────────────────────────────────────────

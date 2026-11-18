@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
+const { captureLightboxMessages, waitForLightboxOpen } = require('./helpers/lightbox-bridge');
 
 const IMG_A = {
   uuid: 'img-a', filename: 'folder-a/img_a.png', root_name: 'folder-a',
@@ -27,6 +28,7 @@ async function setupFlatView(page) {
   await page.route('**/image-manager/api/leaf-strips**', r => r.fulfill({ json: [] }));
   await page.route('**/favicon.svg', r => r.fulfill({ status: 204, body: '' }));
 
+  await captureLightboxMessages(page);
   await page.goto('/web/index.html');
   await page.evaluate(() => {
     localStorage.clear();
@@ -95,7 +97,7 @@ test('double-clicking a card opens the lightbox without adding it to the selecti
   await setupFlatView(page);
   const card = page.locator('.card[data-uuid="img-a"]');
   await card.dblclick();
-  await expect(page.locator('#lightbox')).toHaveClass(/open/);
+  await waitForLightboxOpen(page, 'img-a');
   await expect(card).not.toHaveClass(/card-selected/);
   await expect(page.locator('#selection-bar')).not.toHaveClass(/open/);
 });

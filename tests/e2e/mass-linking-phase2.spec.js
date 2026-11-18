@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
+const { captureLightboxMessages, waitForLightboxOpen } = require('./helpers/lightbox-bridge');
 
 // Three images on different dates so flat view renders them in separate date groups
 const IMG_A = {
@@ -39,6 +40,7 @@ async function setupFlatView(page, images = [IMG_A, IMG_B, IMG_C]) {
   await page.route('**/image-manager/api/leaf-strips**', r => r.fulfill({ json: MOCK_STRIPS }));
   await page.route('**/favicon.svg', r => r.fulfill({ status: 204, body: '' }));
 
+  await captureLightboxMessages(page);
   await page.goto('/web/index.html');
   await page.evaluate(() => {
     localStorage.clear();
@@ -65,6 +67,7 @@ async function setupFilmstripView(page) {
   await page.route('**/image-manager/api/leaf-strips**', r => r.fulfill({ json: MOCK_STRIPS }));
   await page.route('**/favicon.svg', r => r.fulfill({ status: 204, body: '' }));
 
+  await captureLightboxMessages(page);
   await page.goto('/web/index.html');
   await page.evaluate(() => {
     localStorage.clear();
@@ -164,7 +167,7 @@ test('double-clicking a filmstrip thumb opens the lightbox', async ({ page }) =>
   await setupFilmstripView(page);
   const thumb = page.locator('.filmstrip-thumb[data-uuid="img-a"]');
   await thumb.dblclick();
-  await expect(page.locator('#lightbox')).toHaveClass(/open/);
+  await waitForLightboxOpen(page, 'img-a');
   await expect(thumb).not.toHaveClass(/card-selected/);
 });
 
