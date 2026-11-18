@@ -6,7 +6,7 @@ module.exports = defineConfig({
     baseURL: 'http://localhost:8766',
   },
   webServer: {
-    command: 'python3 -m http.server 8766',
+    command: 'python3 tests/e2e/serve.py 8766',
     port: 8766,
     cwd: '.',
     reuseExistingServer: true,

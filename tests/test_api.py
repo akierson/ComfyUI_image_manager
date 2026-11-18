@@ -3913,3 +3913,29 @@ async def test_date_filter_without_offset_uses_utc(workspace, aiohttp_client, pa
     assert len(await resp.json()) == 1
     resp = await client.get(f"{base}?date=2026-06-04")
     assert await resp.json() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["themes.css", "base.css", "components.css"])
+async def test_css_assets_served(workspace, aiohttp_client, name):
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.get(f"/image-manager/css/{name}")
+    assert resp.status == 200
+    assert "css" in resp.headers["Content-Type"]
+
+
+APP_JS_FILES = [
+    "core.js", "tree.js", "lightbox.js", "sidebar.js", "browse.js", "cards.js",
+    "context-menu.js", "views.js", "order-orphan.js", "settings-import.js", "main.js",
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", APP_JS_FILES)
+async def test_app_js_assets_served(workspace, aiohttp_client, name):
+    app = make_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.get(f"/image-manager/app/js/{name}")
+    assert resp.status == 200
+    assert "javascript" in resp.headers["Content-Type"]

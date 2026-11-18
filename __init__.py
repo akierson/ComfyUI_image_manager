@@ -67,7 +67,7 @@ try:
     _api_app = make_app(MANAGED_ROOT, DB_PATH, ws_send=PromptServer.instance.send_sync)
     for resource in _api_app.router.resources():
         if isinstance(resource, StaticResource):
-            PromptServer.instance.app.router.add_static(resource.canonical, _PKG_DIR / "web" / "js")
+            PromptServer.instance.app.router.add_static(resource.canonical, resource.get_info()["directory"])
             continue
         for route in resource:
             PromptServer.instance.app.router.add_route(route.method, resource.canonical, route.handler)

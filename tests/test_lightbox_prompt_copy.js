@@ -5,10 +5,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(
-  path.join(__dirname, '..', 'web', 'index.html'),
-  'utf8'
-);
+// Page markup/JS plus the extracted stylesheets (static/css), CSS first.
+const html = ['themes', 'base', 'components']
+  .map((f) => fs.readFileSync(path.join(__dirname, '..', 'static', 'css', f + '.css'), 'utf8'))
+  .concat(require('./page_source').readPageHtml())
+  .join('\n');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

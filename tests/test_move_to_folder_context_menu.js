@@ -5,10 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(
-  path.join(__dirname, '..', 'web', 'index.html'),
-  'utf8'
-);
+const html = require('./page_source').readPageHtml();
 
 // Extract context menu HTML block (end at next HTML comment after the menu)
 const menuStart = html.indexOf('<div id="context-menu"');
