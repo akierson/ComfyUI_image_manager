@@ -74,11 +74,13 @@ describe('Criterion 5 — confirmMove() still uses _selectedUUIDs and move-chain
     assert.ok(confirmMoveFn.length > 0, 'confirmMove() not found');
   });
 
-  it('confirmMove() reads from _selectedUUIDs', () => {
-    assert.match(confirmMoveFn, /_selectedUUIDs/, 'confirmMove() must use _selectedUUIDs');
+  it('the move request builder reads from _selectedUUIDs', () => {
+    const m = html.match(/function _moveRequests\([^)]*\)\s*\{[\s\S]*?\n    \}/);
+    assert.match(m ? m[0] : '', /_selectedUUIDs/, '_moveRequests() must use _selectedUUIDs');
   });
 
-  it('confirmMove() calls /api/move-chains route', () => {
-    assert.match(confirmMoveFn, /move-chains/, 'confirmMove() must use the /api/move-chains route');
+  it('confirmMove() delegates to _moveRequests (move-chains for Grid, move-images otherwise)', () => {
+    assert.match(confirmMoveFn, /_moveRequests\(/);
+    assert.match(html, /\/image-manager\/api\/move-chains/);
   });
 });

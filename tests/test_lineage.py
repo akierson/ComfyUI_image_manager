@@ -1324,6 +1324,79 @@ def test_move_chains_root_uuid_moves_entire_chain(workspace):
     assert names == {"new_folder"}
 
 
+# --- move_images ---
+
+def _three_chain(workspace):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "iterate", {}, workspace["root"], workspace["db"])
+    p1 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    child = save_image(img, "iterate", p1, workspace["root"], workspace["db"])
+    p2 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
+    grand = save_image(img, "iterate", p2, workspace["root"], workspace["db"])
+    return root, child, grand
+
+
+def test_move_images_mid_chain_leaves_chain_mates_and_lineage(workspace):
+    from lineage import move_images
+    root, child, grand = _three_chain(workspace)
+    with _db_connection(workspace["db"]) as con:
+        before = con.execute("SELECT uuid, parent_uuid, root_uuid FROM images ORDER BY uuid").fetchall()
+
+    result = move_images([child["uuid"]], "good", workspace["db"], workspace["root"])
+
+    assert result["moved"] == 1
+    with _db_connection(workspace["db"]) as con:
+        names = dict(con.execute("SELECT uuid, root_name FROM images").fetchall())
+        after = con.execute("SELECT uuid, parent_uuid, root_uuid FROM images ORDER BY uuid").fetchall()
+    assert names[child["uuid"]] == "good"
+    assert names[root["uuid"]] == "iterate"
+    assert names[grand["uuid"]] == "iterate"
+    assert before == after
+
+
+def test_move_images_sidecar_agrees_with_db(workspace):
+    from lineage import move_images
+    root, child, grand = _three_chain(workspace)
+    move_images([child["uuid"], grand["uuid"]], "good", workspace["db"], workspace["root"])
+    with _db_connection(workspace["db"]) as con:
+        rows = con.execute("SELECT uuid, abs_path, root_name FROM images").fetchall()
+    for uid, abs_path, name in rows:
+        sidecar = json.loads(Path(abs_path).with_suffix(".json").read_text())
+        assert sidecar["root_name"] == name
+    assert {r[2] for r in rows} == {"iterate", "good"}
+
+
+def test_move_images_unknown_uuid_raises_and_changes_nothing(workspace):
+    from lineage import move_images
+    root, child, grand = _three_chain(workspace)
+    with pytest.raises(ValueError):
+        move_images([child["uuid"], "no-such-uuid"], "good", workspace["db"], workspace["root"])
+    with _db_connection(workspace["db"]) as con:
+        names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
+    assert names == {"iterate"}
+
+
+@pytest.mark.parametrize("target", ["", "   "])
+def test_move_images_empty_target_raises_and_changes_nothing(workspace, target):
+    from lineage import move_images
+    root, child, grand = _three_chain(workspace)
+    with pytest.raises(ValueError):
+        move_images([child["uuid"]], target, workspace["db"], workspace["root"])
+    with _db_connection(workspace["db"]) as con:
+        names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
+    assert names == {"iterate"}
+
+
+def test_move_images_last_image_out_removes_folder(workspace):
+    from lineage import move_images
+    img = torch.zeros(1, 8, 8, 3)
+    only = save_image(img, "solo", {}, workspace["root"], workspace["db"])
+    move_images([only["uuid"]], "elsewhere", workspace["db"], workspace["root"])
+    with _db_connection(workspace["db"]) as con:
+        folders = {r[0] for r in con.execute("SELECT DISTINCT root_name FROM images").fetchall()}
+    assert folders == {"elsewhere"}
+
+
 # --- cross-day check uses the server's local date ---
 
 def _save_with_existing_created_at(workspace, monkeypatch, existing_created_at, now):

@@ -1009,6 +1009,37 @@ def move_chains(root_uuids: list, target_folder: str, db_path: Path, managed_roo
     return {"moved": moved, "target_folder": target_folder}
 
 
+def move_images(uuids: list, target_folder: str, db_path: Path, managed_root: Path) -> dict:
+    """Set root_name for only the given images (DB and sidecar); lineage fields are untouched.
+
+    Raises ValueError (changing nothing) on an empty target, empty uuid list or unknown uuid."""
+    if not target_folder or not target_folder.strip():
+        raise ValueError("target_folder must not be empty")
+    target_folder = target_folder.strip()
+    uuids = list(dict.fromkeys(uuids or []))
+    if not uuids:
+        raise ValueError("uuids must not be empty")
+    with _db_connection(db_path) as con:
+        rows = []
+        for img_uuid in uuids:
+            row = con.execute(
+                "SELECT uuid, abs_path FROM images WHERE uuid = ?", (img_uuid,)
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"unknown uuid: {img_uuid}")
+            rows.append(row)
+        for img_uuid, abs_path_str in rows:
+            _update_sidecar(
+                Path(abs_path_str),
+                lambda meta: meta.__setitem__("root_name", target_folder),
+            )
+            con.execute(
+                "UPDATE images SET root_name = ? WHERE uuid = ?", (target_folder, img_uuid)
+            )
+        con.commit()
+    return {"moved": len(rows), "target_folder": target_folder}
+
+
 def _reroot_children(con, img_uuid: str) -> None:
     """Orphan direct children of img_uuid: make each its own root and cascade the new root_uuid
     to their subtrees, rewriting their sidecars. Leaves every root_name untouched."""

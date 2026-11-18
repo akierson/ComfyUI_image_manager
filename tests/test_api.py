@@ -2199,6 +2199,51 @@ async def test_move_chains_missing_fields_returns_400(workspace, aiohttp_client)
     assert resp.status == 400
 
 
+# --- move-images ---
+
+@pytest.mark.asyncio
+async def test_move_images_moves_only_given_uuids(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "old_folder", {}, workspace["root"], workspace["db"])
+    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    child = save_image(img, "old_folder", child_prompt, workspace["root"], workspace["db"])
+
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    resp = await client.post(
+        "/image-manager/api/move-images",
+        json={"uuids": [child["uuid"]], "target_folder": "good"},
+    )
+    assert resp.status == 200
+    assert (await resp.json())["moved"] == 1
+
+    con = sqlite3.connect(workspace["db"])
+    names = dict(con.execute("SELECT uuid, root_name FROM images").fetchall())
+    assert names == {root["uuid"]: "old_folder", child["uuid"]: "good"}
+    sidecar = json.loads(Path(child["abs_path"]).with_suffix(".json").read_text())
+    assert sidecar["root_name"] == "good"
+
+
+@pytest.mark.asyncio
+async def test_move_images_bad_requests_return_400_and_change_nothing(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "keep", {}, workspace["root"], workspace["db"])
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+
+    for body in (
+        {"uuids": [root["uuid"]], "target_folder": ""},
+        {"uuids": [root["uuid"]], "target_folder": "  "},
+        {"uuids": [], "target_folder": "x"},
+        {"uuids": ["unknown"], "target_folder": "x"},
+        {"uuids": [root["uuid"], "unknown"], "target_folder": "x"},
+        {"target_folder": "x"},
+    ):
+        resp = await client.post("/image-manager/api/move-images", json=body)
+        assert resp.status == 400, body
+
+    con = sqlite3.connect(workspace["db"])
+    assert {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()} == {"keep"}
+
+
 # --- order-violations ---
 
 # --- promote_child ---
@@ -3913,3 +3958,103 @@ async def test_date_filter_without_offset_uses_utc(workspace, aiohttp_client, pa
     assert len(await resp.json()) == 1
     resp = await client.get(f"{base}?date=2026-06-04")
     assert await resp.json() == []
+
+
+# --- folder filter over chains that span folders ---
+
+def _split_chain(workspace):
+    """root(alpha) -> mid(beta) -> leaf(alpha)."""
+    from lineage import move_images
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
+    p1 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
+    mid = save_image(img, "alpha", p1, workspace["root"], workspace["db"])
+    p2 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": mid["filename"]}}}
+    leaf = save_image(img, "alpha", p2, workspace["root"], workspace["db"])
+    move_images([mid["uuid"]], "beta", workspace["db"], workspace["root"])
+    return root, mid, leaf
+
+
+@pytest.mark.asyncio
+async def test_roots_folder_filter_includes_chain_with_any_image_in_folder(workspace, aiohttp_client):
+    root, mid, leaf = _split_chain(workspace)
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+
+    data = await (await client.get("/image-manager/api/roots?root_name=beta")).json()
+    assert [r["uuid"] for r in data] == [root["uuid"]]
+    assert data[0]["folder_count"] == 1
+    assert data[0]["chain_total"] == 3
+
+    data = await (await client.get("/image-manager/api/roots?root_name=alpha")).json()
+    assert data[0]["folder_count"] == 2
+    assert data[0]["chain_total"] == 3
+
+
+@pytest.mark.asyncio
+async def test_roots_folder_filter_excludes_chain_with_no_image_in_folder(workspace, aiohttp_client):
+    _split_chain(workspace)
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    data = await (await client.get("/image-manager/api/roots?root_name=gamma")).json()
+    assert data == []
+
+
+@pytest.mark.asyncio
+async def test_roots_prefix_filter_counts_subfolders(workspace, aiohttp_client):
+    from lineage import move_images
+    root, mid, leaf = _split_chain(workspace)
+    move_images([mid["uuid"]], "beta/sub", workspace["db"], workspace["root"])
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    data = await (await client.get("/image-manager/api/roots?root_prefix=beta")).json()
+    assert len(data) == 1 and data[0]["folder_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_leaf_strips_row_appears_when_any_strip_image_in_folder_and_marks_them(workspace, aiohttp_client):
+    root, mid, leaf = _split_chain(workspace)
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+
+    data = await (await client.get("/image-manager/api/leaf-strips?root_name=beta")).json()
+    assert len(data) == 1
+    marks = {i["uuid"]: i["in_folder"] for i in data[0]["images"]}
+    assert marks == {leaf["uuid"]: False, mid["uuid"]: True, root["uuid"]: False}
+
+    data = await (await client.get("/image-manager/api/leaf-strips?root_name=alpha")).json()
+    marks = {i["uuid"]: i["in_folder"] for i in data[0]["images"]}
+    assert marks == {leaf["uuid"]: True, mid["uuid"]: False, root["uuid"]: True}
+
+    assert await (await client.get("/image-manager/api/leaf-strips?root_name=gamma")).json() == []
+
+
+@pytest.mark.asyncio
+async def test_leaf_strips_without_filter_marks_everything_in_folder(workspace, aiohttp_client):
+    _split_chain(workspace)
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    data = await (await client.get("/image-manager/api/leaf-strips")).json()
+    assert all(i["in_folder"] for i in data[0]["images"])
+
+
+@pytest.mark.asyncio
+async def test_tree_for_mid_chain_image_shows_whole_chain_with_folders(workspace, aiohttp_client):
+    root, mid, leaf = _split_chain(workspace)
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    data = await (await client.get(f"/image-manager/api/tree/{mid['uuid']}")).json()
+    assert data["uuid"] == root["uuid"]
+    assert data["root_name"] == "alpha"
+    assert data["children"][0]["uuid"] == mid["uuid"]
+    assert data["children"][0]["root_name"] == "beta"
+    assert data["children"][0]["children"][0]["uuid"] == leaf["uuid"]
+
+
+@pytest.mark.asyncio
+async def test_cluster_folder_filter_clusters_only_images_in_folder(workspace, aiohttp_client):
+    import numpy as np
+    root, mid, leaf = _split_chain(workspace)
+    with patch("embeddings.embed_images", return_value=np.zeros((1, 192))), \
+         patch("embeddings.auto_cluster", return_value=[0]):
+        client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+        resp = await client.post("/image-manager/api/cluster?root_name=beta")
+    body = await resp.text()
+    events = [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data:")]
+    done = next(e for e in events if e["status"] == "done")
+    uuids = [i["uuid"] for c in done["clusters"].values() for i in c]
+    assert uuids == [mid["uuid"]]
