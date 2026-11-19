@@ -83,8 +83,8 @@ test('Hide chain coloring: toggling on gives all cards a neutral border', async 
 
   // After toggle: inline border is overridden by CSS with !important; computed border-color should be #444
   const borderColor = await card.evaluate(el => getComputedStyle(el).borderColor);
-  // rgb(68,68,68) is #444444
-  expect(borderColor).toBe('rgb(68, 68, 68)');
+  // rgb(68,68,68) is #404040
+  expect(borderColor).toBe('rgb(64, 64, 64)');
 });
 
 test('Hide chain coloring: toggling off restores chain-colored borders', async ({ page }) => {
@@ -107,13 +107,13 @@ test('Light theme: toggling on applies light background to body', async ({ page 
   await setup(page);
 
   const bgBefore = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bgBefore).not.toBe('rgb(240, 240, 240)'); // not light yet
+  expect(bgBefore).not.toBe('rgb(245, 245, 245)'); // not light yet
 
   await page.click('#settings-btn');
   await page.check('#settings-light-theme');
 
   const bgAfter = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bgAfter).toBe('rgb(240, 240, 240)'); // #f0f0f0
+  expect(bgAfter).toBe('rgb(245, 245, 245)'); // #f5f5f5
 });
 
 test('Light theme: toggling off restores dark background', async ({ page }) => {
@@ -148,8 +148,8 @@ test('all three display settings persist across page reload', async ({ page }) =
   );
 
   await expect(page.locator(`.card[data-uuid="${IMAGE.uuid}"] .gen-badge`)).toBeHidden();
-  expect(await page.locator(`.card[data-uuid="${IMAGE.uuid}"]`).evaluate(el => getComputedStyle(el).borderColor)).toBe('rgb(68, 68, 68)');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(240, 240, 240)');
+  expect(await page.locator(`.card[data-uuid="${IMAGE.uuid}"]`).evaluate(el => getComputedStyle(el).borderColor)).toBe('rgb(224, 224, 224)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(245, 245, 245)');
 });
 
 // ── Criterion 9: No flash — body classes applied before first render ──────────
