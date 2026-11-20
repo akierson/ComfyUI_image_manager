@@ -11,12 +11,14 @@ try:
     from . import embeddings as _embeddings
     from . import tags as _tags
     from . import file_manager as _file_manager
+    from .workflow_export import build_send_workflow, NoWorkflowMetadata
 except ImportError:
     import tags as _tags
     import file_manager as _file_manager
     import lineage as _lineage
     import workflow_parser as _workflow_parser
     import embeddings as _embeddings
+    from workflow_export import build_send_workflow, NoWorkflowMetadata
 
 _db_connection = _lineage._db_connection
 
@@ -429,15 +431,10 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
         if not row or not Path(row[0]).exists():
             raise web.HTTPNotFound()
 
-        from PIL import Image as PilImage
-        pil = PilImage.open(row[0])
-        raw_workflow = pil.text.get("workflow") if hasattr(pil, "text") else None
-        if not raw_workflow:
-            raise web.HTTPNotFound(reason="No workflow metadata in PNG")
-
-        import json as _json
-        workflow = _json.loads(raw_workflow)
-        workflow = _inject_parent_into_workflow(workflow, row[1])
+        try:
+            workflow = build_send_workflow(row[0], row[1])
+        except NoWorkflowMetadata as e:
+            raise web.HTTPNotFound(reason=str(e))
         return web.json_response(workflow)
 
     @routes.post("/image-manager/api/import")
@@ -960,15 +957,10 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
         if not row or not Path(row[0]).exists():
             raise web.HTTPNotFound()
 
-        from PIL import Image as PilImage
-        pil = PilImage.open(row[0])
-        raw_workflow = pil.text.get("workflow") if hasattr(pil, "text") else None
-        if not raw_workflow:
-            raise web.HTTPNotFound(reason="No workflow metadata in PNG")
-
-        import json as _json
-        workflow = _json.loads(raw_workflow)
-        workflow = _inject_parent_into_workflow(workflow, row[1])
+        try:
+            workflow = build_send_workflow(row[0], row[1])
+        except NoWorkflowMetadata as e:
+            raise web.HTTPNotFound(reason=str(e))
 
         _send = ws_send
         if _send is None:
@@ -1127,35 +1119,3 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
     # App scripts extracted from index.html; /image-manager/js is already web/js (tiff-pool etc).
     app.router.add_static("/image-manager/app/js", Path(__file__).parent / "static" / "js")
     return app
-
-
-def _inject_parent_into_workflow(workflow: dict, filename: str) -> dict:
-    nodes = workflow.get("nodes", [])
-    save_nodes = [n for n in nodes if n.get("type") == "SaveImage"]
-    if not save_nodes:
-        save_nodes = [n for n in nodes if n.get("type") == "ManagedSaveImage"]
-    if not save_nodes:
-        return workflow
-
-    for node in save_nodes:
-        if node.get("type") == "SaveImage":
-            node["type"] = "ManagedSaveImage"
-            node.setdefault("properties", {})["Node name for S&R"] = "ManagedSaveImage"
-
-    new_id = max(int(n["id"]) for n in nodes) + 1
-    first_save_pos = save_nodes[0].get("pos", [220, 0])
-    load_node = {
-        "id": new_id,
-        "type": "ManagedLoadImage",
-        "widgets_values": [filename, "image"],
-        "pos": [first_save_pos[0] - 220, first_save_pos[1]],
-    }
-    nodes.append(load_node)
-
-    links = workflow.setdefault("links", [])
-    next_link_id = (max(link[0] for link in links) + 1) if links else 1
-    for save_node in save_nodes:
-        links.append([next_link_id, new_id, 2, save_node["id"], 1, "STRING"])
-        next_link_id += 1
-
-    return workflow
