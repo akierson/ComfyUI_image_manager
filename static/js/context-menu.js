@@ -245,6 +245,25 @@ function _ctxOpen() {
   _hideContextMenu();
 }
 
+async function revealInFileManager(uuid) {
+  try {
+    const resp = await fetch(`/image-manager/api/reveal/${uuid}`, { method: 'POST' });
+    if (!resp.ok) {
+      let msg = '';
+      try { msg = (await resp.json()).message; } catch (_) {}
+      showToast(msg || 'Could not open the file manager', true);
+    }
+  } catch (_) {
+    showToast('Could not open the file manager', true);
+  }
+}
+
+function _ctxReveal() {
+  const uuid = _ctxUuid;
+  _hideContextMenu();
+  return revealInFileManager(uuid);
+}
+
 function _ctxLink() {
   _hideContextMenu();
   enterPickParentPhase();
