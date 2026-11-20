@@ -278,7 +278,7 @@ describe('drag lifecycle — origin, cancel, blur', () => {
 describe('Escape during an armed drag runs the real global keydown handler', () => {
   function makeChain() {
     const gStart = html.indexOf("document.addEventListener('keydown', e => {\n      if (document.activeElement");
-    const gEnd = html.indexOf("document.getElementById('lb-panel-content')", gStart);
+    const gEnd = html.indexOf('// ── Toolbar dropdowns', gStart);
     assert.ok(gStart >= 0 && gEnd > gStart, 'global keydown handler must be present');
     const globalBlock = html.slice(gStart, gEnd);
     const dStart = html.indexOf('// ── Rubber-band drag-to-select');

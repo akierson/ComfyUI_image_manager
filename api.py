@@ -49,16 +49,31 @@ def _py_local_date(iso: str, offset_minutes: int) -> str:
     return (dt.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%d")
 
 
-def make_app(managed_root: Path, db_path: Path, ws_send=None) -> web.Application:
+def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | None = None) -> web.Application:
+    dist_dir = Path(dist_dir) if dist_dir is not None else Path(__file__).parent / "dist"
     app = web.Application()
     routes = web.RouteTableDef()
 
     @routes.get("/image-manager")
     async def index(request):
+        built = dist_dir / "index.html"
+        if built.exists():
+            return web.FileResponse(built)
         html_path = Path(__file__).parent / "web" / "index.html"
         if html_path.exists():
             return web.FileResponse(html_path)
         return web.Response(text="<html><body>Image Manager</body></html>", content_type="text/html")
+
+    @routes.get("/image-manager/legacy")
+    async def legacy_index(request):
+        return web.FileResponse(Path(__file__).parent / "web" / "index.html")
+
+    @routes.get("/image-manager/app/{tail:.*}")
+    async def app_asset(request):
+        target = (dist_dir / request.match_info["tail"]).resolve()
+        if not target.is_relative_to(dist_dir.resolve()) or not target.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(target)
 
     @routes.get("/image-manager/favicon.svg")
     async def favicon(request):

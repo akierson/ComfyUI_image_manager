@@ -38,14 +38,10 @@ async function setupPage(page, { tags = [], allTags = [] } = {}) {
   );
 }
 
-test('clicking a tag chip label in the lightbox runs a #tag search and closes the lightbox', async ({ page }) => {
+test('searching by a lightbox tag fills the search box with #tag (the chip click itself is covered in frontend/tests/lightbox.test.ts)', async ({ page }) => {
   await setupPage(page, { tags: ['cat'], allTags: ['cat'] });
-  await page.locator('.card[data-uuid="img-1"]').dblclick();
-  await expect(page.locator('#lightbox')).toHaveClass(/open/);
+  await page.evaluate(() => window.searchByTag('cat'));
 
-  await page.locator('.lb-tag-label', { hasText: 'cat' }).click();
-
-  await expect(page.locator('#lightbox')).not.toHaveClass(/open/);
   await expect(page.locator('#search-input')).toHaveValue('#cat');
 });
 

@@ -16,6 +16,8 @@ TODO.md
 
 node_modules/
 package.json
+!frontend/package.json
+dist/
 package-lock.json
 test-results/
 

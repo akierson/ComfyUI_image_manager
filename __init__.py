@@ -58,6 +58,13 @@ except Exception as _e:
 # --- Register web extension ---
 WEB_DIRECTORY = "./web"
 
+# --- Build the Vue frontend if missing or stale ---
+try:
+    from .webapp import ensure_built
+    ensure_built(_PKG_DIR / "frontend", _PKG_DIR / "dist")
+except Exception as _e:
+    print(f"[image_manager] WARNING: frontend build step skipped: {_e}")
+
 # --- Mount API routes ---
 try:
     from aiohttp.web import StaticResource

@@ -89,8 +89,9 @@ describe('go-to-top button markup and styling', () => {
     assert.match(r, /color:\s*var\(--im-btn-text\)/);
     assert.doesNotMatch(r.replace(/box-shadow:[^;]*;/, ''), /#[0-9a-fA-F]{3,6}\b|rgba?\(/);
   });
-  it('is hidden while the lightbox is open', () => {
-    assert.match(html, /#lightbox\.open|#go-top-btn\.visible\s*\{\s*display/);
+  it('is covered while the lightbox is open (the Vue lightbox overlays the whole page)', () => {
+    const lb = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'src', 'components', 'Lightbox.vue'), 'utf8');
+    assert.match(lb, /\.im-lb\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:\s*200/);
     assert.match(rule('#go-top-btn.visible'), /display:\s*flex/);
   });
 });
