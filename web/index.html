@@ -9,6 +9,11 @@
     // Apply the theme before first paint (no flash of the dark theme)
     document.documentElement.dataset.theme =
       localStorage.getItem('imageManager.lightTheme') === 'true' ? 'light' : 'dark';
+    // Theme preset (absent = default palette); applied before first paint too
+    var themePreset = localStorage.getItem('imageManager.themePreset');
+    if (['nord', 'midnight', 'dracula', 'monokai', 'solarized'].indexOf(themePreset) !== -1) {
+      document.documentElement.dataset.themePreset = themePreset;
+    }
   </script>
   <style>
     :root,
@@ -48,6 +53,9 @@
       /* Folder cue (tree pills, filmstrip marks) */
       --im-pill-bg:   #3a4a63;
       --im-pill-text: #e6eefc;
+
+      /* Accent (overridden by theme presets) */
+      --im-accent: #7ab0ef;
     }
 
     :root[data-theme="light"] {
@@ -75,6 +83,169 @@
       --im-selected-border: #2a9a2a;
       --im-pill-bg:   #cfdcf3;
       --im-pill-text: #1f3558;
+      --im-accent: #7ab0ef;
+    }
+
+    /* Preset palettes: values from the LoRA Manager (static/css/tokens/colors.css) presets.
+       Must follow the default blocks so equal-specificity light overrides win. */
+    :root[data-theme-preset="nord"] {
+      --im-bg: oklch(96% 0.01 240);
+      --im-bg-card: oklch(97% 0.01 240);
+      --im-bg-elevated: oklch(98% 0.008 240);
+      --im-bg-subtle: oklch(93% 0.02 240);
+      --im-bg-input: oklch(97% 0.01 240);
+      --im-text: oklch(22% 0.03 260);
+      --im-text-muted: oklch(48% 0.03 260);
+      --im-border: oklch(82% 0.03 240);
+      --im-border-sub: oklch(82% 0.03 240);
+      --im-input-bg: oklch(97% 0.01 240);
+      --im-input-text: oklch(22% 0.03 260);
+      --im-input-border: oklch(82% 0.03 240);
+      --im-accent: oklch(62% 0.18 213);
+    }
+
+    :root[data-theme="dark"][data-theme-preset="nord"] {
+      --im-bg: oklch(20% 0.03 260);
+      --im-bg-card: oklch(26% 0.03 260);
+      --im-bg-elevated: oklch(24% 0.03 260);
+      --im-bg-subtle: oklch(30% 0.03 260);
+      --im-bg-input: oklch(26% 0.03 260);
+      --im-text: oklch(87% 0.02 240);
+      --im-text-muted: oklch(68% 0.02 240);
+      --im-border: oklch(38% 0.03 260);
+      --im-border-sub: oklch(38% 0.03 260);
+      --im-input-bg: oklch(26% 0.03 260);
+      --im-input-text: oklch(87% 0.02 240);
+      --im-input-border: oklch(38% 0.03 260);
+      --im-accent: oklch(68% 0.18 213);
+    }
+
+    :root[data-theme-preset="midnight"] {
+      --im-bg: oklch(96% 0.01 255);
+      --im-bg-card: oklch(97% 0.01 255);
+      --im-bg-elevated: oklch(98% 0.008 255);
+      --im-bg-subtle: oklch(93% 0.02 255);
+      --im-bg-input: oklch(97% 0.01 255);
+      --im-text: oklch(22% 0.03 260);
+      --im-text-muted: oklch(48% 0.03 260);
+      --im-border: oklch(80% 0.03 255);
+      --im-border-sub: oklch(80% 0.03 255);
+      --im-input-bg: oklch(97% 0.01 255);
+      --im-input-text: oklch(22% 0.03 260);
+      --im-input-border: oklch(80% 0.03 255);
+      --im-accent: oklch(52% 0.15 300);
+    }
+
+    :root[data-theme="dark"][data-theme-preset="midnight"] {
+      --im-bg: oklch(18% 0.03 260);
+      --im-bg-card: oklch(24% 0.03 260);
+      --im-bg-elevated: oklch(22% 0.03 260);
+      --im-bg-subtle: oklch(28% 0.03 260);
+      --im-bg-input: oklch(24% 0.03 260);
+      --im-text: oklch(88% 0.02 255);
+      --im-text-muted: oklch(68% 0.02 255);
+      --im-border: oklch(36% 0.03 260);
+      --im-border-sub: oklch(36% 0.03 260);
+      --im-input-bg: oklch(24% 0.03 260);
+      --im-input-text: oklch(88% 0.02 255);
+      --im-input-border: oklch(36% 0.03 260);
+      --im-accent: oklch(68% 0.14 300);
+    }
+
+    :root[data-theme-preset="dracula"] {
+      --im-bg: oklch(96% 0.01 290);
+      --im-bg-card: oklch(97% 0.01 290);
+      --im-bg-elevated: oklch(98% 0.008 290);
+      --im-bg-subtle: oklch(93% 0.02 290);
+      --im-bg-input: oklch(97% 0.01 290);
+      --im-text: oklch(22% 0.04 290);
+      --im-text-muted: oklch(48% 0.04 290);
+      --im-border: oklch(80% 0.04 290);
+      --im-border-sub: oklch(80% 0.04 290);
+      --im-input-bg: oklch(97% 0.01 290);
+      --im-input-text: oklch(22% 0.04 290);
+      --im-input-border: oklch(80% 0.04 290);
+      --im-accent: oklch(68% 0.24 265);
+    }
+
+    :root[data-theme="dark"][data-theme-preset="dracula"] {
+      --im-bg: oklch(18% 0.04 290);
+      --im-bg-card: oklch(24% 0.04 290);
+      --im-bg-elevated: oklch(22% 0.04 290);
+      --im-bg-subtle: oklch(28% 0.04 290);
+      --im-bg-input: oklch(24% 0.04 290);
+      --im-text: oklch(90% 0.02 290);
+      --im-text-muted: oklch(70% 0.03 290);
+      --im-border: oklch(36% 0.04 290);
+      --im-border-sub: oklch(36% 0.04 290);
+      --im-input-bg: oklch(24% 0.04 290);
+      --im-input-text: oklch(90% 0.02 290);
+      --im-input-border: oklch(36% 0.04 290);
+      --im-accent: oklch(72% 0.24 265);
+    }
+
+    :root[data-theme-preset="monokai"] {
+      --im-bg: oklch(96% 0.01 80);
+      --im-bg-card: oklch(97% 0.008 80);
+      --im-bg-elevated: oklch(98% 0.005 80);
+      --im-bg-subtle: oklch(93% 0.015 80);
+      --im-bg-input: oklch(97% 0.008 80);
+      --im-text: oklch(20% 0.02 100);
+      --im-text-muted: oklch(45% 0.02 100);
+      --im-border: oklch(80% 0.02 80);
+      --im-border-sub: oklch(80% 0.02 80);
+      --im-input-bg: oklch(97% 0.008 80);
+      --im-input-text: oklch(20% 0.02 100);
+      --im-input-border: oklch(80% 0.02 80);
+      --im-accent: oklch(72% 0.24 190);
+    }
+
+    :root[data-theme="dark"][data-theme-preset="monokai"] {
+      --im-bg: oklch(18% 0.02 100);
+      --im-bg-card: oklch(24% 0.02 100);
+      --im-bg-elevated: oklch(22% 0.02 100);
+      --im-bg-subtle: oklch(28% 0.025 100);
+      --im-bg-input: oklch(24% 0.02 100);
+      --im-text: oklch(90% 0.02 80);
+      --im-text-muted: oklch(70% 0.02 80);
+      --im-border: oklch(36% 0.02 100);
+      --im-border-sub: oklch(36% 0.02 100);
+      --im-input-bg: oklch(24% 0.02 100);
+      --im-input-text: oklch(90% 0.02 80);
+      --im-input-border: oklch(36% 0.02 100);
+      --im-accent: oklch(72% 0.24 190);
+    }
+
+    :root[data-theme-preset="solarized"] {
+      --im-bg: oklch(95% 0.03 85);
+      --im-bg-card: oklch(96% 0.025 85);
+      --im-bg-elevated: oklch(97% 0.025 85);
+      --im-bg-subtle: oklch(91% 0.035 85);
+      --im-bg-input: oklch(96% 0.025 85);
+      --im-text: oklch(30% 0.06 200);
+      --im-text-muted: oklch(50% 0.04 200);
+      --im-border: oklch(78% 0.04 85);
+      --im-border-sub: oklch(78% 0.04 85);
+      --im-input-bg: oklch(96% 0.025 85);
+      --im-input-text: oklch(30% 0.06 200);
+      --im-input-border: oklch(78% 0.04 85);
+      --im-accent: oklch(55% 0.18 175);
+    }
+
+    :root[data-theme="dark"][data-theme-preset="solarized"] {
+      --im-bg: oklch(18% 0.05 200);
+      --im-bg-card: oklch(24% 0.05 200);
+      --im-bg-elevated: oklch(22% 0.05 200);
+      --im-bg-subtle: oklch(28% 0.05 200);
+      --im-bg-input: oklch(24% 0.05 200);
+      --im-text: oklch(72% 0.03 85);
+      --im-text-muted: oklch(63% 0.03 85); /* adjusted from LoRA Manager 62%: 4.41:1 -> >=4.5:1 on --im-bg-card */
+      --im-border: oklch(36% 0.04 200);
+      --im-border-sub: oklch(36% 0.04 200);
+      --im-input-bg: oklch(24% 0.05 200);
+      --im-input-text: oklch(72% 0.03 85);
+      --im-input-border: oklch(36% 0.04 200);
+      --im-accent: oklch(60% 0.18 175);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
