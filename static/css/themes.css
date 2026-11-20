@@ -2,19 +2,19 @@
 :root[data-theme="dark"] {
   /* Backgrounds */
   --im-bg:          #1a1a1a;
-  --im-bg-card:     #2a2a2a;
-  --im-bg-elevated: #1e1e1e;
+  --im-bg-card:     #2d2d2d;
+  --im-bg-elevated: #262626;
   --im-bg-subtle:   #222;
-  --im-bg-input:    #2a2a2a;
+  --im-bg-input:    #2d2d2d;
 
   /* Text */
   --im-text:        #e0e0e0;
-  --im-text-muted:  #888;
-  --im-text-dim:    #666;
+  --im-text-muted:  #a0a0a0;
+  --im-text-dim:    #808080;
   --im-text-faint:  #555;
 
   /* Borders */
-  --im-border:      #444;
+  --im-border:      #404040;
   --im-border-sub:  #333;
   --im-border-dim:  #2e2e2e;
   --im-border-faint:#2a2a2a;
@@ -24,48 +24,88 @@
   --im-btn-text: #ddd;
 
   /* Inputs */
-  --im-input-bg:     #2a2a2a;
+  --im-input-bg:     #2d2d2d;
   --im-input-text:   #e0e0e0;
-  --im-input-border: #555;
+  --im-input-border: #4d4d4d;
 
-  /* Selection state */
-  --im-selected-bg:     #1a2a1a;
-  --im-selected-border: #5abf5a;
+  /* Accent (LoRA Manager: oklch hue 256) and selection state */
+  --im-accent:      oklch(68% 0.28 256);
+  --im-accent-subtle: oklch(68% 0.28 256 / 0.12);
+  --im-selected-bg: var(--im-accent-subtle);
+  --im-bg-placeholder: #333;
 
   /* Folder cue (tree pills, filmstrip marks) */
   --im-pill-bg:   #3a4a63;
   --im-pill-text: #e6eefc;
 
-  /* Accent (overridden by theme presets) */
-  --im-accent: #7ab0ef;
+  /* Spacing, radius, shadow and fonts (LoRA Manager scale) */
+  --im-space-0-5: 2px;
+  --im-space-1: 4px;
+  --im-space-2: 8px;
+  --im-space-3: 12px;
+  --im-space-4: 16px;
+  --im-space-5: 20px;
+  --im-space-6: 24px;
+  --im-space-8: 32px;
+  --im-space-10: 40px;
+  --im-space-12: 48px;
+  --im-space-16: 64px;
+  --im-space-20: 80px;
+
+  --im-radius-xs: 4px;
+  --im-radius-sm: 6px;
+  --im-radius-md: 8px;
+  --im-radius-lg: 12px;
+  --im-radius-xl: 16px;
+
+  --im-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --im-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.35);
+  --im-shadow-lg: 0 3px 5px rgba(0, 0, 0, 0.3);
+  --im-shadow-xl: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --im-shadow-card: var(--im-shadow-sm);
+  --im-shadow-dropdown: var(--im-shadow-md);
+  --im-shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --im-shadow-toast: var(--im-shadow-xl);
+  --im-shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --im-shadow-dark-lg: 0 4px 24px rgba(0, 0, 0, 0.6);
+
+  --im-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --im-font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
+  --im-font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, Menlo, monospace;
 }
 
 :root[data-theme="light"] {
-  --im-bg:          #f0f0f0;
+  --im-bg:          #f5f5f5;
   --im-bg-card:     #ffffff;
-  --im-bg-elevated: #f5f5f5;
+  --im-bg-elevated: #fafafa;
   --im-bg-subtle:   #e8e8e8;
   --im-bg-input:    #ffffff;
-  --im-text:        #1a1a1a;
-  --im-text-muted:  #555;
+  --im-text:        #333333;
+  --im-text-muted:  #666666;
   --im-text-dim:    #888;
   --im-text-faint:  #999;
-  --im-border:      #ccc;
-  --im-border-sub:  #ddd;
+  --im-border:      #e0e0e0;
+  --im-border-sub:  #ebebeb;
   --im-border-dim:  #ccc;
   --im-border-faint:#e0e0e0;
   --im-btn-bg:      #ddd;
   --im-btn-text:    #333;
   --im-input-bg:    #ffffff;
-  --im-input-text:  #1a1a1a;
-  --im-input-border:#aaa;
+  --im-input-text:  #333333;
+  --im-input-border:#cccccc;
 
-  /* Selection state */
-  --im-selected-bg:     #e0f4e0;
-  --im-selected-border: #2a9a2a;
+  --im-accent:      oklch(68% 0.28 256);
+  --im-bg-placeholder: #ddd;
   --im-pill-bg:   #cfdcf3;
   --im-pill-text: #1f3558;
-  --im-accent: #7ab0ef;
+
+  --im-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --im-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.1);
+  --im-shadow-lg: 0 3px 5px rgba(0, 0, 0, 0.08);
+  --im-shadow-xl: 0 4px 16px rgba(0, 0, 0, 0.15);
+  --im-shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --im-shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --im-shadow-dark-lg: 0 4px 24px rgba(0, 0, 0, 0.25);
 }
 
 /* Preset palettes: values from the LoRA Manager (static/css/tokens/colors.css) presets.

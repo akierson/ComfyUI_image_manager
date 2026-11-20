@@ -210,7 +210,7 @@
   </div>
 
   <!-- Context menu -->
-  <div id="context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:0 4px 16px rgba(0,0,0,0.5)">
+  <div id="context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:var(--im-shadow-dropdown)">
     <div class="ctx-item" onclick="_ctxOpen()">Open</div>
     <div class="ctx-item ctx-grid-only" onclick="_ctxLink()">Link selected to…</div>
     <div class="ctx-item" onclick="_ctxSendToComfy()">Send to Comfy</div>
@@ -224,7 +224,7 @@
   </div>
 
   <!-- Background context menu (right-click on grid background) -->
-  <div id="bg-context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:0 4px 16px rgba(0,0,0,0.5)">
+  <div id="bg-context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:var(--im-shadow-dropdown)">
     <div class="ctx-item" onclick="_bgCtxSelectAll()">Select All</div>
     <div class="ctx-item" onclick="_bgCtxDeselectAll()">Deselect All</div>
     <div class="ctx-separator"></div>
