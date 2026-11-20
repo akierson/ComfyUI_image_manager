@@ -71,7 +71,7 @@ describe('tree node folder cue', () => {
     assert.match(fn, /tree-folder-pill/);
     assert.match(fn, /stroke-dasharray/);
     assert.match(html, /--im-pill-bg:/);
-    assert.match(html, /body\.light-theme \{[\s\S]*--im-pill-bg:/);
+    assert.match(html, /:root\[data-theme="light"\] \{[\s\S]*--im-pill-bg:/);
   });
 });
 
