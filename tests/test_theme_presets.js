@@ -93,3 +93,17 @@ describe('Phase 1 — contrast >= 4.5:1', () => {
     }
   }
 });
+
+describe('preset picker markup (Phase 2)', () => {
+  it('has a labelled select with Default plus 5 presets, in order', () => {
+    assert.match(html, /<label[^>]*for="settings-theme-preset"[^>]*>\s*Theme preset\s*<\/label>/);
+    const m = html.match(/<select id="settings-theme-preset"[^>]*>([\s\S]*?)<\/select>/);
+    assert.ok(m, 'select exists');
+    const opts = [...m[1].matchAll(/<option value="([^"]*)">([^<]+)<\/option>/g)].map(x => [x[1], x[2]]);
+    assert.deepEqual(opts, [['', 'Default'], ['nord', 'Nord'], ['midnight', 'Midnight'],
+      ['dracula', 'Dracula'], ['monokai', 'Monokai'], ['solarized', 'Solarized']]);
+  });
+  it('sits below the Light theme row', () => {
+    assert.ok(html.indexOf('id="settings-theme-preset"') > html.indexOf('id="settings-light-theme"'));
+  });
+});

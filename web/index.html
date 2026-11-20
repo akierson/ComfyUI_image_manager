@@ -346,6 +346,7 @@
     .settings-row label span { color: var(--im-text); font-weight: 600; font-size: 0.85rem; }
     #settings-k-scale { width: 100%; accent-color: #5a8fbf; cursor: pointer; }
     .settings-range-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--im-text-faint); margin-top: 2px; }
+    .settings-select { width: 100%; padding: 6px; border-radius: 4px; background: var(--im-bg); color: var(--im-text); border: 1px solid var(--im-border); font-size: 0.85rem; }
     .settings-hint { font-size: 0.75rem; color: var(--im-text-faint); margin-top: 4px; line-height: 1.4; }
     #import-drawer {
       position: fixed; top: 0; right: -420px; width: 400px; height: 100vh;
@@ -1026,6 +1027,18 @@
             <input type="checkbox" id="settings-light-theme">
           </label>
           <div class="settings-hint">Switches the page to a light color palette.</div>
+        </div>
+        <div class="settings-row" style="margin-top:12px">
+          <label for="settings-theme-preset">Theme preset</label>
+          <select id="settings-theme-preset" class="settings-select">
+            <option value="">Default</option>
+            <option value="nord">Nord</option>
+            <option value="midnight">Midnight</option>
+            <option value="dracula">Dracula</option>
+            <option value="monokai">Monokai</option>
+            <option value="solarized">Solarized</option>
+          </select>
+          <div class="settings-hint">Colour palette used across the app.</div>
         </div>
       </div>
     </div>
@@ -3846,6 +3859,8 @@
         localStorage.getItem('imageManager.hideChainColor') === 'true';
       document.getElementById('settings-light-theme').checked =
         localStorage.getItem('imageManager.lightTheme') === 'true';
+      document.getElementById('settings-theme-preset').value =
+        document.documentElement.dataset.themePreset || '';
     }
 
     document.getElementById('settings-hide-gen-badges').addEventListener('change', function() {
@@ -3859,6 +3874,16 @@
     document.getElementById('settings-light-theme').addEventListener('change', function() {
       document.documentElement.dataset.theme = this.checked ? 'light' : 'dark';
       localStorage.setItem('imageManager.lightTheme', this.checked);
+    });
+
+    document.getElementById('settings-theme-preset').addEventListener('change', function() {
+      if (this.value) {
+        document.documentElement.dataset.themePreset = this.value;
+        localStorage.setItem('imageManager.themePreset', this.value);
+      } else {
+        delete document.documentElement.dataset.themePreset;
+        localStorage.removeItem('imageManager.themePreset');
+      }
     });
 
     _initDisplaySettings();
