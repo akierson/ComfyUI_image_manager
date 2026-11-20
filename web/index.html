@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Image Manager</title>
   <link rel="icon" type="image/svg+xml" href="/image-manager/favicon.svg">
+  <script>
+    // Apply the theme before first paint (no flash of the dark theme)
+    document.documentElement.dataset.theme =
+      localStorage.getItem('imageManager.lightTheme') === 'true' ? 'light' : 'dark';
+  </script>
   <style>
-    :root {
+    :root,
+    :root[data-theme="dark"] {
       /* Backgrounds */
       --im-bg:          #1a1a1a;
       --im-bg-card:     #2a2a2a;
@@ -44,7 +50,7 @@
       --im-pill-text: #e6eefc;
     }
 
-    body.light-theme {
+    :root[data-theme="light"] {
       --im-bg:          #f0f0f0;
       --im-bg-card:     #ffffff;
       --im-bg-elevated: #f5f5f5;
@@ -135,7 +141,7 @@
       pointer-events: none;
       text-align: center;
     }
-    body.light-theme #drop-overlay-inner {
+    :root[data-theme="light"] #drop-overlay-inner {
       border-color: #555;
       color: #fff;
     }
@@ -883,8 +889,6 @@
       document.body.classList.add('hide-gen-badges');
     if (localStorage.getItem('imageManager.hideChainColor') === 'true')
       document.body.classList.add('hide-chain-color');
-    if (localStorage.getItem('imageManager.lightTheme') === 'true')
-      document.body.classList.add('light-theme');
 
     let _toastTimer = null;
     function showToast(msg, isError = false) {
@@ -1532,7 +1536,7 @@
       window.__imLightboxOpen = true;
       window.parent.postMessage({
         type: 'im:lightbox-open', uuid, name, rootUuid,
-        nav, light: document.body.classList.contains('light-theme'),
+        nav, light: document.documentElement.dataset.theme === 'light',
       }, window.location.origin);
     }
 
@@ -3682,7 +3686,7 @@
       localStorage.setItem('imageManager.hideChainColor', this.checked);
     });
     document.getElementById('settings-light-theme').addEventListener('change', function() {
-      document.body.classList.toggle('light-theme', this.checked);
+      document.documentElement.dataset.theme = this.checked ? 'light' : 'dark';
       localStorage.setItem('imageManager.lightTheme', this.checked);
     });
 

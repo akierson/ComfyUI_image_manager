@@ -63,8 +63,8 @@ describe('Phase 2 — overlay HTML and CSS', () => {
     assert.match(html, /#drop-overlay-inner\s*\{[^}]*pointer-events\s*:\s*none/);
   });
 
-  it('body.light-theme #drop-overlay-inner rule exists', () => {
-    assert.match(html, /body\.light-theme\s+#drop-overlay-inner\s*\{/);
+  it('[data-theme="light"] #drop-overlay-inner rule exists', () => {
+    assert.match(html, /:root\[data-theme="light"\]\s+#drop-overlay-inner\s*\{/);
   });
 });
 

@@ -23,16 +23,16 @@ describe('Phase 1 — :root CSS variable palette', () => {
 
   for (const v of vars) {
     it(`:root defines ${v}`, () => {
-      assert.match(html, new RegExp(`:root\\s*\\{[^}]*${v.replace('-', '\\-')}\\s*:`));
+      assert.match(html, new RegExp(`:root(?:,\\s*:root\\[data-theme="dark"\\])?\\s*\\{[^}]*${v.replace('-', '\\-')}\\s*:`));
     });
   }
 
-  it('body.light-theme overrides --im-bg to light value', () => {
-    assert.match(html, /body\.light-theme\s*\{[^}]*--im-bg\s*:/);
+  it('[data-theme="light"] overrides --im-bg to light value', () => {
+    assert.match(html, /:root\[data-theme="light"\]\s*\{[^}]*--im-bg\s*:/);
   });
 
-  it('body.light-theme overrides --im-btn-bg', () => {
-    assert.match(html, /body\.light-theme\s*\{[^}]*--im-btn-bg\s*:/);
+  it('[data-theme="light"] overrides --im-btn-bg', () => {
+    assert.match(html, /:root\[data-theme="light"\]\s*\{[^}]*--im-btn-bg\s*:/);
   });
 });
 
@@ -126,22 +126,36 @@ describe('Phase 4 — CSS rules use --im-* variables', () => {
   });
 });
 
-// ─── Phase 5: old per-element body.light-theme overrides removed ──────────────
+// ─── Phase 5: old per-element [data-theme="light"] overrides removed ──────────────
 
-describe('Phase 5 — per-element body.light-theme overrides removed', () => {
-  it('no body.light-theme .card rule exists', () => {
-    assert.doesNotMatch(html, /body\.light-theme\s+\.card\s*\{/);
+describe('Phase 5 — per-element [data-theme="light"] overrides removed', () => {
+  it('no [data-theme="light"] .card rule exists', () => {
+    assert.doesNotMatch(html, /:root\[data-theme="light"\]\s+\.card\s*\{/);
   });
 
-  it('no body.light-theme #lb-panel rule exists', () => {
-    assert.doesNotMatch(html, /body\.light-theme\s+#lb-panel\s*\{/);
+  it('no [data-theme="light"] #lb-panel rule exists', () => {
+    assert.doesNotMatch(html, /:root\[data-theme="light"\]\s+#lb-panel\s*\{/);
   });
 
-  it('no body.light-theme #sidebar rule exists', () => {
-    assert.doesNotMatch(html, /body\.light-theme\s+#sidebar\s*\{/);
+  it('no [data-theme="light"] #sidebar rule exists', () => {
+    assert.doesNotMatch(html, /:root\[data-theme="light"\]\s+#sidebar\s*\{/);
   });
 
-  it('no body.light-theme .ctx-item rule exists', () => {
-    assert.doesNotMatch(html, /body\.light-theme\s+\.ctx-item\s*\{/);
+  it('no [data-theme="light"] .ctx-item rule exists', () => {
+    assert.doesNotMatch(html, /:root\[data-theme="light"\]\s+\.ctx-item\s*\{/);
+  });
+});
+
+// ─── data-theme attribute adoption ───────────────────────────────────────────
+
+describe('html[data-theme] replaces body.light-theme', () => {
+  it('index.html has no light-theme class selector or classList call', () => {
+    assert.doesNotMatch(html, /\.light-theme\b/);
+    assert.doesNotMatch(html, /classList\.[a-z]+\(\s*'light-theme'/);
+  });
+
+  it('early-apply script in <head> sets dataset.theme', () => {
+    const head = html.slice(0, html.indexOf('</head>'));
+    assert.match(head, /documentElement\.dataset\.theme\s*=/);
   });
 });

@@ -137,7 +137,7 @@ test('settings drawer opens and is visible after layout change', async ({ page }
 test('light theme body background is light with new layout', async ({ page }) => {
   await setup(page);
 
-  await page.evaluate(() => document.body.classList.add('light-theme'));
+  await page.evaluate(() => document.documentElement.dataset.theme = 'light');
 
   const bg = await page.evaluate(() =>
     window.getComputedStyle(document.getElementById('page-header') || document.body).backgroundColor

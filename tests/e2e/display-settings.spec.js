@@ -123,7 +123,11 @@ test('Light theme: toggling off restores dark background', async ({ page }) => {
 
   await page.click('#settings-btn');
   await page.check('#settings-light-theme');
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+  expect(await page.evaluate(() => localStorage.getItem('imageManager.lightTheme'))).toBe('true');
   await page.uncheck('#settings-light-theme');
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  expect(await page.evaluate(() => localStorage.getItem('imageManager.lightTheme'))).toBe('false');
 
   const bgRestored = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bgRestored).toBe(bgOriginal);
@@ -176,5 +180,22 @@ test('page load applies body classes from localStorage before first render', asy
   const classes = await page.evaluate(() => document.body.className);
   expect(classes).toContain('hide-gen-badges');
   expect(classes).toContain('hide-chain-color');
-  expect(classes).toContain('light-theme');
+  // Theme is set on <html> by an early <head> script
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+});
+
+test('data-theme is dark by default and light at DOMContentLoaded when stored', async ({ page }) => {
+  await page.route('**/image-manager/api/**', route => route.fulfill({ json: [] }));
+  await page.route('**/favicon.svg', route => route.fulfill({ status: 204, body: '' }));
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      window.__themeAtDCL = document.documentElement.dataset.theme;
+    });
+  });
+  await page.goto('/web/index.html');
+  expect(await page.evaluate(() => window.__themeAtDCL)).toBe('dark');
+
+  await page.evaluate(() => localStorage.setItem('imageManager.lightTheme', 'true'));
+  await page.reload();
+  expect(await page.evaluate(() => window.__themeAtDCL)).toBe('light');
 });
