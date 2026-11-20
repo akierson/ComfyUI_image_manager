@@ -5,10 +5,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(
-  path.join(__dirname, '..', 'web', 'index.html'),
-  'utf8'
-);
+// Page markup/JS plus the extracted stylesheets (static/css), CSS first.
+const html = ['themes', 'base', 'components']
+  .map((f) => fs.readFileSync(path.join(__dirname, '..', 'static', 'css', f + '.css'), 'utf8'))
+  .concat(require('./page_source').readPageHtml())
+  .join('\n');
 
 // ── Pure functions under test, loaded from index.html (the shipped code) ──────
 
@@ -277,7 +278,7 @@ describe('drag lifecycle — origin, cancel, blur', () => {
 
 describe('Escape during an armed drag runs the real global keydown handler', () => {
   function makeChain() {
-    const gStart = html.indexOf("document.addEventListener('keydown', e => {\n      if (document.activeElement");
+    const gStart = html.indexOf("document.addEventListener('keydown', e => {\n  if (document.activeElement");
     const gEnd = html.indexOf('// ── Toolbar dropdowns', gStart);
     assert.ok(gStart >= 0 && gEnd > gStart, 'global keydown handler must be present');
     const globalBlock = html.slice(gStart, gEnd);
