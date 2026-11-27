@@ -10,6 +10,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ### Added
+- Reveal in file manager from the Vue lightbox (reveal-in-file-manager-vue-shell, f78ef8d, 2026-11-27)
 - Mount the Vue ContextMenu in the shell and bridge the legacy page's right-click (mount-context-menu-in-vue-shell, 0c4e44e, 2026-11-26)
 - Log a failed sidecar rollback in rename_folder (log-rename-folder-rollback-failure, 921c249, 2026-11-26)
 
