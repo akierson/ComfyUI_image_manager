@@ -5,6 +5,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 ## [Unreleased]
 
 ### Changed
+- Refactor move-between-folders Phase 1 smells (refactor-move-images-phase1-smells, 3b604a2, 2026-11-26)
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ## [0.1.0]
