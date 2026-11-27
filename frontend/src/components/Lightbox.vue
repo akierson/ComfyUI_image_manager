@@ -249,14 +249,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <div v-if="meta.positive_prompt" class="im-lb-block">
                 <div class="im-lb-prompt-header">
                   <span class="im-lb-label">Positive</span>
-                  <button class="im-lb-copy" data-testid="lb-copy" @click="copy(meta.positive_prompt)">copy</button>
+                  <Button label="Copy" size="small" outlined data-testid="lb-copy" @click="copy(meta.positive_prompt)">
+                    <template #icon><svg class="im-lb-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h8v9H5zM3 5v9h8" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></template>
+                  </Button>
                 </div>
                 <div class="im-lb-prompt">{{ meta.positive_prompt }}</div>
               </div>
               <div v-if="meta.negative_prompt" class="im-lb-block">
                 <div class="im-lb-prompt-header">
                   <span class="im-lb-label">Negative</span>
-                  <button class="im-lb-copy" data-testid="lb-copy" @click="copy(meta.negative_prompt)">copy</button>
+                  <Button label="Copy" size="small" outlined data-testid="lb-copy" @click="copy(meta.negative_prompt)">
+                    <template #icon><svg class="im-lb-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h8v9H5zM3 5v9h8" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></template>
+                  </Button>
                 </div>
                 <div class="im-lb-prompt">{{ meta.negative_prompt }}</div>
               </div>
@@ -270,7 +274,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <div class="im-lb-chips">
                 <span v-for="t in tags" :key="t" class="im-lb-chip" data-testid="lb-tag-chip">
                   <span class="im-lb-tag-label" data-testid="lb-tag-label" title="Search this tag" @click="searchTag(t)">{{ t }}</span>
-                  <button class="im-lb-tag-remove" data-testid="lb-tag-remove" title="Remove tag" @click="removeTag(t)">×</button>
+                  <Button text rounded size="small" title="Remove tag" aria-label="Remove tag" data-testid="lb-tag-remove" @click="removeTag(t)">
+                    <template #icon><svg class="im-lb-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></template>
+                  </Button>
                 </span>
               </div>
               <div class="im-lb-tag-add">
@@ -281,7 +287,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                   data-testid="lb-tag-input"
                   @keydown.enter="addTag()"
                 >
-                <button data-testid="lb-tag-add" @click="addTag()">+ Add</button>
+                <Button label="Add" size="small" class="im-lb-add-btn" data-testid="lb-tag-add" @click="addTag()">
+                  <template #icon><svg class="im-lb-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></template>
+                </Button>
               </div>
             </div>
           </template>
@@ -346,7 +354,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .im-lb-icon-btn:hover { background: var(--im-lb-subtle); }
 .im-lb-block { margin-bottom: 10px; }
 .im-lb-prompt-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
-.im-lb-copy { background: none; border: none; color: var(--im-lb-muted); cursor: pointer; font-size: 0.72rem; padding: 0 2px; }
 .im-lb-prompt { font-size: 0.8rem; white-space: pre-wrap; word-break: break-word; line-height: 1.45; background: var(--im-lb-subtle); border-radius: 4px; padding: 6px 8px; }
 .im-lb-lora { font-size: 0.8rem; margin-bottom: 2px; }
 .im-lb-dim { color: var(--im-lb-muted); font-size: 0.82rem; font-style: italic; padding: 4px 0; }
@@ -354,8 +361,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .im-lb-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--im-lb-subtle); border: 1px solid var(--im-lb-border); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 0.78rem; }
 .im-lb-tag-label { cursor: pointer; }
 .im-lb-tag-label:hover { text-decoration: underline; }
-.im-lb-tag-remove { background: none; border: none; color: var(--im-lb-muted); cursor: pointer; font-size: 0.85rem; line-height: 1; padding: 2px 6px; }
-.im-lb-tag-add { display: flex; gap: 6px; }
+.im-lb-tag-add { display: flex; gap: 0; }
 .im-lb-tag-add input { flex: 1; min-width: 0; background: var(--im-lb-subtle); border: 1px solid var(--im-lb-border); border-radius: 5px; color: var(--im-lb-text); padding: 5px 8px; font-size: 0.8rem; }
-.im-lb-tag-add button { background: var(--im-lb-subtle); border: 1px solid var(--im-lb-border); color: var(--im-lb-text); padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.78rem; }
+.im-lb-tag-add input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.im-lb-add-btn { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.im-lb-icon { width: 1em; height: 1em; }
 </style>
