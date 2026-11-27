@@ -86,6 +86,7 @@ function onLightboxClosed() {
       @lineage="(root: string, name: string, u: string) => { onLightboxClosed(); legacy().openTree?.(root, name, u) }"
       @search-tag="(t: string) => legacy().searchByTag?.(t)"
       @tags-changed="legacy().refreshTagCache?.()"
+      @reveal-failed="(m: string) => legacy().showToast?.(m, true)"
     />
   </div>
 </template>

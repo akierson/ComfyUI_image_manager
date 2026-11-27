@@ -8,6 +8,7 @@ interface Meta {
   generation?: number
   created_at?: string
   filename?: string
+  abs_path?: string
   has_workflow?: boolean
   checkpoint?: string
   width?: number
@@ -36,6 +37,7 @@ const emit = defineEmits<{
   send: [uuid: string]
   'search-tag': [tag: string]
   'tags-changed': []
+  'reveal-failed': [message: string]
 }>()
 
 const lb = useLightbox()
@@ -122,6 +124,23 @@ async function removeTag(tag: string) {
   emit('tags-changed')
 }
 
+const REVEAL_ERROR = 'Could not open the file manager'
+
+async function reveal() {
+  const uuid = current.value?.uuid
+  if (!uuid) return
+  try {
+    const resp = await fetch(`/image-manager/api/reveal/${uuid}`, { method: 'POST' })
+    if (!resp.ok) {
+      let msg = ''
+      try { msg = (await resp.json()).message } catch { /* non-JSON body */ }
+      emit('reveal-failed', msg || REVEAL_ERROR)
+    }
+  } catch {
+    emit('reveal-failed', REVEAL_ERROR)
+  }
+}
+
 function searchTag(tag: string) {
   close()
   emit('search-tag', tag)
@@ -196,6 +215,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <div class="im-lb-row"><span class="im-lb-label">Gen</span><span>{{ dash(meta.generation) }}</span></div>
               <div class="im-lb-row"><span class="im-lb-label">Date</span><span>{{ localDateKey(meta.created_at) }}</span></div>
               <div class="im-lb-row"><span class="im-lb-label">File</span><span>{{ meta.filename ? meta.filename.split('/').pop() : '—' }}</span></div>
+            </div>
+            <div v-if="meta.abs_path" class="im-lb-section" data-testid="lb-file-section">
+              <div class="im-lb-title">File</div>
+              <div class="im-lb-row">
+                <span class="im-lb-path" data-testid="lb-abs-path">{{ meta.abs_path }}</span>
+                <button
+                  class="im-lb-icon-btn"
+                  data-testid="lb-reveal"
+                  aria-label="Show in file manager"
+                  title="Show in file manager"
+                  @click="reveal()"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
+                </button>
+              </div>
             </div>
             <div class="im-lb-section">
               <div class="im-lb-title">Generation Params</div>
@@ -307,6 +341,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .im-lb-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--im-lb-muted); margin-bottom: 8px; border-bottom: 1px solid var(--im-lb-border); padding-bottom: 4px; }
 .im-lb-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; font-size: 0.82rem; word-break: break-word; }
 .im-lb-label { color: var(--im-lb-muted); flex-shrink: 0; }
+.im-lb-path { font-family: monospace; font-size: 0.75rem; word-break: break-all; }
+.im-lb-icon-btn { background: none; border: 1px solid var(--im-lb-border); color: var(--im-lb-text); border-radius: 4px; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; }
+.im-lb-icon-btn:hover { background: var(--im-lb-subtle); }
 .im-lb-block { margin-bottom: 10px; }
 .im-lb-prompt-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
 .im-lb-copy { background: none; border: none; color: var(--im-lb-muted); cursor: pointer; font-size: 0.72rem; padding: 0 2px; }
