@@ -4,7 +4,7 @@ import App from '../src/App.vue'
 import { useLightbox } from '../src/lightbox'
 
 const ACTIONS: Array<[string, string]> = [
-  ['Open', 'open'], ['Link selected to…', 'link'], ['Send to Comfy', 'send-to-comfy'],
+  ['Open', 'open'], ['Show in file manager', 'reveal'], ['Link selected to…', 'link'], ['Send to Comfy', 'send-to-comfy'],
   ['Fork chain', 'fork'], ['Unfork', 'unfork'], ['Move to folder', 'move'],
   ['Unlink parent', 'unlink-parent'], ['Delete', 'delete'], ['Copy UUID', 'copy-uuid'],
 ]
@@ -57,7 +57,7 @@ describe('shell context menu bridge', () => {
     setup()
     post({ ...msg, gridOnly: false })
     await flushPromises()
-    expect(items().map((i) => i.textContent?.trim())).toEqual(['Open', 'Send to Comfy', 'Fork chain', 'Unfork', 'Unlink parent', 'Copy UUID'])
+    expect(items().map((i) => i.textContent?.trim())).toEqual(['Open', 'Show in file manager', 'Send to Comfy', 'Fork chain', 'Unfork', 'Unlink parent', 'Copy UUID'])
   })
 
   it('passes the disabled states through', async () => {

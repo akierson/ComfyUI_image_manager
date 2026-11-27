@@ -22,7 +22,7 @@ describe('ContextMenu', () => {
     expect(menu.attributes('style')).toContain('left: 10px')
     expect(menu.attributes('style')).toContain('top: 20px')
     expect(labels(w)).toEqual([
-      'Open', 'Link selected to…', 'Send to Comfy', 'Fork chain', 'Unfork',
+      'Open', 'Show in file manager', 'Link selected to…', 'Send to Comfy', 'Fork chain', 'Unfork',
       'Move to folder', 'Unlink parent', 'Delete', 'Copy UUID',
     ])
   })
@@ -85,13 +85,13 @@ describe('ContextMenu gridOnly', () => {
   it('hides Link, Move and Delete when gridOnly is false', () => {
     const w = mount(ContextMenu, { props: { ...base, gridOnly: false }, attachTo: document.body })
     mounted.push(w)
-    expect(labels(w)).toEqual(['Open', 'Send to Comfy', 'Fork chain', 'Unfork', 'Unlink parent', 'Copy UUID'])
+    expect(labels(w)).toEqual(['Open', 'Show in file manager', 'Send to Comfy', 'Fork chain', 'Unfork', 'Unlink parent', 'Copy UUID'])
     expect(w.find('[role="separator"]').exists()).toBe(false)
   })
 
-  it('renders all nine items when gridOnly is true', () => {
+  it('renders all ten items when gridOnly is true', () => {
     const w = mount(ContextMenu, { props: { ...base, gridOnly: true }, attachTo: document.body })
     mounted.push(w)
-    expect(labels(w)).toHaveLength(9)
+    expect(labels(w)).toHaveLength(10)
   })
 })
