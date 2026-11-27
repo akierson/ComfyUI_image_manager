@@ -52,6 +52,16 @@ def build_lineage_maps(rows, dangling_parent: str = "keep") -> LineageMaps:
     return LineageMaps(parent_map, root_map)
 
 
+def root_name_in_folder(root_name: str, name_filter: str | None, prefix_filter: str | None) -> bool:
+    """True when root_name is in the active folder: equal to name_filter, and
+    equal to prefix_filter or below it. With no filter, everything matches."""
+    if name_filter and root_name != name_filter:
+        return False
+    if prefix_filter and root_name != prefix_filter and not root_name.startswith(prefix_filter + "/"):
+        return False
+    return True
+
+
 def compute_generations(parent_map: dict[str, str | None]) -> dict[str, int]:
     """Depth of every uuid in parent_map (0 for roots). Cycle-safe: a walk
     stops when it revisits a uuid."""

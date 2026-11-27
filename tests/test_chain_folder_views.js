@@ -19,7 +19,7 @@ function load(names, params = [], args = []) {
 }
 
 describe('Grid chain card "N of M here"', () => {
-  const { _chainHereLabel } = load(['_chainHereLabel']);
+  const { _chainHereLabel } = load(['_folderFilterActive', '_chainHereLabel']);
   const filter = { rootName: 'good', rootPrefix: null };
   it('shows N of M under a folder filter', () => {
     assert.equal(_chainHereLabel({ folder_count: 3, chain_total: 9 }, filter), '3 of 9 here');
@@ -36,7 +36,7 @@ describe('Grid chain card "N of M here"', () => {
 });
 
 describe('Filmstrip marks images in the folder', () => {
-  const { _filmstripThumbClass } = load(['_filmstripThumbClass']);
+  const { _filmstripThumbClass } = load(['_folderFilterActive', '_filmstripThumbClass']);
   const filter = { rootName: 'good', rootPrefix: null };
   it('marks in-folder images under a filter', () => {
     assert.match(_filmstripThumbClass({ in_folder: true }, 1, filter), /in-folder/);
@@ -51,7 +51,7 @@ describe('Filmstrip marks images in the folder', () => {
 });
 
 describe('tree node folder cue', () => {
-  const { _treeNodeOutsideFilter } = load(['_treeNodeOutsideFilter']);
+  const { _treeNodeOutsideFilter } = load(['_folderFilterActive', '_folderNameInFilter', '_treeNodeOutsideFilter']);
   it('is never outside when no folder is active', () => {
     assert.equal(_treeNodeOutsideFilter({ root_name: 'x' }, { rootName: null, rootPrefix: null }), false);
   });

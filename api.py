@@ -128,7 +128,8 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
             tag_join = "JOIN image_tags t ON t.image_uuid = i.uuid AND t.tag = ?" if tag_filter else ""
             with _db_connection(db_path) as con:
                 tag_params = [tag_filter] if tag_filter else []
-                rows = con.execute(
+                rows = _named_rows(
+                    con,
                     f"SELECT i.uuid, i.root_name, i.filename, i.abs_path, i.created_at, i.parent_uuid "
                     f"FROM images i "
                     f"JOIN (SELECT root_uuid, MAX(created_at) as latest FROM images GROUP BY root_uuid) tip "
@@ -136,35 +137,39 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
                     f"{tag_join} "
                     f"WHERE {where} ORDER BY tip.latest DESC",
                     tag_params + params
-                ).fetchall()
+                )
+                folder_clause, folder_params = _name_filter_clause(
+                    name_filter, prefix_filter, col="root_name")
                 result = []
                 for r in rows:
-                    count = con.execute(
-                        "SELECT COUNT(*) FROM images WHERE root_uuid = ? AND uuid != ?", (r[0], r[0])
+                    chain_uuid = r["uuid"]
+                    # Descendants exclude the chain root itself.
+                    descendant_count = con.execute(
+                        "SELECT COUNT(*) FROM images WHERE root_uuid = ? AND uuid != ?",
+                        (chain_uuid, chain_uuid)
                     ).fetchone()[0]
-                    tip = con.execute(
+                    tip = _named_rows(
+                        con,
                         "SELECT uuid, created_at, filename FROM images WHERE root_uuid = ? ORDER BY created_at DESC LIMIT 1",
-                        (r[0],)
-                    ).fetchone()
-                    tip_stem = tip[2].split("/")[-1].rsplit(".", 1)[0] if tip[2] else None
-                    folder_clause, folder_params = _name_filter_clause(
-                        name_filter, prefix_filter, col="root_name")
+                        (chain_uuid,)
+                    )[0]
+                    tip_stem = tip["filename"].split("/")[-1].rsplit(".", 1)[0] if tip["filename"] else None
                     folder_count = con.execute(
                         f"SELECT COUNT(*) FROM images WHERE root_uuid = ?{folder_clause}",
-                        [r[0]] + folder_params,
+                        [chain_uuid] + folder_params,
                     ).fetchone()[0]
                     result.append({
                         "folder_count": folder_count,
-                        "chain_total": count + 1,
-                        "uuid": r[0],
-                        "root_name": r[1],
-                        "filename": r[2],
-                        "abs_path": r[3],
-                        "created_at": r[4],
-                        "parent_uuid": r[5],
-                        "descendant_count": count,
-                        "latest_uuid": tip[0],
-                        "latest_created_at": tip[1],
+                        "chain_total": descendant_count + 1,
+                        "uuid": chain_uuid,
+                        "root_name": r["root_name"],
+                        "filename": r["filename"],
+                        "abs_path": r["abs_path"],
+                        "created_at": r["created_at"],
+                        "parent_uuid": r["parent_uuid"],
+                        "descendant_count": descendant_count,
+                        "latest_uuid": tip["uuid"],
+                        "latest_created_at": tip["created_at"],
                         "latest_filename": tip_stem,
                     })
             return result
@@ -283,12 +288,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
         forked_roots = _lineage.compute_forked_roots(maps.parent_map, maps.root_map)
 
         def in_folder(item):
-            rn = item["root_name"]
-            if name_filter and rn != name_filter:
-                return False
-            if prefix_filter and rn != prefix_filter and not rn.startswith(prefix_filter + "/"):
-                return False
-            return True
+            return _lineage.root_name_in_folder(item["root_name"], name_filter, prefix_filter)
 
         result = []
         for leaf in leaves:
