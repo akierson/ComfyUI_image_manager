@@ -1511,3 +1511,20 @@ def test_build_lineage_maps_maps_dangling_parent_to_none():
     maps = build_lineage_maps(rows, dangling_parent="none")
     assert maps.parent_map == {"a": None, "b": "a", "c": None}
     assert maps.root_map == {"a": "a", "b": "a", "c": "c"}
+
+
+class TestRootNameInFolder:
+    def test_exact_name(self):
+        from lineage import root_name_in_folder
+        assert root_name_in_folder("a", "a", None)
+        assert not root_name_in_folder("a/b", "a", None)
+
+    def test_prefix_includes_subfolders_not_siblings(self):
+        from lineage import root_name_in_folder
+        assert root_name_in_folder("a", None, "a")
+        assert root_name_in_folder("a/b", None, "a")
+        assert not root_name_in_folder("ab", None, "a")
+
+    def test_no_filter_matches_everything(self):
+        from lineage import root_name_in_folder
+        assert root_name_in_folder("x", None, None)

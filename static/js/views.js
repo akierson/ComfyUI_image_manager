@@ -173,7 +173,7 @@ async function renderFilmstrip() {
   const strips = await resp.json();
   const content = document.getElementById('content');
   if (strips.length === 0) {
-    const msg = (_activeFilter.rootName || _activeFilter.rootPrefix)
+    const msg = _folderFilterActive(_activeFilter)
       ? 'No images in this folder.'
       : 'No images yet. Save some with ManagedSaveImage.';
     content.innerHTML = `<div class="empty">${msg}</div>`;

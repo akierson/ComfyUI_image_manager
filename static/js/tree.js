@@ -125,11 +125,21 @@ function layoutTree(root) {
   return { nodes, edges };
 }
 
+// True when a folder (exact or prefix) filter is active.
+function _folderFilterActive(filter) {
+  return Boolean(filter.rootName || filter.rootPrefix);
+}
+
+// The one "belongs to the active folder" rule for a folder name. Only
+// meaningful while _folderFilterActive(filter); an exact name wins over a prefix.
+function _folderNameInFilter(folderName, filter) {
+  const name = folderName || '';
+  if (filter.rootName) return name === filter.rootName;
+  return name === filter.rootPrefix || name.startsWith(filter.rootPrefix + '/');
+}
+
 function _treeNodeOutsideFilter(node, filter) {
-  const rn = node.root_name || '';
-  if (filter.rootName) return rn !== filter.rootName;
-  if (filter.rootPrefix) return rn !== filter.rootPrefix && !rn.startsWith(filter.rootPrefix + '/');
-  return false;
+  return _folderFilterActive(filter) && !_folderNameInFilter(node.root_name, filter);
 }
 
 function _treeTitle(data, fallback) {
@@ -137,7 +147,7 @@ function _treeTitle(data, fallback) {
 }
 
 function _chainHereLabel(img, filter) {
-  if (!filter.rootName && !filter.rootPrefix) return '';
+  if (!_folderFilterActive(filter)) return '';
   if (img.folder_count == null || img.chain_total == null) return '';
   return `${img.folder_count} of ${img.chain_total} here`;
 }
@@ -145,7 +155,7 @@ function _chainHereLabel(img, filter) {
 function _filmstripThumbClass(img, index, filter) {
   let cls = 'filmstrip-thumb';
   if (index === 0) cls += ' chain-tip';
-  if ((filter.rootName || filter.rootPrefix) && img.in_folder) cls += ' in-folder';
+  if (_folderFilterActive(filter) && img.in_folder) cls += ' in-folder';
   return cls;
 }
 

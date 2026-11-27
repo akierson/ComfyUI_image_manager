@@ -148,7 +148,7 @@ async function loadSidebar() {
   const folders = await fetch('/image-manager/api/folders').then(r => r.json());
   _lastFolders = folders;
   const treeEl = document.getElementById('sidebar-tree');
-  const allActive = !_activeFilter.rootName && !_activeFilter.rootPrefix;
+  const allActive = !_folderFilterActive(_activeFilter);
   const nodes = buildFolderTree(folders);
   treeEl.innerHTML = `
     <div class="sidebar-all${allActive ? ' active' : ''}" onclick="clearFilter()">All Images</div>
@@ -414,7 +414,7 @@ async function load() {
   const resp = await fetch('/image-manager/api/roots' + _buildFilterParams());
   const roots = await resp.json();
   if (roots.length === 0) {
-    const msg = (_activeFilter.rootName || _activeFilter.rootPrefix)
+    const msg = _folderFilterActive(_activeFilter)
       ? 'No images in this folder.'
       : 'No images yet. Save some with ManagedSaveImage.';
     document.getElementById('content').innerHTML = `<div class="empty">${msg}</div>`;
@@ -422,13 +422,14 @@ async function load() {
   }
   const cardHtml = img => {
         _cardData[img.uuid] = {lbUuid: img.latest_uuid, name: img.root_name, lbRoot: img.uuid, chainRoot: img.uuid, gridChain: true, hasParent: !!img.parent_uuid};
+    const hereLabel = _chainHereLabel(img, _activeFilter);
     return `
             <div class="card" data-uuid="${img.uuid}">
               <img data-im-uuid="${img.latest_uuid}" loading="lazy" alt="${escHtml(img.root_name)}">
               <div class="card-body">
                 <div class="card-name">${img.root_name}</div>
                 ${img.latest_filename ? `<div class="card-tip">${img.latest_filename}</div>` : ''}
-                    ${_chainHereLabel(img, _activeFilter) ? `<div class="card-here">${_chainHereLabel(img, _activeFilter)}</div>` : ''}
+                    ${hereLabel ? `<div class="card-here">${hereLabel}</div>` : ''}
                 ${img.descendant_count > 0 ? `<div style="font-size:0.75rem;color:var(--im-text-muted)">${img.descendant_count} refinement${img.descendant_count !== 1 ? 's' : ''}</div>` : ''}
                 <div style="display:flex;gap:6px;margin-top:4px;">
                   <button onclick="event.stopPropagation();sendToComfy('${img.latest_uuid}',this)"
