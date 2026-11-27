@@ -19,6 +19,7 @@ const root = ref<HTMLElement | null>(null)
 
 const allItems = computed(() => [
   { action: 'open', label: 'Open' },
+  { action: 'reveal', label: 'Show in file manager' },
   { action: 'link', label: 'Link selected to…', gridOnly: true },
   { action: 'send-to-comfy', label: 'Send to Comfy' },
   { action: 'fork', label: 'Fork chain' },

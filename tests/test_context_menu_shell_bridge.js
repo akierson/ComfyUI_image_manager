@@ -18,7 +18,7 @@ function extractFn(name) {
 }
 
 const ACTIONS = {
-  open: '_ctxOpen', link: '_ctxLink', 'send-to-comfy': '_ctxSendToComfy', fork: '_ctxFork',
+  open: '_ctxOpen', reveal: '_ctxReveal', link: '_ctxLink', 'send-to-comfy': '_ctxSendToComfy', fork: '_ctxFork',
   unfork: '_ctxUnfork', move: '_ctxMove', 'unlink-parent': '_ctxUnlinkParent',
   delete: '_deleteSelected', 'copy-uuid': '_ctxCopyUUID',
 };
