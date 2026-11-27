@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Shell: hosts the legacy page (grid, trees, import, orphans) and the Vue components moved out of it.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import ContextMenu from './components/ContextMenu.vue'
 import Lightbox from './components/Lightbox.vue'
 import { useLightbox, type LightboxEntry } from './lightbox'
 
@@ -21,11 +22,31 @@ async function resolveImageSrc(uuid: string): Promise<string | null> {
   return r === w.TIFF_DECODE_FAILED ? null : r
 }
 
+const ctx = ref({ open: false, x: 0, y: 0, uuid: '', isForkedRoot: false, hasParent: false, gridOnly: true })
+function closeContextMenu() {
+  ctx.value.open = false
+}
+
 function onMessage(e: MessageEvent) {
   if (e.origin !== window.location.origin) return
   const d = e.data
   if (!d || typeof d !== 'object') return
-  if (d.type === 'im:lightbox-open') {
+  if (d.type === 'im:context-menu') {
+    const r = frame.value?.getBoundingClientRect()
+    if (d.light !== undefined) document.documentElement.setAttribute('data-theme', d.light ? 'light' : 'dark')
+    ctx.value = {
+      open: true,
+      x: (d.x ?? 0) + (r?.left ?? 0),
+      y: (d.y ?? 0) + (r?.top ?? 0),
+      uuid: d.uuid,
+      isForkedRoot: !!d.isForkedRoot,
+      hasParent: !!d.hasParent,
+      gridOnly: d.gridOnly !== false,
+    }
+  } else if (d.type === 'im:context-menu-close') {
+    closeContextMenu()
+  } else if (d.type === 'im:lightbox-open') {
+    closeContextMenu()
     if (d.light !== undefined) document.documentElement.setAttribute('data-theme', d.light ? 'light' : 'dark')
     lb.open(d.uuid, d.name, d.rootUuid, (d.nav ?? []) as LightboxEntry[])
   } else if (d.type === 'im:lightbox-close') {
@@ -50,6 +71,11 @@ function onLightboxClosed() {
       class="im-legacy"
       title="Image Manager"
       :src="legacySrc ?? '/image-manager/legacy'"
+    />
+    <ContextMenu
+      v-bind="ctx"
+      @select="(action: string, uuid: string) => legacy().imCtxAction?.(action, uuid)"
+      @close="closeContextMenu"
     />
     <Lightbox
       :resolve-image-src="resolveImageSrc"

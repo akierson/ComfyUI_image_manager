@@ -3,7 +3,26 @@
 
 let _ctxUuid = null;
 
+// Inside the Vue shell (iframe) the shell draws the image menu; the legacy
+// #context-menu is the fallback when the page runs on its own.
+function _inShell() {
+  return window.parent !== window;
+}
+
+function _postContextMenu(x, y, uuid, gridOnly, isForkedRoot, hasParent) {
+  window.parent.postMessage({
+    type: 'im:context-menu', uuid, x, y, gridOnly, isForkedRoot, hasParent,
+    light: document.documentElement.dataset.theme === 'light',
+  }, window.location.origin);
+}
+
 function _showContextMenu(x, y, uuid) {
+  if (_inShell()) {
+    _ctxUuid = uuid;
+    _postContextMenu(x, y, uuid, true,
+      !!_cardData[uuid]?.is_forked_root, !!_cardData[uuid]?.hasParent);
+    return;
+  }
   _ctxUuid = uuid;
   const menu = document.getElementById('context-menu');
   menu.style.display = 'block';
@@ -27,6 +46,11 @@ function _showContextMenu(x, y, uuid) {
 
 // Tree variant: only single-UUID items; state comes from the tree node data.
 function _showTreeContextMenu(x, y, uuid) {
+  if (_inShell()) {
+    _ctxUuid = uuid;
+    _postContextMenu(x, y, uuid, false, true, !!_treeNodeMap[uuid]?.parent_uuid);
+    return;
+  }
   _showContextMenu(x, y, uuid);
   const menu = document.getElementById('context-menu');
   menu.querySelectorAll('.ctx-grid-only').forEach(el => { el.style.display = 'none'; });
@@ -57,6 +81,7 @@ function _onTreeContextMenu(e) {
 document.getElementById('tree-svg').addEventListener('contextmenu', _onTreeContextMenu);
 
 function _hideContextMenu() {
+  if (_inShell()) window.parent.postMessage({ type: 'im:context-menu-close' }, window.location.origin);
   document.getElementById('context-menu').style.display = 'none';
   _ctxUuid = null;
 }
@@ -367,6 +392,20 @@ function _ctxCopyUUID() {
   _hideContextMenu();
   navigator.clipboard.writeText(uuid).then(() => showToast('UUID copied', false));
 }
+
+// Called by the shell's Vue ContextMenu when an item is chosen.
+function imCtxAction(action, uuid) {
+  const handlers = {
+    'open': _ctxOpen, 'link': _ctxLink, 'send-to-comfy': _ctxSendToComfy, 'fork': _ctxFork,
+    'unfork': _ctxUnfork, 'move': _ctxMove, 'unlink-parent': _ctxUnlinkParent,
+    'delete': _deleteSelected, 'copy-uuid': _ctxCopyUUID,
+  };
+  const fn = handlers[action];
+  if (!fn) return;
+  _ctxUuid = uuid;
+  return fn();
+}
+window.imCtxAction = imCtxAction;
 
 function _toggleCardSelection(uuid, cardEl) {
   if (_selectedUUIDs.has(uuid)) {
