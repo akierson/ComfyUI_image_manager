@@ -579,31 +579,26 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
             raise web.HTTPBadRequest(reason=msg)
         return web.json_response(result)
 
-    @routes.post("/image-manager/api/move-chains")
-    async def move_chains_route(request):
+    async def _run_move(request, ids_key, move_fn):
+        """Shared move-* handler: validate ids and target_folder, map ValueError to 400."""
         body = await request.json()
-        root_uuids = body.get("root_uuids", [])
-        target_folder = body.get("target_folder", "").strip()
-        if not root_uuids or not target_folder:
-            raise web.HTTPBadRequest(reason="root_uuids and target_folder required")
+        ids = body.get(ids_key, [])
+        target_folder = (body.get("target_folder") or "").strip()
+        if not ids or not target_folder:
+            raise web.HTTPBadRequest(reason=f"{ids_key} and target_folder required")
         try:
-            result = _lineage.move_chains(root_uuids, target_folder, db_path, managed_root)
+            result = move_fn(ids, target_folder, db_path, managed_root)
         except ValueError as e:
             raise web.HTTPBadRequest(reason=str(e))
         return web.json_response(result)
 
+    @routes.post("/image-manager/api/move-chains")
+    async def move_chains_route(request):
+        return await _run_move(request, "root_uuids", _lineage.move_chains)
+
     @routes.post("/image-manager/api/move-images")
     async def move_images_route(request):
-        body = await request.json()
-        uuids = body.get("uuids", [])
-        target_folder = (body.get("target_folder") or "").strip()
-        if not uuids or not target_folder:
-            raise web.HTTPBadRequest(reason="uuids and target_folder required")
-        try:
-            result = _lineage.move_images(uuids, target_folder, db_path, managed_root)
-        except ValueError as e:
-            raise web.HTTPBadRequest(reason=str(e))
-        return web.json_response(result)
+        return await _run_move(request, "uuids", _lineage.move_images)
 
     @routes.post("/image-manager/api/import-folder")
     async def import_folder_route(request):

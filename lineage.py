@@ -8,6 +8,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 import torch
 from PIL import Image
@@ -1012,29 +1013,52 @@ def import_folder(source_path: Path, managed_root: Path, db_path: Path):
     yield ('done', f"imported: {imported}, skipped: {skipped}")
 
 
-def move_chains(root_uuids: list, target_folder: str, db_path: Path, managed_root: Path) -> dict:
-    """Reassign root_name for all images in the given chains; rewrite their sidecar JSONs."""
+class _ImageRef(NamedTuple):
+    uuid: str
+    abs_path: str
+
+
+def _clean_target_folder(target_folder) -> str:
+    """Strip target_folder; raise ValueError if it is missing or blank."""
     if not target_folder or not target_folder.strip():
         raise ValueError("target_folder must not be empty")
-    target_folder = target_folder.strip()
+    return target_folder.strip()
+
+
+def _assign_root_name(con, match_column: str, match_value: str, images: list,
+                      target_folder: str, *, strict_sidecars: bool) -> None:
+    """Set root_name to target_folder on the DB rows where match_column == match_value
+    and on the sidecars of `images`. strict_sidecars=True lets sidecar read/write errors
+    propagate (a missing sidecar is skipped); False swallows them via _update_sidecar."""
+    for image in images:
+        if strict_sidecars:
+            sidecar_path = Path(image.abs_path).with_suffix(".json")
+            if sidecar_path.exists():
+                sidecar = json.loads(sidecar_path.read_text())
+                sidecar["root_name"] = target_folder
+                sidecar_path.write_text(json.dumps(sidecar, indent=2))
+        else:
+            _update_sidecar(
+                Path(image.abs_path),
+                lambda meta: meta.__setitem__("root_name", target_folder),
+            )
+    # match_column is only ever a fixed internal literal ("root_uuid" / "uuid")
+    con.execute(f"UPDATE images SET root_name = ? WHERE {match_column} = ?",
+                (target_folder, match_value))
+
+
+def move_chains(root_uuids: list, target_folder: str, db_path: Path, managed_root: Path) -> dict:
+    """Reassign root_name for all images in the given chains; rewrite their sidecar JSONs."""
+    target_folder = _clean_target_folder(target_folder)
     with _db_connection(db_path) as con:
         moved = 0
         for root_uuid in root_uuids:
-            rows = con.execute(
+            images = [_ImageRef(*r) for r in con.execute(
                 "SELECT uuid, abs_path FROM images WHERE root_uuid = ?", (root_uuid,)
-            ).fetchall()
-            for img_uuid, abs_path_str in rows:
-                abs_path = Path(abs_path_str)
-                sidecar_path = abs_path.with_suffix(".json")
-                if sidecar_path.exists():
-                    sidecar = json.loads(sidecar_path.read_text())
-                    sidecar["root_name"] = target_folder
-                    sidecar_path.write_text(json.dumps(sidecar, indent=2))
-            con.execute(
-                "UPDATE images SET root_name = ? WHERE root_uuid = ?",
-                (target_folder, root_uuid),
-            )
-            moved += len(rows)
+            ).fetchall()]
+            _assign_root_name(con, "root_uuid", root_uuid, images, target_folder,
+                              strict_sidecars=True)
+            moved += len(images)
         con.commit()
     return {"moved": moved, "target_folder": target_folder}
 
@@ -1043,31 +1067,24 @@ def move_images(uuids: list, target_folder: str, db_path: Path, managed_root: Pa
     """Set root_name for only the given images (DB and sidecar); lineage fields are untouched.
 
     Raises ValueError (changing nothing) on an empty target, empty uuid list or unknown uuid."""
-    if not target_folder or not target_folder.strip():
-        raise ValueError("target_folder must not be empty")
-    target_folder = target_folder.strip()
+    target_folder = _clean_target_folder(target_folder)
     uuids = list(dict.fromkeys(uuids or []))
     if not uuids:
         raise ValueError("uuids must not be empty")
     with _db_connection(db_path) as con:
-        rows = []
+        images = []
         for img_uuid in uuids:
             row = con.execute(
                 "SELECT uuid, abs_path FROM images WHERE uuid = ?", (img_uuid,)
             ).fetchone()
             if row is None:
                 raise ValueError(f"unknown uuid: {img_uuid}")
-            rows.append(row)
-        for img_uuid, abs_path_str in rows:
-            _update_sidecar(
-                Path(abs_path_str),
-                lambda meta: meta.__setitem__("root_name", target_folder),
-            )
-            con.execute(
-                "UPDATE images SET root_name = ? WHERE uuid = ?", (target_folder, img_uuid)
-            )
+            images.append(_ImageRef(*row))
+        for image in images:
+            _assign_root_name(con, "uuid", image.uuid, [image], target_folder,
+                              strict_sidecars=False)
         con.commit()
-    return {"moved": len(rows), "target_folder": target_folder}
+    return {"moved": len(images), "target_folder": target_folder}
 
 
 def _reroot_children(con, img_uuid: str) -> None:

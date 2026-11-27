@@ -2248,6 +2248,41 @@ async def test_move_chains_missing_fields_returns_400(workspace, aiohttp_client)
     assert resp.status == 400
 
 
+@pytest.mark.asyncio
+async def test_move_chains_null_target_folder_returns_400(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "keep", {}, workspace["root"], workspace["db"])
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+
+    resp = await client.post(
+        "/image-manager/api/move-chains",
+        json={"root_uuids": [root["uuid"]], "target_folder": None},
+    )
+    assert resp.status == 400
+
+    con = sqlite3.connect(workspace["db"])
+    assert {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()} == {"keep"}
+
+
+@pytest.mark.asyncio
+async def test_move_chains_missing_sidecar_still_moves_in_db(workspace, aiohttp_client):
+    img = torch.zeros(1, 8, 8, 3)
+    root = save_image(img, "old", {}, workspace["root"], workspace["db"])
+    Path(root["abs_path"]).with_suffix(".json").unlink()
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+
+    resp = await client.post(
+        "/image-manager/api/move-chains",
+        json={"root_uuids": [root["uuid"]], "target_folder": "new"},
+    )
+    assert resp.status == 200
+    assert (await resp.json())["moved"] == 1
+
+    con = sqlite3.connect(workspace["db"])
+    assert con.execute("SELECT root_name FROM images").fetchall() == [("new",)]
+    assert not Path(root["abs_path"]).with_suffix(".json").exists()
+
+
 # --- move-images ---
 
 @pytest.mark.asyncio
