@@ -80,3 +80,18 @@ describe('ContextMenu', () => {
     expect(style).toContain('var(--')
   })
 })
+
+describe('ContextMenu gridOnly', () => {
+  it('hides Link, Move and Delete when gridOnly is false', () => {
+    const w = mount(ContextMenu, { props: { ...base, gridOnly: false }, attachTo: document.body })
+    mounted.push(w)
+    expect(labels(w)).toEqual(['Open', 'Send to Comfy', 'Fork chain', 'Unfork', 'Unlink parent', 'Copy UUID'])
+    expect(w.find('[role="separator"]').exists()).toBe(false)
+  })
+
+  it('renders all nine items when gridOnly is true', () => {
+    const w = mount(ContextMenu, { props: { ...base, gridOnly: true }, attachTo: document.body })
+    mounted.push(w)
+    expect(labels(w)).toHaveLength(9)
+  })
+})

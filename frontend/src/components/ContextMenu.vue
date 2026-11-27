@@ -1,29 +1,34 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-const props = defineProps<{
-  open: boolean
-  x: number
-  y: number
-  uuid: string
-  isForkedRoot: boolean
-  hasParent: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    x: number
+    y: number
+    uuid: string
+    isForkedRoot: boolean
+    hasParent: boolean
+    gridOnly?: boolean
+  }>(),
+  { gridOnly: true },
+)
 const emit = defineEmits<{ select: [action: string, uuid: string]; close: [] }>()
 
 const root = ref<HTMLElement | null>(null)
 
-const items = computed(() => [
+const allItems = computed(() => [
   { action: 'open', label: 'Open' },
-  { action: 'link', label: 'Link selected to…' },
+  { action: 'link', label: 'Link selected to…', gridOnly: true },
   { action: 'send-to-comfy', label: 'Send to Comfy' },
   { action: 'fork', label: 'Fork chain' },
   { action: 'unfork', label: 'Unfork', disabled: !props.isForkedRoot },
-  { action: 'move', label: 'Move to folder' },
+  { action: 'move', label: 'Move to folder', gridOnly: true },
   { action: 'unlink-parent', label: 'Unlink parent', disabled: !props.hasParent },
-  { action: 'delete', label: 'Delete', danger: true, separatorBefore: true },
+  { action: 'delete', label: 'Delete', danger: true, separatorBefore: props.gridOnly, gridOnly: true },
   { action: 'copy-uuid', label: 'Copy UUID' },
 ])
+const items = computed(() => allItems.value.filter((i) => props.gridOnly || !i.gridOnly))
 
 function choose(item: { action: string; disabled?: boolean }) {
   if (item.disabled) return
