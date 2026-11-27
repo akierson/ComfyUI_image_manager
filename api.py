@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import sqlite3
 from pathlib import Path
 
 from aiohttp import web
@@ -21,6 +22,18 @@ except ImportError:
     from workflow_export import build_send_workflow, NoWorkflowMetadata
 
 _db_connection = _lineage._db_connection
+
+
+def _named_rows(con, sql, params=()):
+    """Run a query and return rows readable by column name."""
+    cur = con.cursor()
+    cur.row_factory = sqlite3.Row
+    return cur.execute(sql, params).fetchall()
+
+
+def _link_rows(con):
+    """Every image's uuid, parent_uuid and root_uuid, readable by name."""
+    return _named_rows(con, "SELECT uuid, parent_uuid, root_uuid FROM images")
 
 
 def _tz_offset(request) -> int:
@@ -179,51 +192,54 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
                     name_clause, name_params = _name_filter_clause(name_filter, prefix_filter)
                     where += name_clause
                     params.extend(name_params)
-                    rows = con.execute(
+                    rows = _named_rows(
+                        con,
                         f"SELECT i.uuid, i.root_name, i.filename, i.abs_path, i.created_at, i.parent_uuid, i.root_uuid "
                         f"FROM images i "
                         f"JOIN (SELECT root_uuid, MAX(created_at) as latest FROM images GROUP BY root_uuid) tip "
                         f"  ON tip.root_uuid = i.uuid "
                         f"WHERE {where}",
                         params,
-                    ).fetchall()
+                    )
                 elif name_filter or prefix_filter:
                     name_clause, name_params = _name_filter_clause(name_filter, prefix_filter, col="root_name")
-                    rows = con.execute(
+                    rows = _named_rows(
+                        con,
                         "SELECT uuid, root_name, filename, abs_path, created_at, parent_uuid, root_uuid "
                         f"FROM images WHERE 1=1{name_clause} ORDER BY created_at DESC",
                         name_params,
-                    ).fetchall()
+                    )
                 else:
-                    rows = con.execute(
+                    rows = _named_rows(
+                        con,
                         "SELECT uuid, root_name, filename, abs_path, created_at, parent_uuid, root_uuid FROM images"
-                    ).fetchall()
+                    )
                 if tag_filter:
                     tagged_uuids = {
                         r[0] for r in con.execute(
                             "SELECT image_uuid FROM image_tags WHERE tag = ?", (tag_filter,)
                         )
                     }
-                    rows = [r for r in rows if r[0] in tagged_uuids]
-                all_rows = con.execute("SELECT uuid, parent_uuid, root_uuid FROM images").fetchall()
+                    rows = [r for r in rows if r["uuid"] in tagged_uuids]
+                all_rows = _link_rows(con)
             return rows, all_rows
 
         loop = asyncio.get_event_loop()
         rows, all_rows = await loop.run_in_executor(None, _read)
 
-        parent_map = {r[0]: r[1] for r in all_rows}
-        root_map = {r[0]: r[2] for r in all_rows}
-        global_root_counts = Counter(r[2] for r in all_rows)
+        maps = _lineage.build_lineage_maps(all_rows)
+        global_root_counts = Counter(r["root_uuid"] for r in all_rows)
 
-        generations = _lineage.compute_generations(parent_map)
-        forked_roots = _lineage.compute_forked_roots(parent_map, root_map)
+        generations = _lineage.compute_generations(maps.parent_map)
+        forked_roots = _lineage.compute_forked_roots(maps.parent_map, maps.root_map)
 
         result = [
-            {"uuid": r[0], "root_name": r[1], "filename": r[2],
-             "abs_path": r[3], "created_at": r[4], "parent_uuid": r[5], "root_uuid": r[6],
-             "generation": generations[r[0]],
-             "orphan": global_root_counts[r[6]] == 1,
-             "is_forked_root": forked_roots[r[0]]}
+            {"uuid": r["uuid"], "root_name": r["root_name"], "filename": r["filename"],
+             "abs_path": r["abs_path"], "created_at": r["created_at"],
+             "parent_uuid": r["parent_uuid"], "root_uuid": r["root_uuid"],
+             "generation": generations[r["uuid"]],
+             "orphan": global_root_counts[r["root_uuid"]] == 1,
+             "is_forked_root": forked_roots[r["uuid"]]}
             for r in rows
         ]
         if orphan_filter:
@@ -249,12 +265,11 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
         name_filter = request.rel_url.query.get("root_name")
         prefix_filter = request.rel_url.query.get("root_prefix")
         with _db_connection(db_path) as con:
-            rows = con.execute(
-                "SELECT uuid, root_uuid, root_name, filename, parent_uuid, created_at FROM images"
-            ).fetchall()
-        by_uuid = {r[0]: {"uuid": r[0], "root_uuid": r[1], "root_name": r[2],
-                           "filename": r[3], "parent_uuid": r[4], "created_at": r[5]}
-                   for r in rows}
+            rows = _named_rows(
+                con,
+                "SELECT uuid, root_uuid, root_name, filename, parent_uuid, created_at FROM images",
+            )
+        by_uuid = {r["uuid"]: dict(r) for r in rows}
         # Build same-chain children map
         children = {}  # parent_uuid -> [child_uuid, ...]
         for r in by_uuid.values():
@@ -264,10 +279,8 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
         leaves = [r for r in by_uuid.values() if r["uuid"] not in children]
 
         # A dangling parent is mapped to None (not a forked root).
-        parent_map = {u: (r["parent_uuid"] if r["parent_uuid"] in by_uuid else None)
-                      for u, r in by_uuid.items()}
-        root_map = {u: r["root_uuid"] for u, r in by_uuid.items()}
-        forked_roots = _lineage.compute_forked_roots(parent_map, root_map)
+        maps = _lineage.build_lineage_maps(rows, dangling_parent="none")
+        forked_roots = _lineage.compute_forked_roots(maps.parent_map, maps.root_map)
 
         def in_folder(item):
             rn = item["root_name"]
@@ -324,27 +337,29 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
             # Fetch the whole chain plus its one-level cross-chain stubs up front.
             cols = "uuid, root_name, filename, created_at, parent_uuid, root_uuid"
             chain_rows = {
-                r[0]: r for r in con.execute(
+                r["uuid"]: r for r in _named_rows(
+                    con,
                     "SELECT " + cols + " FROM images WHERE root_uuid = ? ORDER BY rowid",
                     (chain_root,),
                 )
             }
-            stub_rows = con.execute(
+            stub_rows = _named_rows(
+                con,
                 "SELECT " + cols + " FROM images WHERE root_uuid != ? AND parent_uuid IN "
                 "(SELECT uuid FROM images WHERE root_uuid = ?) ORDER BY rowid",
                 (chain_root, chain_root),
-            ).fetchall()
+            )
             children_of = {}
             for u, r in chain_rows.items():
-                if r[4] in chain_rows:
-                    children_of.setdefault(r[4], []).append(u)
+                if r["parent_uuid"] in chain_rows:
+                    children_of.setdefault(r["parent_uuid"], []).append(u)
             stubs_of = {}
             for r in stub_rows:
-                stubs_of.setdefault(r[4], []).append(r)
+                stubs_of.setdefault(r["parent_uuid"], []).append(r)
             # Parents outside the chain count as "no parent" so depth is chain-relative.
-            gens = _lineage.compute_generations({
-                u: (r[4] if r[4] in chain_rows else None) for u, r in chain_rows.items()
-            })
+            gens = _lineage.compute_generations(
+                _lineage.build_lineage_maps(chain_rows.values(), dangling_parent="none").parent_map
+            )
 
             def build_node(img_uuid, offset, visited):
                 """offset maps a precomputed chain depth to the displayed generation."""
@@ -360,26 +375,26 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
                     if n is not None
                 ]
                 node = {
-                    "uuid": row[0],
-                    "root_name": row[1],
-                    "filename": row[2],
-                    "created_at": row[3],
-                    "parent_uuid": row[4],
+                    "uuid": row["uuid"],
+                    "root_name": row["root_name"],
+                    "filename": row["filename"],
+                    "created_at": row["created_at"],
+                    "parent_uuid": row["parent_uuid"],
                     "generation": generation,
                     "cross_chain": False,
                     "children": children,
                 }
                 # Cross-chain stubs are always leaves — never recurse into their descendants
                 for srow in stubs_of.get(img_uuid, []):
-                    if srow[0] in visited:
+                    if srow["uuid"] in visited:
                         continue
-                    visited.add(srow[0])
+                    visited.add(srow["uuid"])
                     node["children"].append({
-                        "uuid": srow[0],
-                        "root_name": srow[1],
-                        "filename": srow[2],
-                        "created_at": srow[3],
-                        "parent_uuid": srow[4],
+                        "uuid": srow["uuid"],
+                        "root_name": srow["root_name"],
+                        "filename": srow["filename"],
+                        "created_at": srow["created_at"],
+                        "parent_uuid": srow["parent_uuid"],
                         "generation": generation + 1,
                         "cross_chain": True,
                         "children": [],
@@ -393,7 +408,7 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
                     for oid, orow in chain_rows.items():
                         if oid == img_uuid or oid in seen:
                             continue
-                        if orow[4] is not None and orow[4] in chain_rows:
+                        if orow["parent_uuid"] is not None and orow["parent_uuid"] in chain_rows:
                             continue
                         orphan_node = build_node(oid, generation + 1 - gens[oid], visited)
                         if orphan_node:
@@ -697,18 +712,16 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
                 ).fetchall()
 
             # Fetch all rows for generation computation (needed even in filtered mode)
-            all_rows_for_gen = con.execute(
-                "SELECT uuid, parent_uuid FROM images"
-            ).fetchall()
+            all_rows_for_gen = _link_rows(con)
 
         if not rows:
             await emit({"status": "done", "clusters": {}})
             return response
 
         # Compute generation depth via in-memory parent walk
-        parent_map = {r[0]: r[1] for r in all_rows_for_gen}
-
-        generations = _lineage.compute_generations(parent_map)
+        generations = _lineage.compute_generations(
+            _lineage.build_lineage_maps(all_rows_for_gen).parent_map
+        )
 
         # Determine orphans: root_uuid that appears exactly once in the filtered set
         from collections import Counter
@@ -812,20 +825,20 @@ def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | N
                 _uuid, root_name, root_uuid, parent_uuid, filename, abs_path, created_at = row
                 # Gather the ancestor slice {uuid: parent_uuid}; a dangling
                 # parent is mapped to None so it is not counted as a hop.
-                parent_map = {}
+                ancestors = {}
                 current = img_uuid
-                while current is not None and current not in parent_map:
-                    r = con.execute(
-                        "SELECT parent_uuid FROM images WHERE uuid = ?", (current,)
-                    ).fetchone()
-                    if not r:
+                while current is not None and current not in ancestors:
+                    found = _named_rows(
+                        con,
+                        "SELECT uuid, parent_uuid, root_uuid FROM images WHERE uuid = ?",
+                        (current,),
+                    )
+                    if not found:
                         break
-                    parent_map[current] = r[0]
-                    current = r[0]
-                for u, p in parent_map.items():
-                    if p is not None and p not in parent_map:
-                        parent_map[u] = None
-                generation = _lineage.compute_generations(parent_map)[img_uuid]
+                    ancestors[current] = found[0]
+                    current = found[0]["parent_uuid"]
+                maps = _lineage.build_lineage_maps(ancestors.values(), dangling_parent="none")
+                generation = _lineage.compute_generations(maps.parent_map)[img_uuid]
                 tags = _tags.tags_for(con, img_uuid)
             return (_uuid, root_name, root_uuid, parent_uuid, filename, abs_path, created_at, generation, tags)
 

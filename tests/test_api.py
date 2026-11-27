@@ -29,6 +29,23 @@ def clear_pending_notices():
     get_pending_notices().clear()
 
 
+def save_root(workspace, name):
+    """Save a root image named `name` in the workspace."""
+    return save_image(torch.zeros(1, 8, 8, 3), name, {}, workspace["root"], workspace["db"])
+
+
+def save_child(workspace, name, parent):
+    """Save an image named `name` whose parent is the saved image `parent`."""
+    prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": parent["filename"]}}}
+    return save_image(torch.zeros(1, 8, 8, 3), name, prompt, workspace["root"], workspace["db"])
+
+
+async def api_get(workspace, aiohttp_client, url):
+    """GET `url` from a fresh app over the workspace."""
+    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    return await client.get(url)
+
+
 @pytest.fixture
 def client(workspace, aiohttp_client, event_loop):
     app = make_app(workspace["root"], workspace["db"])
@@ -165,12 +182,9 @@ async def test_roots_latest_uuid_isolated_per_root(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_tree_root_with_no_children(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{root['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{root['uuid']}")
     assert resp.status == 200
     data = await resp.json()
 
@@ -180,15 +194,11 @@ async def test_tree_root_with_no_children(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_tree_includes_children(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
 
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "refined", child_prompt, workspace["root"], workspace["db"])
+    child = save_child(workspace, "refined", root)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{root['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{root['uuid']}")
     data = await resp.json()
 
     assert len(data["children"]) == 1
@@ -534,21 +544,16 @@ async def test_roots_date_filter_uses_tip_date(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_leaf_strips_empty(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/leaf-strips")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/leaf-strips")
     assert resp.status == 200
     assert await resp.json() == []
 
 
 @pytest.mark.asyncio
 async def test_leaf_strips_orphan_is_gen0_single_image_row(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    orphan = save_image(img, "solo", {}, workspace["root"], workspace["db"])
+    orphan = save_root(workspace, "solo")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/leaf-strips")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/leaf-strips")
     data = await resp.json()
 
     assert len(data) == 1
@@ -562,17 +567,13 @@ async def test_leaf_strips_orphan_is_gen0_single_image_row(workspace, aiohttp_cl
 
 @pytest.mark.asyncio
 async def test_leaf_strips_cross_chain_child_does_not_disqualify_parent_as_leaf(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root_a = save_image(img, "chain_a", {}, workspace["root"], workspace["db"])
+    root_a = save_root(workspace, "chain_a")
     # Save child in chain_a, then fork it to chain_b — cross-chain parent_uuid preserved
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root_a["filename"]}}}
-    child = save_image(img, "chain_a", child_prompt, workspace["root"], workspace["db"])
+    child = save_child(workspace, "chain_a", root_a)
     from lineage import fork_chain
     fork_chain(child["uuid"], "chain_b", workspace["db"], workspace["root"])
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/leaf-strips")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/leaf-strips")
     data = await resp.json()
 
     leaf_uuids = {s["leaf_uuid"] for s in data}
@@ -591,9 +592,8 @@ async def test_chains_endpoint_is_removed(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_leaf_strips_root_name_filter_scopes_to_folder(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "alpha", {}, workspace["root"], workspace["db"])
-    save_image(img, "beta", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "alpha")
+    save_root(workspace, "beta")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -609,10 +609,9 @@ async def test_leaf_strips_root_name_filter_scopes_to_folder(workspace, aiohttp_
 
 @pytest.mark.asyncio
 async def test_leaf_strips_root_prefix_includes_parent_and_subfolders(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "people", {}, workspace["root"], workspace["db"])
-    r_sub = save_image(img, "alice", {}, workspace["root"], workspace["db"])
-    save_image(img, "other", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "people")
+    r_sub = save_root(workspace, "alice")
+    save_root(workspace, "other")
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET root_name='people/alice', root_uuid=? WHERE uuid=?", (r_sub["uuid"], r_sub["uuid"]))
     con.commit(); con.close()
@@ -628,14 +627,12 @@ async def test_leaf_strips_root_prefix_includes_parent_and_subfolders(workspace,
 
 @pytest.mark.asyncio
 async def test_leaf_strips_date_filter_uses_leaf_date_not_root_date(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET created_at = '2020-01-01 00:00:00' WHERE uuid = ?", (root["uuid"],))
     con.commit()
     con.close()
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
+    child = save_child(workspace, "portrait", root)
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET created_at = '2020-06-15 00:00:00' WHERE uuid = ?", (child["uuid"],))
     con.commit()
@@ -657,15 +654,11 @@ async def test_leaf_strips_date_filter_uses_leaf_date_not_root_date(workspace, a
 
 @pytest.mark.asyncio
 async def test_leaf_strips_branched_chain_produces_two_rows_with_shared_ancestor(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
-    child_a_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child_a = save_image(img, "base", child_a_prompt, workspace["root"], workspace["db"])
-    child_b = save_image(img, "base", child_a_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
+    child_a = save_child(workspace, "base", root)
+    child_b = save_child(workspace, "base", root)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/leaf-strips")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/leaf-strips")
     data = await resp.json()
 
     assert len(data) == 2
@@ -679,17 +672,13 @@ async def test_leaf_strips_branched_chain_produces_two_rows_with_shared_ancestor
 
 @pytest.mark.asyncio
 async def test_leaf_strips_includes_is_forked_root_field(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "source", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "source", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "source")
+    child = save_child(workspace, "source", root)
 
     from lineage import fork_chain
     fork_chain(child["uuid"], "forked", workspace["db"], workspace["root"])
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/leaf-strips")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/leaf-strips")
     data = await resp.json()
 
     strip = next(s for s in data if s["leaf_uuid"] == child["uuid"])
@@ -699,16 +688,11 @@ async def test_leaf_strips_includes_is_forked_root_field(workspace, aiohttp_clie
 
 @pytest.mark.asyncio
 async def test_leaf_strips_linear_chain_all_images_newest_first(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "base", child_prompt, workspace["root"], workspace["db"])
-    grandchild_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
-    grandchild = save_image(img, "base", grandchild_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
+    child = save_child(workspace, "base", root)
+    grandchild = save_child(workspace, "base", child)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/leaf-strips")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/leaf-strips")
     data = await resp.json()
 
     assert len(data) == 1
@@ -721,14 +705,10 @@ async def test_leaf_strips_linear_chain_all_images_newest_first(workspace, aioht
 
 @pytest.mark.asyncio
 async def test_leaf_strips_includes_root_uuid_per_strip(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "base", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
+    child = save_child(workspace, "base", root)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/leaf-strips")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/leaf-strips")
     data = await resp.json()
 
     assert len(data) == 1
@@ -764,9 +744,8 @@ async def test_cluster_with_images_streams_backend_and_done(workspace, aiohttp_c
     from PIL import Image as PilImage
 
     # Save two real PNGs so the route can embed them
-    img = torch.zeros(1, 8, 8, 3)
-    r1 = save_image(img, "a", {}, workspace["root"], workspace["db"])
-    r2 = save_image(img, "b", {}, workspace["root"], workspace["db"])
+    r1 = save_root(workspace, "a")
+    r2 = save_root(workspace, "b")
 
     # Stub clustering so the test doesn't depend on sklearn
     fake_embeddings = np.zeros((2, 192))
@@ -792,9 +771,8 @@ async def test_cluster_with_images_streams_backend_and_done(workspace, aiohttp_c
 async def test_cluster_filter_by_root_name_excludes_others(workspace, aiohttp_client):
     import numpy as np
 
-    img = torch.zeros(1, 8, 8, 3)
-    r_alpha = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
-    r_beta = save_image(img, "beta", {}, workspace["root"], workspace["db"])
+    r_alpha = save_root(workspace, "alpha")
+    r_beta = save_root(workspace, "beta")
 
     fake_embeddings = np.zeros((1, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
@@ -815,8 +793,7 @@ async def test_cluster_filter_by_root_name_excludes_others(workspace, aiohttp_cl
 async def test_cluster_filter_by_date_excludes_others(workspace, aiohttp_client):
     import numpy as np
 
-    img = torch.zeros(1, 8, 8, 3)
-    r1 = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    r1 = save_root(workspace, "portrait")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -848,15 +825,13 @@ async def test_cluster_filter_by_date_excludes_others(workspace, aiohttp_client)
 async def test_cluster_date_filter_uses_tip_date(workspace, aiohttp_client):
     import numpy as np
 
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET created_at = '2020-01-01 00:00:00' WHERE uuid = ?", (root["uuid"],))
     con.commit()
     con.close()
 
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
+    child = save_child(workspace, "portrait", root)
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET created_at = '2020-01-10 00:00:00' WHERE uuid = ?", (child["uuid"],))
     con.commit()
@@ -894,8 +869,7 @@ async def test_cluster_date_filter_uses_tip_date(workspace, aiohttp_client):
 async def test_cluster_items_are_enriched_dicts(workspace, aiohttp_client):
     """Each cluster item is a dict with uuid, root_uuid, generation, parent_uuid, filename, orphan."""
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "alpha")
 
     fake_embeddings = np.zeros((1, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
@@ -922,11 +896,9 @@ async def test_cluster_items_are_enriched_dicts(workspace, aiohttp_client):
 async def test_cluster_root_name_filter_includes_children(workspace, aiohttp_client):
     """root_name filter must return roots AND children, not just root images."""
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "alpha", child_prompt, workspace["root"], workspace["db"])
-    save_image(img, "beta", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "alpha")
+    child = save_child(workspace, "alpha", root)
+    save_root(workspace, "beta")
 
     fake_embeddings = np.zeros((2, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
@@ -947,12 +919,9 @@ async def test_cluster_root_name_filter_includes_children(workspace, aiohttp_cli
 async def test_cluster_generation_depth(workspace, aiohttp_client):
     """generation=0 for root, 1 for child, 2 for grandchild."""
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "chain", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "chain", child_prompt, workspace["root"], workspace["db"])
-    grand_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
-    grandchild = save_image(img, "chain", grand_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "chain")
+    child = save_child(workspace, "chain", root)
+    grandchild = save_child(workspace, "chain", child)
 
     fake_embeddings = np.zeros((3, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
@@ -974,9 +943,8 @@ async def test_cluster_generation_depth(workspace, aiohttp_client):
 async def test_cluster_terminates_on_parent_uuid_cycle(workspace, aiohttp_client):
     """A parent_uuid cycle in the DB must not hang or error the cluster endpoint."""
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    a = save_image(img, "loop", {}, workspace["root"], workspace["db"])
-    b = save_image(img, "loop", {}, workspace["root"], workspace["db"])
+    a = save_root(workspace, "loop")
+    b = save_root(workspace, "loop")
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (b["uuid"], a["uuid"]))
     con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (a["uuid"], b["uuid"]))
@@ -1001,9 +969,8 @@ async def test_cluster_terminates_on_parent_uuid_cycle(workspace, aiohttp_client
 @pytest.mark.asyncio
 async def test_metadata_terminates_on_parent_uuid_cycle(workspace, aiohttp_client):
     """A parent_uuid cycle in the DB must not hang the metadata endpoint."""
-    img = torch.zeros(1, 8, 8, 3)
-    a = save_image(img, "loop", {}, workspace["root"], workspace["db"])
-    b = save_image(img, "loop", {}, workspace["root"], workspace["db"])
+    a = save_root(workspace, "loop")
+    b = save_root(workspace, "loop")
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (b["uuid"], a["uuid"]))
     con.execute("UPDATE images SET parent_uuid = ? WHERE uuid = ?", (a["uuid"], b["uuid"]))
@@ -1021,11 +988,9 @@ async def test_metadata_terminates_on_parent_uuid_cycle(workspace, aiohttp_clien
 async def test_cluster_orphan_classification(workspace, aiohttp_client):
     """orphan=True when no other image shares root_uuid; orphan=False for chain members."""
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "chain", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "chain", child_prompt, workspace["root"], workspace["db"])
-    orphan = save_image(img, "solo", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "chain")
+    child = save_child(workspace, "chain", root)
+    orphan = save_root(workspace, "solo")
 
     fake_embeddings = np.zeros((3, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
@@ -1047,10 +1012,9 @@ async def test_cluster_orphan_classification(workspace, aiohttp_client):
 async def test_cluster_items_sorted_by_creation_date(workspace, aiohttp_client):
     """Images within a cluster are ordered by created_at ascending (oldest first)."""
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    first = save_image(img, "a", {}, workspace["root"], workspace["db"])
-    second = save_image(img, "b", {}, workspace["root"], workspace["db"])
-    third = save_image(img, "c", {}, workspace["root"], workspace["db"])
+    first = save_root(workspace, "a")
+    second = save_root(workspace, "b")
+    third = save_root(workspace, "c")
 
     # Assign timestamps out of insertion order so we can verify sort
     con = sqlite3.connect(workspace["db"])
@@ -1078,9 +1042,8 @@ async def test_cluster_items_sorted_by_creation_date(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_all_images_no_filter_returns_all(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "alpha", {}, workspace["root"], workspace["db"])
-    save_image(img, "beta", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "alpha")
+    save_root(workspace, "beta")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1092,8 +1055,7 @@ async def test_all_images_no_filter_returns_all(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_all_images_filter_by_date_returns_matching(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "portrait")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1112,9 +1074,8 @@ async def test_all_images_filter_by_date_returns_matching(workspace, aiohttp_cli
 
 @pytest.mark.asyncio
 async def test_all_images_filter_by_tag_returns_only_tagged(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    alpha = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
-    save_image(img, "beta", {}, workspace["root"], workspace["db"])
+    alpha = save_root(workspace, "alpha")
+    save_root(workspace, "beta")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1128,15 +1089,13 @@ async def test_all_images_filter_by_tag_returns_only_tagged(workspace, aiohttp_c
 
 @pytest.mark.asyncio
 async def test_all_images_date_filter_uses_tip_date(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET created_at = '2020-01-01 00:00:00' WHERE uuid = ?", (root["uuid"],))
     con.commit()
     con.close()
 
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
+    child = save_child(workspace, "portrait", root)
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET created_at = '2020-01-10 00:00:00' WHERE uuid = ?", (child["uuid"],))
     con.commit()
@@ -1156,9 +1115,8 @@ async def test_all_images_date_filter_uses_tip_date(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_all_images_filter_by_root_name(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "alpha", {}, workspace["root"], workspace["db"])
-    save_image(img, "beta", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "alpha")
+    save_root(workspace, "beta")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1171,11 +1129,9 @@ async def test_all_images_filter_by_root_name(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_all_images_root_name_filter_excludes_other_folders(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root_a = save_image(img, "portraits", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root_a["filename"]}}}
-    child_a = save_image(img, "portraits", child_prompt, workspace["root"], workspace["db"])
-    root_b = save_image(img, "landscapes", {}, workspace["root"], workspace["db"])
+    root_a = save_root(workspace, "portraits")
+    child_a = save_child(workspace, "portraits", root_a)
+    root_b = save_root(workspace, "landscapes")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1192,10 +1148,8 @@ async def test_all_images_root_name_filter_excludes_other_folders(workspace, aio
 
 @pytest.mark.asyncio
 async def test_all_images_root_name_filter_ordered_newest_first(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
+    child = save_child(workspace, "portrait", root)
 
     con = sqlite3.connect(workspace["db"])
     con.execute("UPDATE images SET created_at = '2020-01-01 00:00:00' WHERE uuid = ?", (root["uuid"],))
@@ -1215,11 +1169,9 @@ async def test_all_images_root_name_filter_ordered_newest_first(workspace, aioht
 
 @pytest.mark.asyncio
 async def test_all_images_root_name_filter_includes_children(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
-    save_image(img, "other", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
+    child = save_child(workspace, "portrait", root)
+    save_root(workspace, "other")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1235,10 +1187,8 @@ async def test_all_images_root_name_filter_includes_children(workspace, aiohttp_
 
 @pytest.mark.asyncio
 async def test_all_images_child_image_includes_root_uuid_of_its_root(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
+    child = save_child(workspace, "portrait", root)
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1253,8 +1203,7 @@ async def test_all_images_child_image_includes_root_uuid_of_its_root(workspace, 
 
 @pytest.mark.asyncio
 async def test_all_images_root_image_includes_root_uuid_equal_to_uuid(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    saved = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    saved = save_root(workspace, "portrait")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1271,11 +1220,9 @@ async def test_all_images_root_image_includes_root_uuid_equal_to_uuid(workspace,
 
 @pytest.mark.asyncio
 async def test_all_images_orphan_filter_returns_only_orphans(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    orphan = save_image(img, "solo", {}, workspace["root"], workspace["db"])
-    root = save_image(img, "chain", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    save_image(img, "chain", child_prompt, workspace["root"], workspace["db"])
+    orphan = save_root(workspace, "solo")
+    root = save_root(workspace, "chain")
+    save_child(workspace, "chain", root)
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1291,10 +1238,8 @@ async def test_all_images_orphan_filter_returns_only_orphans(workspace, aiohttp_
 
 @pytest.mark.asyncio
 async def test_all_images_orphan_filter_empty_when_no_orphans(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "chain", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    save_image(img, "chain", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "chain")
+    save_child(workspace, "chain", root)
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1306,9 +1251,8 @@ async def test_all_images_orphan_filter_empty_when_no_orphans(workspace, aiohttp
 
 @pytest.mark.asyncio
 async def test_all_images_orphan_filter_combined_with_root_name(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    orphan_a = save_image(img, "folderA", {}, workspace["root"], workspace["db"])
-    orphan_b = save_image(img, "folderB", {}, workspace["root"], workspace["db"])
+    orphan_a = save_root(workspace, "folderA")
+    orphan_b = save_root(workspace, "folderB")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1325,20 +1269,15 @@ async def test_all_images_orphan_filter_combined_with_root_name(workspace, aioht
 
 @pytest.mark.asyncio
 async def test_metadata_unknown_uuid_returns_404(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/metadata/does-not-exist")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/metadata/does-not-exist")
     assert resp.status == 404
 
 
 @pytest.mark.asyncio
 async def test_metadata_root_image_returns_lineage_fields(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    saved = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    saved = save_root(workspace, "portrait")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/metadata/{saved['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/metadata/{saved['uuid']}")
     assert resp.status == 200
     data = await resp.json()
 
@@ -1354,12 +1293,9 @@ async def test_metadata_root_image_returns_lineage_fields(workspace, aiohttp_cli
 
 @pytest.mark.asyncio
 async def test_metadata_generation_depth(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "base", child_prompt, workspace["root"], workspace["db"])
-    grandchild_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
-    grandchild = save_image(img, "base", grandchild_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
+    child = save_child(workspace, "base", root)
+    grandchild = save_child(workspace, "base", child)
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -1375,12 +1311,9 @@ async def test_metadata_generation_depth(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_metadata_no_workflow_returns_has_workflow_false(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    saved = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    saved = save_root(workspace, "portrait")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/metadata/{saved['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/metadata/{saved['uuid']}")
     data = await resp.json()
 
     assert data["has_workflow"] is False
@@ -1407,9 +1340,7 @@ async def test_metadata_standard_workflow_extracts_all_fields(workspace, aiohttp
     img = torch.zeros(1, 8, 8, 3)
     saved = save_image(img, "portrait", STANDARD_KSAMPLER_PROMPT, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/metadata/{saved['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/metadata/{saved['uuid']}")
     data = await resp.json()
 
     assert data["has_workflow"] is True
@@ -1441,9 +1372,7 @@ async def test_metadata_workflow_with_lora_includes_loras(workspace, aiohttp_cli
     img = torch.zeros(1, 8, 8, 3)
     saved = save_image(img, "portrait", PROMPT_WITH_LORA, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/metadata/{saved['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/metadata/{saved['uuid']}")
     data = await resp.json()
 
     assert data["has_workflow"] is True
@@ -1456,12 +1385,9 @@ async def test_metadata_workflow_with_lora_includes_loras(workspace, aiohttp_cli
 
 @pytest.mark.asyncio
 async def test_tree_root_node_has_generation_zero(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{root['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{root['uuid']}")
     data = await resp.json()
 
     assert data["generation"] == 0
@@ -1469,16 +1395,11 @@ async def test_tree_root_node_has_generation_zero(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_tree_child_and_grandchild_generation_numbers(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "base", child_prompt, workspace["root"], workspace["db"])
-    grandchild_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
-    save_image(img, "base", grandchild_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
+    child = save_child(workspace, "base", root)
+    save_child(workspace, "base", child)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{root['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{root['uuid']}")
     tree = await resp.json()
 
     assert tree["generation"] == 0
@@ -1488,18 +1409,13 @@ async def test_tree_child_and_grandchild_generation_numbers(workspace, aiohttp_c
 
 @pytest.mark.asyncio
 async def test_tree_branching_independent_generation_counts(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "base", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child_a = save_image(img, "base", child_prompt, workspace["root"], workspace["db"])
-    child_b = save_image(img, "base", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "base")
+    child_a = save_child(workspace, "base", root)
+    child_b = save_child(workspace, "base", root)
     # Grandchild off child_a only
-    gc_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child_a["filename"]}}}
-    save_image(img, "base", gc_prompt, workspace["root"], workspace["db"])
+    save_child(workspace, "base", child_a)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{root['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{root['uuid']}")
     tree = await resp.json()
 
     by_uuid = {tree["uuid"]: tree}
@@ -1828,17 +1744,13 @@ async def test_unfork_api_non_root_image_returns_400(workspace, aiohttp_client):
 @pytest.mark.asyncio
 async def test_tree_includes_cross_chain_children(workspace, aiohttp_client):
     """After a fork, the source chain's tree shows the fork point as a cross-chain child."""
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "source_chain", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "source_chain", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "source_chain")
+    child = save_child(workspace, "source_chain", root)
 
     # Fork the child into a new chain
     fork_chain(child["uuid"], "fork_chain_name", workspace["db"], workspace["root"])
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{root['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{root['uuid']}")
     assert resp.status == 200
     tree = await resp.json()
 
@@ -1937,18 +1849,14 @@ async def test_chain_b_tree_shows_full_subtree_unaffected(workspace, aiohttp_cli
 @pytest.mark.asyncio
 async def test_tree_root_with_cross_chain_parent_includes_parent_root_fields(workspace, aiohttp_client):
     """Chain B's tree root includes parent_root_uuid and parent_root_name pointing back to Chain A."""
-    img = torch.zeros(1, 8, 8, 3)
-    root_a = save_image(img, "chain_a", {}, workspace["root"], workspace["db"])
-    a2_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root_a["filename"]}}}
-    a2 = save_image(img, "chain_a", a2_prompt, workspace["root"], workspace["db"])
+    root_a = save_root(workspace, "chain_a")
+    a2 = save_child(workspace, "chain_a", root_a)
 
     # Fork a2 into chain_b → b1 becomes new root of chain_b
     fork_result = fork_chain(a2["uuid"], "chain_b", workspace["db"], workspace["root"])
     b1_uuid = fork_result["new_root_uuid"]
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{b1_uuid}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{b1_uuid}")
     assert resp.status == 200
     tree = await resp.json()
 
@@ -1959,12 +1867,9 @@ async def test_tree_root_with_cross_chain_parent_includes_parent_root_fields(wor
 @pytest.mark.asyncio
 async def test_tree_root_without_cross_chain_parent_omits_parent_root_fields(workspace, aiohttp_client):
     """Tree root with no cross-chain parent must not include parent_root_uuid or parent_root_name."""
-    img = torch.zeros(1, 8, 8, 3)
-    root_a = save_image(img, "chain_a", {}, workspace["root"], workspace["db"])
+    root_a = save_root(workspace, "chain_a")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{root_a['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{root_a['uuid']}")
     assert resp.status == 200
     tree = await resp.json()
 
@@ -1981,14 +1886,12 @@ async def test_tree_includes_chain_members_with_cross_chain_parents(workspace, a
     Mirrors real data: fd8c07dd is the root of 'redhead' but the first actual chain member
     (dadbb2a1) has parent_uuid pointing to a node in a different chain.
     """
-    img = torch.zeros(1, 8, 8, 3)
     # Anchor chain — supplies the cross-chain parent
-    anchor_root = save_image(img, "anchor", {}, workspace["root"], workspace["db"])
-    anchor_child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": anchor_root["filename"]}}}
-    anchor_child = save_image(img, "anchor", anchor_child_prompt, workspace["root"], workspace["db"])
+    anchor_root = save_root(workspace, "anchor")
+    anchor_child = save_child(workspace, "anchor", anchor_root)
 
     # Target chain root — has no direct children via parent_uuid
-    target_root = save_image(img, "target", {}, workspace["root"], workspace["db"])
+    target_root = save_root(workspace, "target")
 
     # Simulate the fd8c07dd scenario: insert a chain member whose root_uuid = target_root
     # but whose parent_uuid points to anchor_child (a different chain).
@@ -2008,9 +1911,7 @@ async def test_tree_includes_chain_members_with_cross_chain_parents(workspace, a
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{target_root['uuid']}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{target_root['uuid']}")
     assert resp.status == 200
     tree = await resp.json()
 
@@ -2065,9 +1966,7 @@ async def test_tree_does_not_loop_when_root_parent_is_same_chain_member(workspac
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get(f"/image-manager/api/tree/{loop_root_uuid}")
+    resp = await api_get(workspace, aiohttp_client, f"/image-manager/api/tree/{loop_root_uuid}")
     assert resp.status == 200
     tree = await resp.json()
 
@@ -2094,8 +1993,7 @@ async def test_tree_does_not_loop_when_root_parent_is_same_chain_member(workspac
 @pytest.mark.asyncio
 async def test_cluster_missing_k_scale_defaults_to_1(workspace, aiohttp_client):
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "root", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "root")
 
     captured = {}
     fake_embeddings = np.zeros((1, 192))
@@ -2117,8 +2015,7 @@ async def test_cluster_missing_k_scale_defaults_to_1(workspace, aiohttp_client):
 @pytest.mark.asyncio
 async def test_cluster_k_scale_clamped_at_max(workspace, aiohttp_client):
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "root", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "root")
 
     captured = {}
     fake_embeddings = np.zeros((1, 192))
@@ -2140,8 +2037,7 @@ async def test_cluster_k_scale_clamped_at_max(workspace, aiohttp_client):
 @pytest.mark.asyncio
 async def test_cluster_k_scale_clamped_at_min(workspace, aiohttp_client):
     import numpy as np
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "root", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "root")
 
     captured = {}
     fake_embeddings = np.zeros((1, 192))
@@ -2667,12 +2563,9 @@ async def test_set_parent_direct_child_returns_409(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_all_images_root_has_generation_zero(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    save_image(img, "portrait", {}, workspace["root"], workspace["db"])
+    save_root(workspace, "portrait")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/all-images")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/all-images")
     data = await resp.json()
 
     assert len(data) == 1
@@ -2681,16 +2574,11 @@ async def test_all_images_root_has_generation_zero(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_all_images_generation_depth(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "chain", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "chain", child_prompt, workspace["root"], workspace["db"])
-    grand_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
-    grandchild = save_image(img, "chain", grand_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "chain")
+    child = save_child(workspace, "chain", root)
+    grandchild = save_child(workspace, "chain", child)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/all-images")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/all-images")
     data = await resp.json()
 
     by_uuid = {d["uuid"]: d for d in data}
@@ -2702,18 +2590,14 @@ async def test_all_images_generation_depth(workspace, aiohttp_client):
 @pytest.mark.asyncio
 async def test_all_images_generation_crosses_chain_boundary(workspace, aiohttp_client):
     """After fork, the forked root's generation counts the full parent chain."""
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "source", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "source", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "source")
+    child = save_child(workspace, "source", root)
 
     # Fork child into its own chain — child.parent_uuid still points to root
     from lineage import fork_chain
     fork_chain(child["uuid"], "forked", workspace["db"], workspace["root"])
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/all-images")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/all-images")
     data = await resp.json()
 
     by_uuid = {d["uuid"]: d for d in data}
@@ -2725,17 +2609,13 @@ async def test_all_images_generation_crosses_chain_boundary(workspace, aiohttp_c
 
 @pytest.mark.asyncio
 async def test_all_images_forked_root_has_is_forked_root_true(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "source", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "source", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "source")
+    child = save_child(workspace, "source", root)
 
     from lineage import fork_chain
     fork_chain(child["uuid"], "forked", workspace["db"], workspace["root"])
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/all-images")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/all-images")
     data = await resp.json()
 
     by_uuid = {d["uuid"]: d for d in data}
@@ -2747,12 +2627,9 @@ async def test_all_images_forked_root_has_is_forked_root_true(workspace, aiohttp
 
 @pytest.mark.asyncio
 async def test_all_images_lone_image_is_orphan(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "solo", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "solo")
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/all-images")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/all-images")
     data = await resp.json()
 
     assert data[0]["orphan"] is True
@@ -2760,14 +2637,10 @@ async def test_all_images_lone_image_is_orphan(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_all_images_chain_of_two_not_orphan(workspace, aiohttp_client):
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
+    child = save_child(workspace, "portrait", root)
 
-    app = make_app(workspace["root"], workspace["db"])
-    client = await aiohttp_client(app)
-    resp = await client.get("/image-manager/api/all-images")
+    resp = await api_get(workspace, aiohttp_client, "/image-manager/api/all-images")
     data = await resp.json()
 
     by_uuid = {d["uuid"]: d for d in data}
@@ -2778,12 +2651,10 @@ async def test_all_images_chain_of_two_not_orphan(workspace, aiohttp_client):
 @pytest.mark.asyncio
 async def test_all_images_orphan_uses_global_count_not_filtered(workspace, aiohttp_client):
     """A filtered response for a chain with siblings elsewhere still shows orphan: false."""
-    img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
-    child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
-    save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
+    root = save_root(workspace, "portrait")
+    save_child(workspace, "portrait", root)
     # separate lone image in a different folder
-    lone = save_image(img, "sketches", {}, workspace["root"], workspace["db"])
+    lone = save_root(workspace, "sketches")
 
     app = make_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
@@ -4170,11 +4041,9 @@ def _tree_find(node, uuid):
 async def test_tree_orphan_members_display_root_generation_plus_one(workspace, aiohttp_client):
     """Orphan-surfaced members show root_generation+1; their descendants continue from there."""
     import uuid as _uuid, datetime
-    img = torch.zeros(1, 8, 8, 3)
-    anchor_root = save_image(img, "anchor", {}, workspace["root"], workspace["db"])
-    target_root = save_image(img, "target", {}, workspace["root"], workspace["db"])
-    t_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": target_root["filename"]}}}
-    t_child = save_image(img, "target", t_prompt, workspace["root"], workspace["db"])
+    anchor_root = save_root(workspace, "anchor")
+    target_root = save_root(workspace, "target")
+    t_child = save_child(workspace, "target", target_root)
 
     orphan_uuid = str(_uuid.uuid4())
     orphan_child_uuid = str(_uuid.uuid4())
@@ -4206,7 +4075,7 @@ async def test_tree_orphan_members_display_root_generation_plus_one(workspace, a
 @pytest.mark.asyncio
 async def test_tree_cross_chain_stub_generation_is_parent_plus_one(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
-    root = save_image(img, "a", {}, workspace["root"], workspace["db"])
+    root = save_root(workspace, "a")
     p = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "a", p, workspace["root"], workspace["db"])
     p2 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
