@@ -1483,3 +1483,31 @@ def test_compute_forked_roots_genuine_forked_root():
 def test_compute_forked_roots_parent_absent_from_root_map():
     from lineage import compute_forked_roots
     assert compute_forked_roots({"f": "ghost"}, {"f": "f"}) == {"f": True}
+
+
+# --- build_lineage_maps (pure) ---
+
+def _link(uuid, parent, root):
+    return {"uuid": uuid, "parent_uuid": parent, "root_uuid": root}
+
+
+def test_build_lineage_maps_normal_chain():
+    from lineage import build_lineage_maps
+    rows = [_link("a", None, "a"), _link("b", "a", "a"), _link("c", "b", "a")]
+    maps = build_lineage_maps(rows)
+    assert maps.parent_map == {"a": None, "b": "a", "c": "b"}
+    assert maps.root_map == {"a": "a", "b": "a", "c": "a"}
+
+
+def test_build_lineage_maps_keeps_dangling_parent_as_is():
+    from lineage import build_lineage_maps
+    maps = build_lineage_maps([_link("b", "ghost", "b")])
+    assert maps.parent_map == {"b": "ghost"}
+
+
+def test_build_lineage_maps_maps_dangling_parent_to_none():
+    from lineage import build_lineage_maps
+    rows = [_link("a", None, "a"), _link("b", "a", "a"), _link("c", "ghost", "c")]
+    maps = build_lineage_maps(rows, dangling_parent="none")
+    assert maps.parent_map == {"a": None, "b": "a", "c": None}
+    assert maps.root_map == {"a": "a", "b": "a", "c": "c"}
