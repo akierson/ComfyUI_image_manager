@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import App from '../src/App.vue'
@@ -54,6 +54,27 @@ describe('lightbox bridge', () => {
     const w = mount(App, { attachTo: document.body })
     window.dispatchEvent(new MessageEvent('message', { origin: 'https://evil.example', data: { type: 'im:lightbox-open', uuid: 'x', name: 'x' } }))
     expect(useLightbox().isOpen.value).toBe(false)
+    w.unmount()
+  })
+})
+
+describe('reveal error toast bridge', () => {
+  it('shows reveal failures through the legacy showToast as an error', async () => {
+    const { useLightbox } = await import('../src/lightbox')
+    const w = mount(App, { attachTo: document.body })
+    const showToast = vi.fn()
+    ;(w.get('iframe').element as HTMLIFrameElement).contentWindow!.showToast = showToast
+    useLightbox().open('a', 'a.png', 'ra', [{ uuid: 'a', name: 'a.png', rootUuid: 'ra' }])
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? { ok: false, json: async () => ({ message: 'nope' }) }
+        : { ok: true, json: async () => ({ abs_path: '/x/a.png' }) }))
+    await flushPromises()
+    await w.get('[data-testid="lb-reveal"]').trigger('click')
+    await flushPromises()
+    expect(showToast).toHaveBeenCalledWith('nope', true)
+    useLightbox().close()
+    vi.unstubAllGlobals()
     w.unmount()
   })
 })

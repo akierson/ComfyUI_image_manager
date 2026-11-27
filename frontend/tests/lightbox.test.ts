@@ -311,3 +311,79 @@ describe('Lightbox decode failure', () => {
     w.unmount()
   })
 })
+
+describe('Lightbox File section (reveal in file manager)', () => {
+  const ABS = '/data/out/f/x.png'
+  const open = async (meta: object = { ...META, abs_path: ABS }) => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => meta })
+    const w = make()
+    useLightbox().open('a', 'a.png', 'ra', NAV)
+    await flushPromises()
+    return w
+  }
+  const btn = (w: Awaited<ReturnType<typeof open>>) => w.get('[data-testid="lb-reveal"]')
+
+  it('shows the absolute path in a File section after Lineage when abs_path is present', async () => {
+    const w = await open()
+    const sec = w.get('[data-testid="lb-file-section"]')
+    expect(sec.find('.im-lb-title').text()).toBe('File')
+    expect(sec.text()).toContain(ABS)
+    const secs = w.findAll('.im-lb-section')
+    expect(secs[1].element).toBe(sec.element)
+    expect(secs[0].find('.im-lb-title').text()).toBe('Lineage')
+    w.unmount()
+  })
+
+  it('omits the section and button when abs_path is missing', async () => {
+    const w = await open(META)
+    expect(w.find('[data-testid="lb-file-section"]').exists()).toBe(false)
+    expect(w.find('[data-testid="lb-reveal"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('has an icon-only button labelled Show in file manager', async () => {
+    const w = await open()
+    const b = btn(w)
+    expect(b.attributes('aria-label')).toBe('Show in file manager')
+    expect(b.attributes('title')).toBe('Show in file manager')
+    expect(b.text()).toBe('')
+    w.unmount()
+  })
+
+  it('POSTs to the reveal endpoint for the open image', async () => {
+    const w = await open()
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) })
+    await btn(w).trigger('click')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenLastCalledWith('/image-manager/api/reveal/a', { method: 'POST' })
+    expect(w.emitted('reveal-failed')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('emits reveal-failed with the response message on a failed response', async () => {
+    const w = await open()
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ message: 'No file manager found' }) })
+    await btn(w).trigger('click')
+    await flushPromises()
+    expect(w.emitted('reveal-failed')![0]).toEqual(['No file manager found'])
+    w.unmount()
+  })
+
+  it('falls back to a generic message when the failure body has none or is not JSON', async () => {
+    const w = await open()
+    fetchMock.mockResolvedValue({ ok: false, json: async () => { throw new Error('bad json') } })
+    await btn(w).trigger('click')
+    await flushPromises()
+    expect(w.emitted('reveal-failed')![0]).toEqual(['Could not open the file manager'])
+    w.unmount()
+  })
+
+  it('emits the generic message on a network error', async () => {
+    const w = await open()
+    fetchMock.mockRejectedValue(new Error('offline'))
+    await btn(w).trigger('click')
+    await flushPromises()
+    expect(w.emitted('reveal-failed')![0]).toEqual(['Could not open the file manager'])
+    w.unmount()
+  })
+})
