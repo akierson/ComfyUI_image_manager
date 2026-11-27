@@ -249,3 +249,49 @@ def test_rename_and_merge_leave_lineage_untouched(ws):
     assert _lineage_rows(ws) == before
     assert _row(ws, a)[2] == "target"
     assert _row(ws, t)[2] == "target"
+
+
+def _two_in_folder(ws, name="src"):
+    a = _root(ws, "one")
+    b = _root(ws, "two")
+    _set_folder(ws, a, name)
+    _set_folder(ws, b, name)
+    return a, b
+
+
+def test_rename_folder_logs_failed_sidecar_rollback(ws, monkeypatch, capsys):
+    _two_in_folder(ws)
+    real = Path.write_text
+    written = []
+
+    def flaky(self, *args, **kwargs):
+        if not written:
+            written.append(self)
+            return real(self, *args, **kwargs)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_text", flaky)
+    with pytest.raises(ValueError) as exc:
+        rename_folder("src", "renamed", ws["db"], ws["root"])
+    assert str(exc.value).startswith("sidecar write failed, rolled back:")
+    out = capsys.readouterr().out
+    assert f"[image_manager] rename_folder: could not roll back sidecar {written[0]}: disk full" in out
+
+
+def test_rename_folder_successful_rollback_prints_no_failure(ws, monkeypatch, capsys):
+    a, b = _two_in_folder(ws)
+    real = Path.write_text
+    calls = []
+
+    def flaky(self, *args, **kwargs):
+        calls.append(self)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", flaky)
+    with pytest.raises(ValueError, match="sidecar write failed, rolled back"):
+        rename_folder("src", "renamed", ws["db"], ws["root"])
+    assert "could not roll back" not in capsys.readouterr().out
+    assert _side(a)["root_name"] == "src"
+    assert _side(b)["root_name"] == "src"

@@ -1212,8 +1212,8 @@ def rename_folder(old_name: str, new_name: str, db_path: Path, managed_root: Pat
                     meta = json.loads(sidecar_path.read_text())
                     meta["root_name"] = orig_name
                     sidecar_path.write_text(json.dumps(meta, indent=2))
-                except Exception:
-                    pass
+                except Exception as rollback_err:
+                    print(f"[image_manager] rename_folder: could not roll back sidecar {sidecar_path}: {rollback_err}")
             raise ValueError(f"sidecar write failed, rolled back: {e}") from e
 
         con.execute(
