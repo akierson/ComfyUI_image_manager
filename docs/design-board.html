@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Reference board. NOT the source of truth: frontend/DESIGN.local.md and ~/projects/ui-library/vue-primevue/DESIGN.md are. Regenerate, do not hand-edit to change a rule. -->
+<html data-theme="dark"><head><meta charset="utf-8"><title>Image Manager design board</title>
+<link rel="stylesheet" href="../static/css/themes.css">
+<style>
+body{background:var(--im-bg);color:var(--im-text);font:14px system-ui;margin:0;padding:24px;max-width:960px}
+h1{font-size:16px;font-weight:600}h2{font-size:14px;font-weight:600;border-bottom:1px solid var(--im-border);padding-bottom:4px;margin-top:28px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.sw{width:88px;height:40px;border:1px solid var(--im-border);border-radius:4px;font-size:10px;padding:4px;box-sizing:border-box}
+.btn{border:0;border-radius:4px;padding:4px 12px;font:500 12px system-ui;display:inline-flex;gap:4px;align-items:center;background:var(--im-btn-bg);color:var(--im-btn-text);cursor:pointer}
+.btn.pri{background:var(--im-accent);color:#fff}.btn.txt{background:transparent;color:var(--im-text)}.btn.dng{background:transparent;color:var(--im-danger,#e06c75);outline:1px solid currentColor}
+.card{width:170px;background:var(--im-bg-card);border:1px solid var(--im-border);border-radius:8px;overflow:hidden}
+.card:hover{box-shadow:var(--im-shadow-hover,0 2px 4px rgba(0,0,0,.35))}.card i{display:block;height:100px;background:#555}.card div{padding:8px 12px;font-size:12px}
+.menu{width:180px;background:var(--im-bg-elevated);border:1px solid var(--im-border);border-radius:8px;box-shadow:var(--im-shadow-dropdown);font-size:12px;padding:4px 0}.menu div{padding:4px 12px}
+svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.x{color:var(--im-text-muted);font-size:12px}
+</style></head><body>
+<h1>ComfyUI Image Manager: design board</h1>
+<button class="btn" onclick="let d=document.documentElement;d.dataset.theme=d.dataset.theme=='dark'?'light':'dark'">Toggle theme</button>
+<select onchange="document.documentElement.dataset.themePreset=this.value"><option value="">default</option><option>nord</option><option>midnight</option><option>dracula</option><option>monokai</option><option>solarized</option></select>
+
+<h2>Colour (tokens from themes.css)</h2>
+<div class="row">
+<div class="sw" style="background:var(--im-bg)">bg</div><div class="sw" style="background:var(--im-bg-card)">bg-card</div><div class="sw" style="background:var(--im-bg-elevated)">elevated</div>
+<div class="sw" style="background:var(--im-accent);color:#fff">accent</div><div class="sw" style="background:var(--im-pill-bg);color:var(--im-pill-text)">pill</div>
+<div class="sw" style="background:var(--im-danger,#e06c75)">danger*</div><div class="sw" style="background:var(--im-success,#98c379)">success*</div><div class="sw" style="background:var(--im-warning,#e5c07b)">warning*</div></div>
+<p class="x">* planned tokens (design-language-semantic-tokens); fallbacks shown until they land.</p>
+
+<h2>Type: 10 / 12 / 14 / 16px</h2>
+<div style="font-size:10px">10 badge on thumbnail</div><div style="font-size:12px">12 card name, menu, sidebar, buttons</div><div style="font-size:14px">14 body, inputs, toolbar</div><div style="font-size:16px;font-weight:600">16 dialog title</div>
+
+<h2>Radius: 4px controls, 8px containers</h2>
+<div class="row"><button class="btn">Control 4px</button><div class="sw" style="border-radius:8px;width:120px">Container 8px</div></div>
+
+<h2>Buttons: primary, secondary, text, danger</h2>
+<div class="row"><button class="btn pri">Primary</button><button class="btn">Secondary</button><button class="btn txt">Cancel</button><button class="btn dng">Delete</button>
+<button class="btn" title="Apply"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Apply</button></div>
+
+<h2>Elevation: flat card (hover for shadow); menu has a resting shadow</h2>
+<div class="row" style="align-items:flex-start"><div class="card"><i></i><div>portrait_v3<br><span class="x">tip: 2 gen</span></div></div>
+<div class="menu"><div>Open</div><div>Send to Comfy</div><hr style="border:0;border-top:1px solid var(--im-border)"><div style="color:var(--im-danger,#e06c75)">Delete</div></div></div>
+
+<h2>How this was built</h2>
+<p class="x">Audit by grep of the plain-DOM page (<code>web/</code>, <code>static/</code>) and the Vue frontend; decisions via a side-by-side mockup grill (ADR 0025, 0026); rules in <code>frontend/DESIGN.local.md</code> over the shared <code>vue-primevue/DESIGN.md</code>. This board links the real <code>themes.css</code>, so tokens stay live. Rebuild it when the rules change.</p>
+</body></html>
