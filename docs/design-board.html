@@ -1,45 +1,262 @@
 <!doctype html>
-<!-- Reference board. NOT the source of truth: frontend/DESIGN.local.md and ~/projects/ui-library/vue-primevue/DESIGN.md are. Regenerate, do not hand-edit to change a rule. -->
-<html data-theme="dark"><head><meta charset="utf-8"><title>Image Manager design board</title>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Manager design board</title>
 <link rel="stylesheet" href="../static/css/themes.css">
 <style>
-body{background:var(--im-bg);color:var(--im-text);font:14px system-ui;margin:0;padding:24px;max-width:960px}
-h1{font-size:16px;font-weight:600}h2{font-size:14px;font-weight:600;border-bottom:1px solid var(--im-border);padding-bottom:4px;margin-top:28px}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.sw{width:88px;height:40px;border:1px solid var(--im-border);border-radius:4px;font-size:10px;padding:4px;box-sizing:border-box}
-.btn{border:0;border-radius:4px;padding:4px 12px;font:500 12px system-ui;display:inline-flex;gap:4px;align-items:center;background:var(--im-btn-bg);color:var(--im-btn-text);cursor:pointer}
-.btn.pri{background:var(--im-accent);color:#fff}.btn.txt{background:transparent;color:var(--im-text)}.btn.dng{background:transparent;color:var(--im-danger,#e06c75);outline:1px solid currentColor}
-.card{width:170px;background:var(--im-bg-card);border:1px solid var(--im-border);border-radius:8px;overflow:hidden}
-.card:hover{box-shadow:var(--im-shadow-hover,0 2px 4px rgba(0,0,0,.35))}.card i{display:block;height:100px;background:#555}.card div{padding:8px 12px;font-size:12px}
-.menu{width:180px;background:var(--im-bg-elevated);border:1px solid var(--im-border);border-radius:8px;box-shadow:var(--im-shadow-dropdown);font-size:12px;padding:4px 0}.menu div{padding:4px 12px}
-svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.x{color:var(--im-text-muted);font-size:12px}
-</style></head><body>
-<h1>ComfyUI Image Manager: design board</h1>
-<button class="btn" onclick="let d=document.documentElement;d.dataset.theme=d.dataset.theme=='dark'?'light':'dark'">Toggle theme</button>
-<select onchange="document.documentElement.dataset.themePreset=this.value"><option value="">default</option><option>nord</option><option>midnight</option><option>dracula</option><option>monokai</option><option>solarized</option></select>
+/* REFERENCE ONLY. Values mirror DESIGN.local.md; where they disagree, the DESIGN.md files win. */
 
-<h2>Colour (tokens from themes.css)</h2>
+/* REFERENCE ONLY. Values mirror DESIGN.md; where they disagree, DESIGN.md wins. */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:56px}
+body{margin:0;background:var(--im-bg);color:var(--im-text);font:14px/1.45 system-ui,sans-serif}
+.banner{position:sticky;top:0;z-index:10;background:var(--b-danger-bg);color:var(--b-danger);padding:8px 16px;font-size:12px;display:flex;gap:12px;align-items:center}
+.banner span{flex:1}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);max-width:1180px;margin:0 auto;gap:32px;padding:0 16px 80px}
+nav{position:sticky;top:48px;align-self:start;padding-top:20px;font-size:12px;max-height:calc(100vh - 56px);overflow:auto}
+nav b{display:block;margin:12px 0 4px;color:var(--im-text-muted);font-weight:600;font-size:11px;letter-spacing:.4px;text-transform:uppercase}
+nav a{display:block;padding:3px 8px;border-radius:4px;color:var(--im-text-muted);text-decoration:none}
+nav a:hover{background:color-mix(in srgb,var(--im-text) 8%,transparent);color:var(--im-text)}
+@media(max-width:800px){.shell{grid-template-columns:1fr}nav{display:none}}
+main{min-width:0}
+h1{font-size:18px;margin:20px 0 4px;font-weight:600}
+h2{font-size:16px;margin:40px 0 4px;font-weight:600;border-top:1px solid var(--im-border);padding-top:16px}
+h3{font-size:12px;margin:20px 0 6px;font-weight:600;color:var(--im-text-muted);text-transform:uppercase;letter-spacing:.4px}
+p{margin:0 0 8px}.sub{font-size:12px;color:var(--im-text-muted)}
+code{font:11px ui-monospace,monospace;background:var(--im-bg-card);padding:1px 4px;border-radius:4px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.card{border:1px solid var(--im-border);border-radius:8px;padding:12px;background:var(--im-bg-subtle)}
+/* swatches */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sw{border:1px solid var(--im-border);border-radius:4px;overflow:hidden;font-size:11px}
+.sw i{display:block;height:36px}.sw div{padding:4px 6px;background:var(--im-bg-subtle)}.sw em{display:block;font-style:normal;color:var(--im-text-muted)}
+/* tables */
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;padding:4px 8px;font-size:12px;border-bottom:1px solid var(--im-border);vertical-align:top}
+th{color:var(--im-text-muted);font-weight:600}
+.pass{color:var(--im-text)}.fail{color:var(--b-danger);font-weight:600}
+/* controls */
+.btn{border:0;border-radius:4px;padding:4px 12px;font:500 12px system-ui;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.btn.md{padding:8px 16px;font-size:14px}
+.pri{background:var(--im-accent);color:var(--im-on-accent)}.sec{background:transparent;border:1px solid var(--im-input-border);color:var(--im-text)}
+.txt{background:transparent;color:var(--im-text-muted)}.dng{background:var(--b-danger);color:var(--im-on-accent)}
+.ico{background:transparent;color:var(--im-text-muted);border-radius:99px;padding:4px;display:inline-flex;border:0}
+.s-hover{background-image:linear-gradient(color-mix(in srgb,currentColor 8%,transparent),color-mix(in srgb,currentColor 8%,transparent))}
+.s-focus{background-image:linear-gradient(color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 10%,transparent));outline:2px solid var(--im-accent);outline-offset:2px}
+.s-press{background-image:linear-gradient(color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 10%,transparent))}
+.s-dis{opacity:.38}
+svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cp{border:1px solid var(--im-input-border);border-radius:4px;padding:0 8px;height:24px;line-height:22px;font-size:12px;color:var(--im-text-muted);display:inline-block}
+.bg{border-radius:4px;background:var(--im-bg-card);padding:2px 6px;font-size:12px;color:var(--im-text-muted)}
+.in{border:1px solid var(--im-input-border);border-radius:4px;background:transparent;color:var(--im-text);padding:5px 8px;font-size:12px;width:150px;font-family:inherit}
+.in.bad{border-color:var(--b-danger)}.in.focus{border-color:var(--im-accent);outline:1px solid var(--im-accent)}
+.menu{border-radius:8px;background:var(--im-bg-elevated);padding:4px;font-size:12px;min-width:160px;box-shadow:var(--im-shadow-dropdown)}
+.menu div{padding:8px 12px;border-radius:4px}.menu hr{border:0;height:1px;background:var(--im-border);margin:4px 0}
+.dlg{border-radius:8px;background:var(--im-bg-elevated);padding:16px;width:290px;box-shadow:var(--im-shadow-modal)}
+.err{color:var(--b-danger)}.mut{color:var(--im-text-muted)}
+.l1{background:var(--im-bg-subtle)}.l2{background:var(--im-bg-card)}.l3{background:var(--im-bg-elevated)}
+.stack div{padding:12px;border-radius:4px}
+/* do / don't */
+.dd{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.dd{grid-template-columns:1fr}}
+.dd>div{border:1px solid var(--im-border);border-radius:4px;overflow:hidden}
+.dd .tag{display:flex;gap:6px;align-items:center;padding:4px 10px;font-size:11px;font-weight:600;letter-spacing:.3px}
+.dd .do .tag{background:var(--im-accent);color:var(--im-on-accent)}
+.dd .dont .tag{background:var(--b-danger-bg);color:var(--b-danger)}
+.dd .demo{padding:12px;background:var(--im-bg-subtle);min-height:64px}
+.dd .why{padding:6px 10px;font-size:12px;color:var(--im-text-muted);border-top:1px solid var(--im-border)}
+.tl div{display:flex;align-items:baseline;gap:12px;padding:3px 0}.tl b{width:70px;font-size:11px;color:var(--im-text-muted);font-weight:400;flex:none}
+.anat{display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--im-text-muted);margin-top:8px}.anat span{border:1px dashed var(--im-input-border);border-radius:4px;padding:1px 6px}
+.todo{border:1px dashed var(--im-input-border);border-radius:4px;padding:10px 12px;font-size:12px;color:var(--im-text-muted)}
+
+:root{--b-danger:#e06c75;--b-danger-bg:#4a2a2e;--b-success:#98c379;--b-warning:#e5c07b;--im-on-accent:#fff}
+:root[data-theme=light]{--b-danger:#c0392b;--b-danger-bg:#fbe3e0;--b-success:#2e7d32;--b-warning:#8a5a00}
+.card.flat{background:var(--im-bg-card);width:170px;padding:0;overflow:hidden}.card.flat:hover{box-shadow:var(--im-shadow-hover,0 2px 4px rgba(0,0,0,.35))}
+.card.flat i{display:block;height:96px;background:linear-gradient(135deg,var(--im-bg-elevated),var(--im-bg-subtle))}.card.flat div{padding:8px 12px;font-size:12px}
+.gb{position:absolute;top:6px;left:6px;border-radius:4px;font-size:10px;font-weight:600;padding:2px 6px;color:#fff;background:hsl(var(--h) 55% 38%)}
+.cbox{position:relative}</style>
+</head>
+<body>
+<div class="banner"><span><b>Reference only.</b> <code>frontend/DESIGN.local.md</code> and the shared <code>vue-primevue/DESIGN.md</code> are the source of truth. This board illustrates them and can lag behind; if they differ, believe the DESIGN.md files.</span>
+<button class="btn sec" style="color:inherit;border-color:currentColor" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';contrast()">Dark / light</button>
+<select class="in" style="width:110px;color:inherit" onchange="document.documentElement.dataset.themePreset=this.value;contrast()"><option value="">default</option><option>nord</option><option>midnight</option><option>dracula</option><option>monokai</option><option>solarized</option></select></div>
+
+<div class="shell">
+<nav>
+<b>Foundations</b><a href="#principles">Principles</a><a href="#colour">Colour</a><a href="#contrast">Contrast</a><a href="#type">Type</a><a href="#space">Spacing and radius</a><a href="#elevation">Elevation</a><a href="#state">State</a><a href="#icons">Icons</a>
+<b>Components</b><a href="#button">Button</a><a href="#input">Input</a><a href="#chip">Chips and badges</a><a href="#menu">Menu</a><a href="#dialog">Dialog</a><a href="#missing">Not built yet</a>
+<b>Patterns</b><a href="#card">Image card</a><a href="#chain">Chain colour and badge</a>
+<b>Rules</b><a href="#dodont">Do and don't</a><a href="#copy">Copy</a><a href="#source">Where rules live</a><a href="#recreate">How this was built</a>
+</nav>
+<main>
+<h1>ComfyUI Image Manager design board</h1>
+<p class="sub">A dense workbench UI on the lora-manager <code>--im-*</code> tokens, in plain DOM and Vue + PrimeVue. Consistency beats novelty: do not add new visual motifs; propose missing patterns.</p>
+<div class="meta"><span class="cp">DESIGN.local.md v1</span><span class="cp">ADR 0025</span><span class="cp">ADR 0026</span></div>
+
+<h2 id="principles">Principles</h2>
+<div class="card"><ol style="margin:0;padding-left:20px">
+<li>Dense workbench, not a marketing page. Show more cards; spend space on content.</li>
+<li>Colour comes from tokens and carries meaning, always with text or an icon beside it.</li>
+<li>Layers are border and tone, not shadow. Only floating things have a shadow (cards get a hover shadow, the one exception).</li>
+<li>One way to do each thing. Reuse a PrimeVue component or shared primitive before writing a new element.</li>
+<li>A new element is an icon or short label; its explanation is a tooltip.</li></ol></div>
+
+<h2 id="colour">Colour</h2>
+<p>Tokens from <code>static/css/themes.css</code> (dark, light, five presets), matching comfyui-lora-manager. No hex, rgb or hsl in components. Swatches marked * are planned tokens (<code>design-language-semantic-tokens</code>); fallbacks are shown until they land.</p>
+<div class="grid" id="sw"></div>
+<h3>Usage</h3>
+<table><tr><th>Token</th><th>Use for</th></tr>
+<tr><td><code>--im-accent</code></td><td>Main action, focus, selection border</td></tr>
+<tr><td><code>--im-bg</code> / <code>-bg-card</code> / <code>-bg-elevated</code></td><td>Page, cards and panels, floating layers</td></tr>
+<tr><td><code>--im-text</code> / <code>-text-muted</code> / <code>-text-dim</code></td><td>Primary, secondary, tertiary text</td></tr>
+<tr><td><code>--im-border</code> / <code>-input-border</code></td><td>Dividers and card borders / control borders</td></tr>
+<tr><td><code>--im-danger</code> *</td><td>Errors and destructive actions</td></tr>
+<tr><td><code>--im-success</code>, <code>--im-warning</code> *</td><td>Status</td></tr></table>
+
+<h2 id="contrast">Contrast</h2>
+<p class="sub">Computed live from the current theme and preset. AA needs 4.5:1 for text, 3:1 for UI outlines. Planned tokens use the board fallbacks.</p>
+<table id="ct"></table>
+
+<h2 id="type">Type</h2>
+<div class="card tl">
+<div><b>2xs 10</b><span style="font-size:10px">Generation badge on a thumbnail only</span></div>
+<div><b>xs 12</b><span style="font-size:12px">Default: cards, menus, sidebar, chips, buttons</span></div>
+<div><b>sm 14</b><span style="font-size:14px">Body text, inputs, toolbar</span></div>
+<div><b>base 16</b><span style="font-size:16px;font-weight:600">Dialog title and headings, semibold</span></div></div>
+<p class="sub" style="margin-top:6px">px only, no rem. Weights: normal 400 body, medium 500 buttons and labels, semibold 600 titles. No bold.</p>
+
+<h2 id="space">Spacing and radius</h2>
 <div class="row">
-<div class="sw" style="background:var(--im-bg)">bg</div><div class="sw" style="background:var(--im-bg-card)">bg-card</div><div class="sw" style="background:var(--im-bg-elevated)">elevated</div>
-<div class="sw" style="background:var(--im-accent);color:#fff">accent</div><div class="sw" style="background:var(--im-pill-bg);color:var(--im-pill-text)">pill</div>
-<div class="sw" style="background:var(--im-danger,#e06c75)">danger*</div><div class="sw" style="background:var(--im-success,#98c379)">success*</div><div class="sw" style="background:var(--im-warning,#e5c07b)">warning*</div></div>
-<p class="x">* planned tokens (design-language-semantic-tokens); fallbacks shown until they land.</p>
+<div class="card"><div class="row" style="gap:0;align-items:flex-end">
+<div style="width:4px;height:4px;background:var(--im-accent)"></div><div style="width:8px;height:8px;background:var(--im-accent);margin-left:10px"></div><div style="width:12px;height:12px;background:var(--im-accent);margin-left:10px"></div><div style="width:16px;height:16px;background:var(--im-accent);margin-left:10px"></div><div style="width:24px;height:24px;background:var(--im-accent);margin-left:10px"></div></div>
+<p class="sub" style="margin:8px 0 0">4, 8, 12, 16, 24px. 2px only inside chips and badges.</p></div>
+<div class="card"><div class="row"><div style="width:60px;height:36px;border:2px solid var(--im-accent);border-radius:4px"></div><div style="width:60px;height:36px;border:2px solid var(--im-accent);border-radius:8px"></div></div><p class="sub" style="margin:8px 0 0">4px controls (buttons, inputs, chips). 8px containers (cards, menus, dialogs).</p></div></div>
 
-<h2>Type: 10 / 12 / 14 / 16px</h2>
-<div style="font-size:10px">10 badge on thumbnail</div><div style="font-size:12px">12 card name, menu, sidebar, buttons</div><div style="font-size:14px">14 body, inputs, toolbar</div><div style="font-size:16px;font-weight:600">16 dialog title</div>
+<h2 id="elevation">Elevation</h2>
+<p>Cards and panels are flat with a 1px border. Menus, dropdowns, dialogs and toasts have a resting shadow. A card gains the hover shadow on hover.</p>
+<div class="row"><div class="card flat"><i></i><div>Hover me<br><span class="mut">hover shadow</span></div></div>
+<div class="menu">Floating layer<br><span class="mut">resting shadow</span></div></div>
 
-<h2>Radius: 4px controls, 8px containers</h2>
-<div class="row"><button class="btn">Control 4px</button><div class="sw" style="border-radius:8px;width:120px">Container 8px</div></div>
+<h2 id="state">State</h2>
+<p class="sub">Hover, active, focus and disabled come from tokens. Focus is always visible. The board shows the target look; exact opacities are fixed in <code>design-language-primevue-preset</code>.</p>
+<table><tr><th>State</th><th>Treatment</th></tr><tr><td>Hover</td><td>Content colour laid over at low opacity</td></tr><tr><td>Focus</td><td>2px accent outline, offset 2px; always visible</td></tr><tr><td>Press</td><td>Slightly stronger overlay than hover</td></tr><tr><td>Disabled</td><td>Reduced opacity, <code>disabled</code> attribute</td></tr><tr><td>Selected</td><td>Accent border plus a non-colour cue</td></tr></table>
 
-<h2>Buttons: primary, secondary, text, danger</h2>
-<div class="row"><button class="btn pri">Primary</button><button class="btn">Secondary</button><button class="btn txt">Cancel</button><button class="btn dng">Delete</button>
-<button class="btn" title="Apply"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Apply</button></div>
+<h2 id="icons">Icons</h2>
+<p>Lucide: inline SVG via <code>static/js/icons.js</code> in plain DOM, <code>lucide-vue-next</code> in Vue. 16px (14px inside small buttons), stroke 2. No unicode glyphs or emoji. Icon-only buttons need an <code>aria-label</code> and a tooltip. The ComfyUI action-bar button is the one place that uses <code>icon-[lucide--images]</code>.</p>
+<div class="card row" style="gap:20px">
+<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg></div>
 
-<h2>Elevation: flat card (hover for shadow); menu has a resting shadow</h2>
-<div class="row" style="align-items:flex-start"><div class="card"><i></i><div>portrait_v3<br><span class="x">tip: 2 gen</span></div></div>
-<div class="menu"><div>Open</div><div>Send to Comfy</div><hr style="border:0;border-top:1px solid var(--im-border)"><div style="color:var(--im-danger,#e06c75)">Delete</div></div></div>
+<h2 id="button">Button</h2>
+<p>Four variants, two sizes. Cancel is <code>text</code>; the main action is <code>primary</code> or <code>danger</code>. Use PrimeVue <code>Button</code> in Vue; <code>.btn</code> classes in plain DOM until migrated.</p>
+<h3>States</h3>
+<table><tr><th></th><th>Default</th><th>Hover</th><th>Focus</th><th>Press</th><th>Disabled</th></tr>
+<tr><td>primary</td><td><button class="btn pri">Save</button></td><td><button class="btn pri s-hover">Save</button></td><td><button class="btn pri s-focus">Save</button></td><td><button class="btn pri s-press">Save</button></td><td><button class="btn pri s-dis">Save</button></td></tr>
+<tr><td>secondary</td><td><button class="btn sec">Save</button></td><td><button class="btn sec s-hover">Save</button></td><td><button class="btn sec s-focus">Save</button></td><td><button class="btn sec s-press">Save</button></td><td><button class="btn sec s-dis">Save</button></td></tr>
+<tr><td>text</td><td><button class="btn txt">Cancel</button></td><td><button class="btn txt s-hover">Cancel</button></td><td><button class="btn txt s-focus">Cancel</button></td><td><button class="btn txt s-press">Cancel</button></td><td><button class="btn txt s-dis">Cancel</button></td></tr>
+<tr><td>danger</td><td><button class="btn dng">Delete</button></td><td><button class="btn dng s-hover">Delete</button></td><td><button class="btn dng s-focus">Delete</button></td><td><button class="btn dng s-press">Delete</button></td><td><button class="btn dng s-dis">Delete</button></td></tr>
+<tr><td>icon-only</td><td><button class="ico" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></td><td><button class="ico s-hover" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></td><td><button class="ico s-focus" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></td><td><button class="ico s-press" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></td><td><button class="ico s-dis" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></td></tr></table>
+<h3>Sizes</h3><div class="row"><button class="btn pri">small: 12px</button><button class="btn pri md">default: 14px</button></div>
+<h3>Accessibility</h3><p class="sub">Native button element; Enter and Space activate; visible focus outline; disabled uses the disabled attribute; icon buttons require a label.</p>
 
-<h2>How this was built</h2>
-<p class="x">Audit by grep of the plain-DOM page (<code>web/</code>, <code>static/</code>) and the Vue frontend; decisions via a side-by-side mockup grill (ADR 0025, 0026); rules in <code>frontend/DESIGN.local.md</code> over the shared <code>vue-primevue/DESIGN.md</code>. This board links the real <code>themes.css</code>, so tokens stay live. Rebuild it when the rules change.</p>
-</body></html>
+<h2 id="input">Input and Select</h2>
+<p class="sub">One compact size: 28px tall, 4px radius. PrimeVue <code>InputText</code> and <code>Select</code> in Vue.</p>
+<div class="row"><div><div class="mut" style="font-size:11px">Default</div><input class="in" value="Search tags"></div><div><div class="mut" style="font-size:11px">Focus</div><input class="in focus" value="Search tags"></div><div><div class="mut" style="font-size:11px">Invalid</div><input class="in bad" value="Name" aria-invalid="true"><div class="err" style="font-size:11px">Name already exists</div></div><div><div class="mut" style="font-size:11px">Disabled</div><input class="in s-dis" value="Locked" disabled></div></div>
+<h3>Accessibility</h3><p class="sub">A visible or aria label on every field; error text linked by <code>aria-describedby</code>; invalid sets <code>aria-invalid</code>; error colour is paired with text.</p>
+
+<h2 id="chip">Chips and badges</h2>
+<div class="row" style="align-items:center"><span class="cp">outlined chip: tags, filters</span><span class="bg">tonal badge: status</span><span class="cp" style="background:var(--im-pill-bg);color:var(--im-pill-text);border-color:transparent">folder pill</span></div>
+<div class="anat"><span>container</span><span>label (12px)</span><span>4px radius</span><span>24px tall</span></div>
+
+<h2 id="menu">Menu</h2>
+<p>Safe actions first, then a divider, then the destructive item last in the danger colour. The same order in every menu (context menu, folder menu, toolbar dropdown).</p>
+<div class="row"><div class="menu"><div>Open lightbox</div><div>Send to Comfy</div><div>Move to folder</div><hr><div class="err">Delete</div></div>
+<div class="anat" style="flex-direction:column;margin:0"><span>bg-elevated</span><span>dropdown shadow (floating)</span><span>item: 4px 12px, 4px radius</span><span>arrow keys move, Enter selects, Esc closes</span></div></div>
+
+<h2 id="dialog">Dialog</h2>
+<p>400px wide. Title 16px semibold, body secondary, footer right-aligned: text Cancel, then the main action. Focus returns to the trigger on close.</p>
+<div class="dlg"><div style="font-size:16px;font-weight:600;margin-bottom:12px">Delete 3 images?</div><div class="mut" style="margin-bottom:12px">This cannot be undone.</div><div style="text-align:right"><button class="btn txt">Cancel</button> <button class="btn dng">Delete</button></div></div>
+
+<h2 id="missing">Not built yet</h2>
+<p class="sub">Required by the DESIGN.md files. Plans: <code>design-language-primevue-preset</code>, <code>design-language-button-variants</code>, <code>design-language-lucide-icons</code>. Do not hand-roll copies.</p>
+<div class="row"><div class="todo">Semantic tokens</div><div class="todo">PrimeVue preset</div><div class="todo">.btn variants</div><div class="todo">Icon helper</div><div class="todo">EmptyState</div><div class="todo">Spinner</div></div>
+
+<h2 id="card">Image card</h2>
+<div class="row" style="align-items:flex-start"><div class="card flat cbox" style="border:1px solid var(--im-border)"><i></i><div>portrait_v3<br><span class="mut" style="font-size:12px">tip: 2 gen</span></div></div>
+<div class="card flat cbox" style="border:2px solid var(--im-accent)"><i></i><div>portrait_v2 (selected)<br><span class="mut" style="font-size:12px">tip: 1 gen</span></div></div></div>
+<div class="anat"><span>flat, 1px border</span><span>8px radius</span><span>12px text</span><span>hover shadow only</span><span>selected: accent border</span></div>
+
+<h2 id="chain">Chain colour and generation badge</h2>
+<p>Chain colour is hash-derived from <code>root_uuid</code> and always appears with the generation badge (ADR 0009). It is the one non-token colour; badge text must pass 4.5:1 on the card in both themes. Orphans use the neutral border and no badge.</p>
+<div class="row"><div class="card flat cbox" style="border:2px solid hsl(200 55% 50%)"><i></i><span class="gb" style="--h:200">G0</span><div>root</div></div>
+<div class="card flat cbox" style="border:2px solid hsl(200 55% 50%)"><i></i><span class="gb" style="--h:200">G1</span><div>child</div></div>
+<div class="card flat cbox" style="border:2px solid hsl(35 55% 50%)"><i></i><span class="gb" style="--h:35">G2</span><div>other chain</div></div>
+<div class="card flat cbox"><i></i><div>orphan<br><span class="mut" style="font-size:12px">no badge</span></div></div></div>
+
+<h2 id="dodont">Do and don't</h2>
+<p class="sub">Same content in both columns; only the mistake changes.</p>
+<div class="dd" style="margin-bottom:12px">
+<div class="do"><div class="tag">DO</div><div class="demo"><span class="err">Failed to load folder</span></div><div class="why">Use <code>var(--im-danger)</code>: it adapts to every theme and preset.</div></div>
+<div class="dont"><div class="tag">DON'T</div><div class="demo"><span style="color:#e06c75">Failed to load folder</span></div><div class="why">Raw hex ignores the theme. Use the token.</div></div></div>
+<div class="dd" style="margin-bottom:12px">
+<div class="do"><div class="tag">DO</div><div class="demo"><span style="display:inline-flex;gap:8px;align-items:center"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>Portraits</span></div><div class="why">A lucide icon via the helper.</div></div>
+<div class="dont"><div class="tag">DON'T</div><div class="demo"><span>▸ Portraits</span></div><div class="why">Unicode glyphs render differently per font. Use an icon.</div></div></div>
+<div class="dd" style="margin-bottom:12px">
+<div class="do"><div class="tag">DO</div><div class="demo"><div class="menu"><div>Open</div><hr><div class="err">Delete</div></div></div><div class="why">Destructive last, after a divider.</div></div>
+<div class="dont"><div class="tag">DON'T</div><div class="demo"><div class="menu"><div class="err">Delete</div><div>Open</div></div></div><div class="why">Destructive first invites misclicks.</div></div></div>
+<div class="dd" style="margin-bottom:12px">
+<div class="do"><div class="tag">DO</div><div class="demo"><div class="card" style="padding:12px;background:var(--im-bg-card)">Flat card, 1px border</div></div><div class="why">Separate by border and tone.</div></div>
+<div class="dont"><div class="tag">DON'T</div><div class="demo"><div class="card" style="padding:12px;box-shadow:var(--im-shadow-modal)">Card with a resting shadow</div></div><div class="why">Resting shadows are for floating layers only.</div></div></div>
+<div class="dd">
+<div class="do"><div class="tag">DO</div><div class="demo"><span style="font-size:12px;padding:4px 12px;display:inline-block">12px on the scale, 8px padding</span></div><div class="why">Use 10, 12, 14 or 16px and the 4px spacing steps.</div></div>
+<div class="dont"><div class="tag">DON'T</div><div class="demo"><span style="font-size:.82rem;padding:5px 10px;display:inline-block">0.82rem, 5px padding</span></div><div class="why">rem sizes and off-scale px values drift. Snap to the scale.</div></div></div>
+
+<h2 id="copy">Copy</h2>
+<table><tr><th>Do</th><th>Don't</th></tr><tr><td>3 images · 1 image</td><td>3 image(s)</td></tr><tr><td>Delete</td><td>DELETE / Delete All Images</td></tr><tr><td>Name already exists. Choose another.</td><td>Error: invalid input!</td></tr></table>
+
+<h2 id="source">Where the rules live</h2>
+<div class="card"><table><tr><th>File</th><th>Role</th></tr>
+<tr><td><code>~/projects/ui-library/vue-primevue/DESIGN.md</code></td><td>Shared base, source of truth</td></tr>
+<tr><td><code>frontend/DESIGN.local.md</code></td><td>Image Manager overrides, win over the base</td></tr>
+<tr><td><code>docs/adr/0025, 0026</code></td><td>Why the decisions were made</td></tr>
+<tr><td><code>~/.claude/skills/design-language</code></td><td>Review checklist for agents</td></tr>
+<tr><td><code>docs/design-board.html</code></td><td>This page: reference only, can lag behind</td></tr></table></div>
+
+<h2 id="recreate">How this was built (to recreate for another repo)</h2>
+<p class="sub">Provenance and recipe. Built 2026-11-28 in a Claude Code session, following the easy-lora board it is modelled on (<code>~/projects/easy-lora/docs/design-board.html</code>), which is the standard for now.</p>
+<div class="card">
+<h3 style="margin-top:0">Method</h3>
+<ol style="margin:0 0 8px;padding-left:20px">
+<li><b>Audit what exists.</b> Count the visual primitives actually used (font sizes, spacing, radius, shadows, raw colours, icons, raw buttons) with grep over both UIs.</li>
+<li><b>Grill the inconsistencies.</b> One question per drift, with a recommended answer, answered by choosing between side-by-side mockups.</li>
+<li><b>Write the rules down</b> as a shared <code>DESIGN.md</code> and a per-project <code>DESIGN.local.md</code>. Import both from CLAUDE.md.</li>
+<li><b>Record hard-to-reverse choices</b> as ADRs (0025 file layout and enforcement, 0026 departures and token choices).</li>
+<li><b>Enforce</b> with a diff check, a design-language axis in review, and periodic audits. File each sweep as a plan.</li>
+<li><b>Build this board last</b>, from the finished rules. Reference only.</li></ol>
+<h3>To reuse in another repo</h3>
+<ol style="margin:0 0 8px;padding-left:20px">
+<li>Copy this file and point the stylesheet link at that project's token CSS. Edit the <code>roles</code> array to its token names.</li>
+<li>Edit the content to match its DESIGN.md; delete sections that do not apply.</li>
+<li>Keep the banner and the "Where the rules live" table.</li></ol>
+<h3>Prompt to start the same process elsewhere</h3>
+<p style="margin:0"><code>/grill-with-docs on the design language: audit the frontend for visual drift, grill me with mockups, then write DESIGN.md and DESIGN.local.md, ADRs, plans, and a reference design board.</code></p>
+</div>
+</main></div>
+
+<script>
+const roles=[['accent','--im-accent'],['bg','--im-bg'],['bg-card','--im-bg-card'],['bg-elevated','--im-bg-elevated'],['text','--im-text'],['text-muted','--im-text-muted'],['border','--im-border'],['input-border','--im-input-border'],['pill-bg','--im-pill-bg'],['danger *','--b-danger'],['success *','--b-success'],['warning *','--b-warning']];
+const cs=()=>getComputedStyle(document.documentElement);
+const cv=document.createElement('canvas');cv.width=cv.height=1;const cx=cv.getContext('2d',{willReadFrequently:true});
+function rgb(v){cx.clearRect(0,0,1,1);cx.fillStyle='#000';cx.fillStyle=v;cx.fillRect(0,0,1,1);return [...cx.getImageData(0,0,1,1).data].slice(0,3)}
+function val(t){return cs().getPropertyValue(t).trim()}
+function sw(){document.getElementById('sw').innerHTML=roles.map(([n,t])=>`<div class="sw"><i style="background:var(${t})"></i><div>${n}<em>${val(t)}</em></div></div>`).join('')}
+function lum(c){return c.map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)}).reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0)}
+function ratio(a,b){const x=lum(rgb(a)),y=lum(rgb(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+function contrast(){sw();
+ const pairs=[['--im-text','--im-bg',4.5],['--im-text-muted','--im-bg',4.5],['--im-text','--im-bg-card',4.5],['--im-text-muted','--im-bg-card',4.5],['--im-btn-text','--im-btn-bg',4.5],['--im-input-text','--im-input-bg',4.5],['--im-on-accent','--im-accent',4.5],['--im-pill-text','--im-pill-bg',4.5],['--b-danger','--im-bg',4.5],['--b-warning','--im-bg',4.5],['--im-input-border','--im-bg',3],['--im-accent','--im-bg',3]];
+ document.getElementById('ct').innerHTML='<tr><th>Pair</th><th>Ratio</th><th>Need</th><th>Result</th></tr>'+pairs.map(([f,b,n])=>{const r=ratio(val(f),val(b));return `<tr><td>${f.slice(2)} on ${b.slice(2)}</td><td>${r.toFixed(2)}:1</td><td>${n}:1</td><td class="${r>=n?'pass':'fail'}">${r>=n?'pass':'FAIL'}</td></tr>`}).join('')}
+contrast();
+</script>
+</body>
+</html>
