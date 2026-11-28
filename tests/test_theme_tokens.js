@@ -64,9 +64,9 @@ const ALLOWED_HEX = new Set([
   // overlays (drop zone, lightbox nav, badges on images)
   '#fff', '#eee', '#aaa', '#555',
   // error / warning / success status colours
-  '#ef8080', '#7a3a3a', '#e06c75', '#e07070', '#e07050',
+  '#ef8080', '#7a3a3a', '#e07070', '#e07050',
   '#3a2a1a', '#6a4a2a', '#d4935a', '#6a9f6a', '#e8a060', '#5a3a1a',
-  '#3a5a3a', '#8fcf8f', '#3a7a3a', '#5a7a5a',
+  '#8fcf8f', '#3a7a3a', '#5a7a5a',
   // mode-button active tints and action buttons
   '#1a3a5a', '#8fc0ef', '#5a8fbf', '#3a1a5a', '#c08fef', '#8f5abf',
   '#1a3a2a', '#8fefb0', '#5abf80', '#bf8f3a', '#efb060',

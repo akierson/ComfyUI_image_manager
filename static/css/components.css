@@ -232,7 +232,7 @@ h1 { font-size: 1.4rem; margin-bottom: var(--im-space-6); color: var(--im-text);
 .order-violation-suggestion { font-size: 0.82rem; color: var(--im-text-muted); margin-bottom: 10px; }
 .order-violation-actions { display: flex; gap: var(--im-space-2); }
 .order-violation-actions button { padding: 5px 14px; border-radius: var(--im-radius-xs); border: none; cursor: pointer; font-size: 0.82rem; }
-.order-swap-btn { background: #3a5a3a; color: #8fcf8f; }
+.order-swap-btn { background: var(--im-success); color: var(--im-bg); }
 .order-skip-btn { background: var(--im-btn-bg); color: var(--im-btn-text); }
 .filmstrip-row { margin-bottom: 28px; }
 .filmstrip-row-header { font-size: 0.85rem; color: var(--im-text-muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -359,7 +359,7 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
   background: var(--im-bg-input); border: 1px solid var(--im-input-border); color: var(--im-input-text); border-radius: var(--im-radius-xs);
   font-size: 0.78rem; padding: var(--im-space-0-5) 6px; width: 100%; box-sizing: border-box;
 }
-.sidebar-rename-error { color: #e06c75; font-size: 0.7rem; padding: var(--im-space-0-5) var(--im-space-3); }
+.sidebar-rename-error { color: var(--im-danger); font-size: 0.7rem; padding: var(--im-space-0-5) var(--im-space-3); }
 #delete-folder-dialog {
   display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
   z-index: 9999; align-items: center; justify-content: center;

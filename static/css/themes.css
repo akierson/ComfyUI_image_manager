@@ -72,6 +72,9 @@
   --im-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --im-font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
   --im-font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --im-danger: #e06c75;
+  --im-success: #98c379;
+  --im-warning: #e5c07b;
 }
 
 :root[data-theme="light"] {
@@ -106,6 +109,9 @@
   --im-shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.12);
   --im-shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.15);
   --im-shadow-dark-lg: 0 4px 24px rgba(0, 0, 0, 0.25);
+  --im-danger: #c0392b;
+  --im-success: #1e7e34;
+  --im-warning: #8a5a00;
 }
 
 /* Preset palettes: values from the LoRA Manager (static/css/tokens/colors.css) presets.
@@ -124,6 +130,9 @@
   --im-input-text: oklch(22% 0.03 260);
   --im-input-border: oklch(82% 0.03 240);
   --im-accent: oklch(62% 0.18 213);
+  --im-danger: #c0392b;
+  --im-success: #1e7e34;
+  --im-warning: #8a5a00;
 }
 
 :root[data-theme="dark"][data-theme-preset="nord"] {
@@ -140,6 +149,9 @@
   --im-input-text: oklch(87% 0.02 240);
   --im-input-border: oklch(38% 0.03 260);
   --im-accent: oklch(68% 0.18 213);
+  --im-danger: #e06c75;
+  --im-success: #98c379;
+  --im-warning: #e5c07b;
 }
 
 :root[data-theme-preset="midnight"] {
@@ -156,6 +168,9 @@
   --im-input-text: oklch(22% 0.03 260);
   --im-input-border: oklch(80% 0.03 255);
   --im-accent: oklch(52% 0.15 300);
+  --im-danger: #c0392b;
+  --im-success: #1e7e34;
+  --im-warning: #8a5a00;
 }
 
 :root[data-theme="dark"][data-theme-preset="midnight"] {
@@ -172,6 +187,9 @@
   --im-input-text: oklch(88% 0.02 255);
   --im-input-border: oklch(36% 0.03 260);
   --im-accent: oklch(68% 0.14 300);
+  --im-danger: #e06c75;
+  --im-success: #98c379;
+  --im-warning: #e5c07b;
 }
 
 :root[data-theme-preset="dracula"] {
@@ -188,6 +206,9 @@
   --im-input-text: oklch(22% 0.04 290);
   --im-input-border: oklch(80% 0.04 290);
   --im-accent: oklch(68% 0.24 265);
+  --im-danger: #c0392b;
+  --im-success: #1e7e34;
+  --im-warning: #8a5a00;
 }
 
 :root[data-theme="dark"][data-theme-preset="dracula"] {
@@ -204,6 +225,9 @@
   --im-input-text: oklch(90% 0.02 290);
   --im-input-border: oklch(36% 0.04 290);
   --im-accent: oklch(72% 0.24 265);
+  --im-danger: #e06c75;
+  --im-success: #98c379;
+  --im-warning: #e5c07b;
 }
 
 :root[data-theme-preset="monokai"] {
@@ -220,6 +244,9 @@
   --im-input-text: oklch(20% 0.02 100);
   --im-input-border: oklch(80% 0.02 80);
   --im-accent: oklch(72% 0.24 190);
+  --im-danger: #c0392b;
+  --im-success: #1e7e34;
+  --im-warning: #8a5a00;
 }
 
 :root[data-theme="dark"][data-theme-preset="monokai"] {
@@ -236,6 +263,9 @@
   --im-input-text: oklch(90% 0.02 80);
   --im-input-border: oklch(36% 0.02 100);
   --im-accent: oklch(72% 0.24 190);
+  --im-danger: #e06c75;
+  --im-success: #98c379;
+  --im-warning: #e5c07b;
 }
 
 :root[data-theme-preset="solarized"] {
@@ -252,6 +282,9 @@
   --im-input-text: oklch(30% 0.06 200);
   --im-input-border: oklch(78% 0.04 85);
   --im-accent: oklch(55% 0.18 175);
+  --im-danger: #c0392b;
+  --im-success: #1e7e34;
+  --im-warning: #8a5a00;
 }
 
 :root[data-theme="dark"][data-theme-preset="solarized"] {
@@ -268,4 +301,7 @@
   --im-input-text: oklch(72% 0.03 85);
   --im-input-border: oklch(36% 0.04 200);
   --im-accent: oklch(60% 0.18 175);
+  --im-danger: #e06c75;
+  --im-success: #98c379;
+  --im-warning: #e5c07b;
 }
