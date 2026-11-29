@@ -120,7 +120,7 @@ describe('WCAG AA contrast (4.5:1)', () => {
 });
 
 // Phase 2: spacing, radius, shadow and font tokens.
-const RADII = { xs: 4, sm: 6, md: 8, lg: 12, xl: 16 };
+const RADII = { xs: 4, md: 8, xl: 16 };
 const SPACE = { '0-5': 2, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64, 20: 80 };
 const cssOutsideTokens = css.replace(TOKEN_BLOCKS, '');
 
@@ -165,7 +165,7 @@ describe('font and shadow tokens', () => {
   });
 
   it(':root defines font and shadow tokens', () => {
-    for (const k of ['--im-font-body', '--im-font-mono', '--im-shadow-card', '--im-shadow-dropdown', '--im-shadow-modal', '--im-shadow-toast']) {
+    for (const k of ['--im-font-body', '--im-font-mono', '--im-shadow-hover', '--im-shadow-dropdown', '--im-shadow-modal']) {
       assert.ok(dark[k], `${k} defined`);
     }
   });
@@ -177,7 +177,7 @@ describe('font and shadow tokens', () => {
     return m[1];
   };
   for (const [sel, token] of [
-    ['.card', 'card'], ['.toolbar-dropdown-menu', 'dropdown'], ['#toast', 'toast'], ['#tree-toast', 'toast'],
+    ['.card:hover', 'hover'], ['.toolbar-dropdown-menu', 'dropdown'], ['#toast', 'modal'], ['#tree-toast', 'modal'],
     ['#delete-folder-dialog-inner', 'modal'], ['#merge-folder-dialog-inner', 'modal'],
     ['#group-merge-dialog-inner', 'modal'], ['#fork-dialog-inner', 'modal'],
   ]) {

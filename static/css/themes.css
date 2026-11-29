@@ -54,21 +54,12 @@
   --im-space-20: 80px;
 
   --im-radius-xs: 4px;
-  --im-radius-sm: 6px;
   --im-radius-md: 8px;
-  --im-radius-lg: 12px;
   --im-radius-xl: 16px;
 
-  --im-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
-  --im-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.35);
-  --im-shadow-lg: 0 3px 5px rgba(0, 0, 0, 0.3);
-  --im-shadow-xl: 0 4px 16px rgba(0, 0, 0, 0.45);
-  --im-shadow-card: var(--im-shadow-sm);
-  --im-shadow-dropdown: var(--im-shadow-md);
+  --im-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --im-shadow-dropdown: 0 2px 4px rgba(0, 0, 0, 0.35);
   --im-shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.35);
-  --im-shadow-toast: var(--im-shadow-xl);
-  --im-shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.35);
-  --im-shadow-dark-lg: 0 4px 24px rgba(0, 0, 0, 0.6);
 
   --im-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --im-font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
@@ -104,13 +95,9 @@
   --im-pill-bg:   #cfdcf3;
   --im-pill-text: #1f3558;
 
-  --im-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
-  --im-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.1);
-  --im-shadow-lg: 0 3px 5px rgba(0, 0, 0, 0.08);
-  --im-shadow-xl: 0 4px 16px rgba(0, 0, 0, 0.15);
+  --im-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --im-shadow-dropdown: 0 2px 4px rgba(0, 0, 0, 0.1);
   --im-shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.12);
-  --im-shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.15);
-  --im-shadow-dark-lg: 0 4px 24px rgba(0, 0, 0, 0.25);
   --im-danger: #c0392b;
   --im-success: #1e7e34;
   --im-warning: #8a5a00;
