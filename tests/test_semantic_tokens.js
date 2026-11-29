@@ -82,3 +82,51 @@ describe('one-off status hex values are retired', () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+// --- on-accent and input-border contrast ---
+function oklchToHex(L, C, h) {
+  const a = C * Math.cos((h * Math.PI) / 180), b = C * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const lin = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return '#' + lin.map(v => {
+    const c = Math.min(1, Math.max(0, v));
+    const g = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+    return Math.round(g * 255).toString(16).padStart(2, '0');
+  }).join('');
+}
+function color(block, name) {
+  const re = new RegExp(`${name}\\s*:\\s*([^;]+);`);
+  const m = block.match(re);
+  assert.ok(m, `${name} defined`);
+  const v = m[1].trim();
+  if (v.startsWith('#') && v.length === 7) return v;
+  const o = v.match(/^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/);
+  assert.ok(o, `${name} parseable: ${v}`);
+  return oklchToHex(parseFloat(o[1]) / 100, parseFloat(o[2]), parseFloat(o[3]));
+}
+
+describe('--im-on-accent contrast against --im-accent', () => {
+  for (const sel of BLOCKS) {
+    it(`${sel} on-accent text is at least 4.5:1`, () => {
+      const block = blockFor(sel);
+      const ratio = contrast(color(block, '--im-on-accent'), color(block, '--im-accent'));
+      assert.ok(ratio >= 4.5, `${sel} ${ratio.toFixed(2)}`);
+    });
+  }
+});
+
+describe('--im-input-border contrast against --im-bg', () => {
+  for (const sel of [':root[data-theme="dark"]', ':root[data-theme="light"]']) {
+    it(`${sel} is at least 3:1`, () => {
+      const block = blockFor(sel);
+      const ratio = contrast(color(block, '--im-input-border'), color(block, '--im-bg'));
+      assert.ok(ratio >= 3, `${sel} ${ratio.toFixed(2)}`);
+    });
+  }
+});
