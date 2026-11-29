@@ -64,9 +64,9 @@ const ALLOWED_HEX = new Set([
   // overlays (drop zone, lightbox nav, badges on images)
   '#fff', '#eee', '#aaa', '#555',
   // error / warning / success status colours
-  '#ef8080', '#7a3a3a', '#e06c75', '#e07070', '#e07050',
+  '#ef8080', '#7a3a3a', '#e07070', '#e07050',
   '#3a2a1a', '#6a4a2a', '#d4935a', '#6a9f6a', '#e8a060', '#5a3a1a',
-  '#3a5a3a', '#8fcf8f', '#3a7a3a', '#5a7a5a',
+  '#8fcf8f', '#3a7a3a', '#5a7a5a',
   // mode-button active tints and action buttons
   '#1a3a5a', '#8fc0ef', '#5a8fbf', '#3a1a5a', '#c08fef', '#8f5abf',
   '#1a3a2a', '#8fefb0', '#5abf80', '#bf8f3a', '#efb060',
@@ -120,7 +120,7 @@ describe('WCAG AA contrast (4.5:1)', () => {
 });
 
 // Phase 2: spacing, radius, shadow and font tokens.
-const RADII = { xs: 4, sm: 6, md: 8, lg: 12, xl: 16 };
+const RADII = { xs: 4, md: 8, xl: 16 };
 const SPACE = { '0-5': 2, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64, 20: 80 };
 const cssOutsideTokens = css.replace(TOKEN_BLOCKS, '');
 
@@ -165,7 +165,7 @@ describe('font and shadow tokens', () => {
   });
 
   it(':root defines font and shadow tokens', () => {
-    for (const k of ['--im-font-body', '--im-font-mono', '--im-shadow-card', '--im-shadow-dropdown', '--im-shadow-modal', '--im-shadow-toast']) {
+    for (const k of ['--im-font-body', '--im-font-mono', '--im-shadow-hover', '--im-shadow-dropdown', '--im-shadow-modal']) {
       assert.ok(dark[k], `${k} defined`);
     }
   });
@@ -177,7 +177,7 @@ describe('font and shadow tokens', () => {
     return m[1];
   };
   for (const [sel, token] of [
-    ['.card', 'card'], ['.toolbar-dropdown-menu', 'dropdown'], ['#toast', 'toast'], ['#tree-toast', 'toast'],
+    ['.card:hover', 'hover'], ['.toolbar-dropdown-menu', 'dropdown'], ['#toast', 'modal'], ['#tree-toast', 'modal'],
     ['#delete-folder-dialog-inner', 'modal'], ['#merge-folder-dialog-inner', 'modal'],
     ['#group-merge-dialog-inner', 'modal'], ['#fork-dialog-inner', 'modal'],
   ]) {
