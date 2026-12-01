@@ -99,14 +99,14 @@ onBeforeUnmount(() => {
   z-index: 8000;
   min-width: 160px;
   padding: 4px 0;
-  border-radius: 6px;
+  border-radius: var(--im-radius-xs);
   background: var(--im-ctx-bg);
   color: var(--im-ctx-text);
   border: 1px solid var(--im-ctx-border);
   box-shadow: 0 4px 16px var(--im-ctx-border);
 }
 .im-ctx-item {
-  padding: 6px 14px;
+  padding: var(--im-space-2) var(--im-space-4);
   cursor: pointer;
 }
 .im-ctx-item:hover {

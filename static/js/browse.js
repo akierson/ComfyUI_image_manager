@@ -137,7 +137,7 @@ async function enterSearchMode(q) {
         <div class="card-body">
           <div class="card-name">${escHtml(img.root_name)}</div>
           <div style="font-size:var(--im-font-size-xs);color:var(--im-text-muted);margin-bottom:2px">${escHtml(stem)}</div>
-          <div style="display:flex;gap:6px;margin-top:4px;">
+          <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
             <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)"
               class="card-btn">
               Send to Comfy

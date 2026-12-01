@@ -431,7 +431,7 @@ async function load() {
                 ${img.latest_filename ? `<div class="card-tip">${img.latest_filename}</div>` : ''}
                     ${hereLabel ? `<div class="card-here">${hereLabel}</div>` : ''}
                 ${img.descendant_count > 0 ? `<div style="font-size:var(--im-font-size-xs);color:var(--im-text-muted)">${img.descendant_count} refinement${img.descendant_count !== 1 ? 's' : ''}</div>` : ''}
-                <div style="display:flex;gap:6px;margin-top:4px;">
+                <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
                   <button onclick="event.stopPropagation();sendToComfy('${img.latest_uuid}',this)"
                     class="card-btn">
                     Send to Comfy

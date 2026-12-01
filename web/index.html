@@ -88,11 +88,11 @@
 
   <!-- Tree panel -->
   <div id="tree-overlay" onclick="if(event.target===this)closeTree()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center;">
-    <div style="width:min(95vw,1400px);height:90vh;background:var(--im-bg-card);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;position:relative;">
+    <div style="width:min(95vw,1400px);height:90vh;background:var(--im-bg-card);border-radius:var(--im-radius-md);display:flex;flex-direction:column;overflow:hidden;position:relative;">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--im-border-sub);flex-shrink:0;">
         <h2 id="tree-title" style="font-size:var(--im-font-size-base)"></h2>
         <div style="display:flex;align-items:center;gap:8px;">
-          <button id="tree-reset-view" onclick="_resetTreeView()" class="toolbar-btn" style="font-size:var(--im-font-size-xs);padding:4px 10px;">Reset view</button>
+          <button id="tree-reset-view" onclick="_resetTreeView()" class="toolbar-btn" style="font-size:var(--im-font-size-xs);padding:4px var(--im-space-3);">Reset view</button>
           <button onclick="closeTree()" style="background:none;border:none;color:var(--im-text-muted);font-size:var(--im-font-size-base);cursor:pointer">✕</button>
         </div>
       </div>
@@ -136,11 +136,11 @@
       <p id="delete-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmDeleteFolder()"
-          style="background:#8a3a3a;color:#efbfbf;border:none;padding:6px 16px;border-radius:5px;cursor:pointer;font-weight:600;">
+          style="background:#8a3a3a;color:#efbfbf;border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
           Delete
         </button>
         <button onclick="closeDeleteFolderDialog()"
-          class="toolbar-btn" style="padding:6px 16px;">
+          class="toolbar-btn" style="padding:var(--im-space-2) 16px;">
           Cancel
         </button>
       </div>
@@ -154,11 +154,11 @@
       <p id="merge-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmMergeFolder()"
-          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:6px 16px;border-radius:5px;cursor:pointer;font-weight:600;">
+          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
           Merge
         </button>
         <button onclick="closeMergeFolderDialog()"
-          class="toolbar-btn" style="padding:6px 16px;">
+          class="toolbar-btn" style="padding:var(--im-space-2) 16px;">
           Cancel
         </button>
       </div>
@@ -172,11 +172,11 @@
       <ul id="group-merge-list"></ul>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmGroupMerge()"
-          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:6px 16px;border-radius:5px;cursor:pointer;font-weight:600;">
+          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
           Merge
         </button>
         <button onclick="closeGroupMergeDialog()"
-          class="toolbar-btn" style="padding:6px 16px;">
+          class="toolbar-btn" style="padding:var(--im-space-2) 16px;">
           Cancel
         </button>
       </div>
@@ -210,7 +210,7 @@
   </div>
 
   <!-- Context menu -->
-  <div id="context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:var(--im-shadow-dropdown)">
+  <div id="context-menu" style="display:none;position:fixed;z-index:8000;border-radius:var(--im-radius-xs);padding:4px 0;min-width:160px;box-shadow:var(--im-shadow-dropdown)">
     <div class="ctx-item" onclick="_ctxOpen()">Open</div>
     <div class="ctx-item" onclick="_ctxReveal()">Show in file manager</div>
     <div class="ctx-item ctx-grid-only" onclick="_ctxLink()">Link selected to…</div>
@@ -225,7 +225,7 @@
   </div>
 
   <!-- Background context menu (right-click on grid background) -->
-  <div id="bg-context-menu" style="display:none;position:fixed;z-index:8000;border-radius:6px;padding:4px 0;min-width:160px;box-shadow:var(--im-shadow-dropdown)">
+  <div id="bg-context-menu" style="display:none;position:fixed;z-index:8000;border-radius:var(--im-radius-xs);padding:4px 0;min-width:160px;box-shadow:var(--im-shadow-dropdown)">
     <div class="ctx-item" onclick="_bgCtxSelectAll()">Select All</div>
     <div class="ctx-item" onclick="_bgCtxDeselectAll()">Deselect All</div>
     <div class="ctx-separator"></div>

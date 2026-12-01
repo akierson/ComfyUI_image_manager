@@ -47,7 +47,7 @@ const { selected, count, clear } = useSelection()
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--im-radius-md);
   background: var(--im-selbar-bg);
   color: var(--im-selbar-text);
   border: 1px solid var(--im-selbar-border);
