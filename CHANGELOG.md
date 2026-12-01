@@ -10,6 +10,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ### Added
+- Design-language px scale sweep (type, radius, spacing) (design-language-px-scale-sweep, 4f88fd4, 2026-12-01)
 - Design-language semantic tokens and token cleanup (design-language-semantic-tokens-merge-fix, fff3512, 2026-12-01)
 - Replace raw Lightbox action buttons with PrimeVue Button (ui-lightbox-raw-buttons-to-primevue, 999d7d0, 2026-11-27)
 - Add "Show in file manager" to the Vue context menu (reveal-in-file-manager-vue-context-menu, 4cf3dc5, 2026-11-27)
