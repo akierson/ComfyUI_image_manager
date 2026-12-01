@@ -10,7 +10,10 @@ import { describe, expect, it } from 'vitest'
 const SRC = path.resolve(__dirname, '../src')
 const DOCS = path.resolve(__dirname, '../../docs')
 const COMP = path.join(SRC, 'components')
-const gallery = readFileSync(path.join(DOCS, 'component-gallery.html'), 'utf8')
+// The gallery is gitignored (local reference page); skip when it is absent, e.g. in a fresh clone.
+const GALLERY = path.join(DOCS, 'component-gallery.html')
+const hasGallery = existsSync(GALLERY)
+const gallery = hasGallery ? readFileSync(GALLERY, 'utf8') : ''
 const vue = (n: string) => readFileSync(path.join(COMP, n), 'utf8')
 
 function section(id: string): string {
@@ -20,7 +23,7 @@ function section(id: string): string {
   return gallery.slice(start, end === -1 ? undefined : end)
 }
 
-describe('component gallery matches components/', () => {
+describe.skipIf(!hasGallery)('component gallery matches components/', () => {
   it('gives every .vue component a card', () => {
     const files = readdirSync(COMP).filter((f) => f.endsWith('.vue'))
     expect(files.length).toBeGreaterThan(0)
