@@ -64,8 +64,8 @@ function shippedFiles() {
 
 describe('glyph icons', () => {
   it('no glyph icon appears in a button, menu item or sidebar control', () => {
-    const glyphs = /[✓✕×↑↓✎▾⚙📁›‹]|&#9660;|&#8593;/;
-    const control = /<button|ctx-item|move-folder-option|sidebar-group-chevron|collapse-chevron|btn['"]\)\.textContent|btn\.textContent/;
+    const glyphs = /[✓✕×↑↓✎▾⚙📁›‹📥🩺]|&#9660;|&#8593;|&#10005;|&#8249;|&#8250;|&times;/;
+    const control = /<button|<\/button>|ctx-item|move-folder-option|sidebar-group-chevron|collapse-chevron|btn['"]\)\.textContent|btn\.textContent/;
     const offenders = [];
     for (const f of shippedFiles()) {
       fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
