@@ -261,7 +261,8 @@ describe('Lightbox close X (top-left)', () => {
     const x = w.get('.im-lb-image-area [data-testid="lb-close-x"]')
     expect(x.attributes('aria-label')).toBe('Close')
     expect(x.attributes('title')).toBe('Close')
-    expect(x.text()).toMatch(/[\u2715\u00d7]/)
+    expect(x.find('svg').exists()).toBe(true)
+    expect(x.text()).not.toMatch(/[\u2715\u00d7]/)
     w.unmount()
   })
 
