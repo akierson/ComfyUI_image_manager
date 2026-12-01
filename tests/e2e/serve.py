@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CSS_PREFIX = "/image-manager/css/"
 APP_JS_PREFIX = "/image-manager/app/js/"  # maps to static/js/
+APP_ASSETS_PREFIX = "/image-manager/app/assets/"  # maps to dist/assets/ (built Vue shell)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -20,6 +21,12 @@ class Handler(SimpleHTTPRequestHandler):
             path = "/static/css/" + path[len(CSS_PREFIX):]
         if path.startswith(APP_JS_PREFIX):
             path = "/static/js/" + path[len(APP_JS_PREFIX):]
+        if path.startswith(APP_ASSETS_PREFIX):
+            path = "/dist/assets/" + path[len(APP_ASSETS_PREFIX):]
+        if path == "/image-manager/legacy":
+            path = "/web/index.html"
+        if path == "/image-manager":
+            path = "/dist/index.html"
         return super().translate_path(path)
 
 

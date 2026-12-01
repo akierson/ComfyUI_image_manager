@@ -3,6 +3,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import ContextMenu from './components/ContextMenu.vue'
 import Lightbox from './components/Lightbox.vue'
+import { applyStoredTheme } from './theme'
 import { useLightbox, type LightboxEntry } from './lightbox'
 
 defineProps<{ legacySrc?: string }>()
@@ -31,7 +32,12 @@ function onMessage(e: MessageEvent) {
   if (e.origin !== window.location.origin) return
   const d = e.data
   if (!d || typeof d !== 'object') return
-  if (d.type === 'im:context-menu') {
+  if (d.type === 'im:theme') {
+    const root = document.documentElement
+    root.setAttribute('data-theme', d.light ? 'light' : 'dark')
+    if (d.preset) root.setAttribute('data-theme-preset', String(d.preset))
+    else root.removeAttribute('data-theme-preset')
+  } else if (d.type === 'im:context-menu') {
     const r = frame.value?.getBoundingClientRect()
     if (d.light !== undefined) document.documentElement.setAttribute('data-theme', d.light ? 'light' : 'dark')
     ctx.value = {
@@ -56,6 +62,7 @@ function onMessage(e: MessageEvent) {
     else if (d.key === 'ArrowLeft') lb.navigate(-1)
   }
 }
+applyStoredTheme()
 onMounted(() => window.addEventListener('message', onMessage))
 onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 
@@ -92,32 +99,23 @@ function onLightboxClosed() {
 </template>
 
 <style>
-:root,
-[data-theme='dark'] {
-  --im-shell-bg: #1a1a1a;
-  --im-shell-text: #e0e0e0;
-}
-[data-theme='light'] {
-  --im-shell-bg: #f4f4f4;
-  --im-shell-text: #222222;
-}
 html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--im-shell-bg);
-  color: var(--im-shell-text);
+  background: var(--im-bg);
+  color: var(--im-text);
 }
 .im-shell {
   position: fixed;
   inset: 0;
-  background: var(--im-shell-bg);
-  color: var(--im-shell-text);
+  background: var(--im-bg);
+  color: var(--im-text);
 }
 .im-legacy {
   width: 100%;
   height: 100%;
   border: 0;
-  background: var(--im-shell-bg);
+  background: var(--im-bg);
 }
 </style>

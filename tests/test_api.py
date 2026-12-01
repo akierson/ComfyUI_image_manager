@@ -4123,3 +4123,20 @@ async def test_tree_cross_chain_stub_generation_is_parent_plus_one(workspace, ai
     assert stub is not None
     assert stub["cross_chain"] is True and stub["children"] == []
     assert stub["generation"] == 2
+
+
+@pytest.mark.asyncio
+async def test_mounted_routes_serve_nested_dist_assets(aiohttp_client, workspace, tmp_path):
+    """Routes re-mounted onto another app (as ComfyUI does) keep the {tail:.*} pattern."""
+    from aiohttp import web
+    from api import mount_routes
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "assets" / "x.js").write_text("console.log(1)")
+    api_app = make_app(workspace["root"], workspace["db"], dist_dir=dist)
+    target = web.Application()
+    mount_routes(api_app, target)
+    client = await aiohttp_client(target)
+    resp = await client.get("/image-manager/app/assets/x.js")
+    assert resp.status == 200

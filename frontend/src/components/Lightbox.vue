@@ -315,7 +315,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 :root,
 [data-theme='dark'] {
   --im-lb-backdrop: color-mix(in srgb, var(--p-surface-950, #000) 85%, transparent);
-  --im-lb-panel-bg: var(--p-content-background, #2a2a2a);
+  --im-lb-panel-bg: var(--im-bg-card);
   --im-lb-text: var(--p-text-color, #e0e0e0);
   --im-lb-muted: var(--p-text-muted-color, #888888);
   --im-lb-border: var(--p-content-border-color, #333333);
@@ -325,7 +325,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 [data-theme='light'] {
   --im-lb-backdrop: color-mix(in srgb, var(--p-surface-950, #000) 70%, transparent);
-  --im-lb-panel-bg: var(--p-content-background, #ffffff);
+  --im-lb-panel-bg: var(--im-bg-card);
   --im-lb-text: var(--p-text-color, #1a1a1a);
   --im-lb-muted: var(--p-text-muted-color, #555555);
   --im-lb-border: var(--p-content-border-color, #cccccc);

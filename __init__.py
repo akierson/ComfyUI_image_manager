@@ -67,17 +67,10 @@ except Exception as _e:
 
 # --- Mount API routes ---
 try:
-    from aiohttp.web import StaticResource
-
     from server import PromptServer
-    from .api import make_app
+    from .api import make_app, mount_routes
     _api_app = make_app(MANAGED_ROOT, DB_PATH, ws_send=PromptServer.instance.send_sync)
-    for resource in _api_app.router.resources():
-        if isinstance(resource, StaticResource):
-            PromptServer.instance.app.router.add_static(resource.canonical, resource.get_info()["directory"])
-            continue
-        for route in resource:
-            PromptServer.instance.app.router.add_route(route.method, resource.canonical, route.handler)
+    mount_routes(_api_app, PromptServer.instance.app)
 except Exception as _e:
     print(f"[image_manager] WARNING: could not mount API routes: {_e}")
 

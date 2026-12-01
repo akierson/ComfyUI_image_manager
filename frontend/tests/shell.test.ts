@@ -18,15 +18,12 @@ describe('app shell', () => {
     document.documentElement.setAttribute('data-theme', theme)
     const w = mount(App, { attachTo: document.body })
     expect(w.find('.im-shell').exists()).toBe(true)
-    expect(style).toContain(`[data-theme='${theme}']`)
+    expect(style).toContain('var(--im-bg)')
     w.unmount()
   })
 
-  it('declares colors only as theme variables, never hardcoded elsewhere', () => {
-    const rules = style.split('}').filter((r) => !/--im-shell-(bg|text):/.test(r))
-    for (const rule of rules) {
-      expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
-    }
+  it('declares colors only as theme variables', () => {
+    expect(style).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
   })
 })
 

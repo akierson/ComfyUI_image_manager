@@ -66,6 +66,26 @@ def _py_local_date(iso: str, offset_minutes: int) -> str:
     return (dt.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%d")
 
 
+def mount_routes(api_app: web.Application, target_app: web.Application) -> None:
+    """Add each route of api_app to target_app individually (no subapp path prefix).
+
+    Dynamic resources are re-added from their regex pattern, because `canonical`
+    drops custom regexes such as `{tail:.*}` and would stop matching nested paths.
+    """
+    for resource in api_app.router.resources():
+        info = resource.get_info()
+        if isinstance(resource, web.StaticResource):
+            target_app.router.add_static(resource.canonical, info["directory"])
+            continue
+        path = resource.canonical
+        pattern = info.get("pattern")
+        if pattern is not None:
+            path = re.sub(r"\\(.)", r"\1", pattern.pattern)  # unescape literal chars
+            path = re.sub(r"\(\?P<(\w+)>([^)]*)\)", lambda m: "{%s:%s}" % (m.group(1), m.group(2)), path)
+        for route in resource:
+            target_app.router.add_route(route.method, path, route.handler)
+
+
 def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | None = None) -> web.Application:
     dist_dir = Path(dist_dir) if dist_dir is not None else Path(__file__).parent / "dist"
     app = web.Application()
