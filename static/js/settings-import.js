@@ -54,6 +54,16 @@ function _initDisplaySettings() {
     document.documentElement.dataset.themePreset || '';
 }
 
+// Mirror the theme into the Vue shell, which hosts this page in an iframe.
+function postThemeToShell() {
+  const root = document.documentElement;
+  window.parent.postMessage({
+    type: 'im:theme',
+    light: root.dataset.theme === 'light',
+    preset: root.dataset.themePreset || '',
+  }, window.location.origin);
+}
+
 document.getElementById('settings-hide-gen-badges').addEventListener('change', function() {
   document.body.classList.toggle('hide-gen-badges', this.checked);
   localStorage.setItem('imageManager.hideGenBadges', this.checked);
@@ -65,6 +75,7 @@ document.getElementById('settings-hide-chain-color').addEventListener('change', 
 document.getElementById('settings-light-theme').addEventListener('change', function() {
   document.documentElement.dataset.theme = this.checked ? 'light' : 'dark';
   localStorage.setItem('imageManager.lightTheme', this.checked);
+  postThemeToShell();
 });
 
 document.getElementById('settings-theme-preset').addEventListener('change', function() {
@@ -75,9 +86,11 @@ document.getElementById('settings-theme-preset').addEventListener('change', func
     delete document.documentElement.dataset.themePreset;
     localStorage.removeItem('imageManager.themePreset');
   }
+  postThemeToShell();
 });
 
 _initDisplaySettings();
+postThemeToShell();
 
 function openSettings() {
   document.getElementById('settings-drawer').classList.add('open');
