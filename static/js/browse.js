@@ -177,7 +177,7 @@ async function loadMergeNotices() {
   container.innerHTML = notices.map(n => `
     <div class="merge-notice" data-id="${n.id}">
       <span>${n.merged_count} image(s) auto-merged into existing folder '${escHtml(n.root_name)}' from a previous save.</span>
-      <button onclick="dismissMergeNotice('${n.id}')" title="Dismiss">✕</button>
+      <button onclick="dismissMergeNotice('${n.id}')" title="Dismiss" aria-label="Dismiss">${icon('x', { size: 14 })}</button>
     </div>`).join('');
 }
 

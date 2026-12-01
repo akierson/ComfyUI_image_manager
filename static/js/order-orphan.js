@@ -29,7 +29,7 @@ function enterOrderMode() {
   _orderMode = true;
   const btn = document.getElementById('order-btn');
   btn.classList.add('active');
-  btn.textContent = 'Order ✓';
+  btn.innerHTML = 'Order ' + icon('check', { size: 14 });
   renderOrderChecker();
 }
 
@@ -68,10 +68,10 @@ async function enterOrphanMode() {
   _orphanMode = true;
   _orphanMatchesFetched = false;
   document.getElementById('flat-btn').classList.add('active');
-  document.getElementById('flat-btn').textContent = 'Flat ✓';
+  document.getElementById('flat-btn').innerHTML = 'Flat ' + icon('check', { size: 14 });
   _showSortSelect();
   document.getElementById('orphan-btn').classList.add('active');
-  document.getElementById('orphan-btn').textContent = 'Orphans ✓';
+  document.getElementById('orphan-btn').innerHTML = 'Orphans ' + icon('check', { size: 14 });
   if (!_userPickedSort) _sortSelect.value = 'best-match';
   await _loadOrphanMatches(); // fetches scores so renderFlat can sort by best-match
   await renderFlat();
@@ -189,7 +189,7 @@ async function renderOrderChecker() {
         Promote: <strong>${escHtml(v.suggested_filename || v.suggested_uuid.slice(0, 8))}</strong> becomes parent of all siblings
       </div>
       <div class="order-violation-actions">
-        <button class="order-swap-btn" onclick="promoteOrderViolation(${escHtml(JSON.stringify(v))})">Promote ↑</button>
+        <button class="order-swap-btn" onclick="promoteOrderViolation(${escHtml(JSON.stringify(v))})">Promote ${icon('arrow-up', { size: 14 })}</button>
         <button class="order-skip-btn" onclick="skipOrderViolation('${v.parent_uuid}','${v.child_uuid}')">Skip</button>
       </div>
     </div>

@@ -476,3 +476,6 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
 /* Display settings */
 body.hide-gen-badges .gen-badge { display: none; }
 body.hide-chain-color .card { border: 2px solid var(--im-border) !important; }
+
+/* Lucide icons (static/js/icons.js) */
+.icon { vertical-align: -0.125em; flex-shrink: 0; }

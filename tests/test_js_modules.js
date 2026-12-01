@@ -25,7 +25,7 @@ describe('index.html script split', () => {
       .filter((s) => s.startsWith('/image-manager/app/js/') && !s.endsWith('/theme-early.js'));
     assert.ok(srcs.length >= 5, 'expected several app modules');
     assert.strictEqual(srcs[srcs.length - 1], '/image-manager/app/js/main.js');
-    assert.strictEqual(srcs[0], '/image-manager/app/js/core.js');
+    assert.deepStrictEqual(srcs.slice(0, 2), ['/image-manager/app/js/icons.js', '/image-manager/app/js/core.js']);
     for (const s of srcs) {
       assert.ok(fs.existsSync(path.join(jsDir, path.basename(s))), `${s} must exist`);
     }
