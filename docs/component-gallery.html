@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Manager component gallery</title>
+<link rel="stylesheet" href="design-docs.css">
+</head>
+<body>
+<div class="banner"><span><b>Reference only.</b> Each card mirrors a component in <code>frontend/src/components/</code> or a PrimeVue primitive this repo uses. <code>frontend/DESIGN.local.md</code> wins where they differ. Foundations live on the <a href="design-board.html" style="color:inherit">design board</a>.</span>
+<button class="btn sec" style="color:inherit;border-color:currentColor" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Dark / light</button></div>
+
+<div class="shell">
+<nav>
+<b>Built</b><a href="#contextmenu">ContextMenu</a><a href="#lightbox">Lightbox</a><a href="#selectionbar">SelectionBar</a>
+<b>PrimeVue primitives</b><a href="#button">Button</a><a href="#dialog">Dialog</a><a href="#menu">Menu</a><a href="#input">Input, Select</a><a href="#tooltip">Tooltip</a><a href="#toast">Toast</a>
+<b>Patterns</b><a href="#states">Empty, loading, error</a><a href="#badge">Generation badge</a>
+<b>See also</b><a href="design-board.html">Design board</a>
+</nav>
+<main>
+<h1>Image Manager component gallery</h1>
+<p class="sub">One card per component: source file, props, events and the rule. Static markup on the board's tokens; no app code runs here.</p>
+<div class="meta"><span class="cp">DESIGN.local.md v1</span><a class="cp" href="design-board.html">Design board</a></div>
+
+<h2 id="contextmenu">ContextMenu</h2>
+<p class="sub"><code>components/ContextMenu.vue</code> · Right-click menu at <code>x, y</code>. Props: <code>open</code>, <code>x</code>, <code>y</code>, <code>uuid</code>, <code>isForkedRoot</code>, <code>hasParent</code>, <code>gridOnly</code> (default true). Emits <code>select</code> (action, uuid) and <code>close</code>. Escape and outside click close it.</p>
+<div class="menu" style="width:200px"><div>Open</div><div>Show in file manager</div><div class="mut">Go to parent (disabled)</div><hr><div class="err">Delete</div></div>
+<p class="sub" style="margin-top:8px">Safe actions first, divider, destructive item last in the danger colour. Disabled items stay visible.</p>
+
+<h2 id="lightbox">Lightbox</h2>
+<p class="sub"><code>components/Lightbox.vue</code> · Full-size image with metadata, tags and prev/next. Prop: <code>resolveImageSrc</code> (uuid to src; TIFF decoding stays in the legacy page). Emits <code>close</code>, <code>copied</code>, <code>lineage</code>, <code>fork</code>, <code>send</code>, <code>search-tag</code>, <code>tags-changed</code> and <code>reveal-failed</code>.</p>
+<div class="card" style="max-width:420px">
+<div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:center"><b style="font-size:12px">portrait_v3</b>
+<span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ico" aria-label="Copy prompt"><svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button><button class="ico" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span></div>
+<div class="card flat" style="width:100%;margin-top:8px"><i></i></div>
+<div class="row" style="margin-top:8px;gap:4px"><span class="cp">portrait</span><span class="cp">night</span></div></div>
+<p class="sub" style="margin-top:8px">Icon-only controls carry an <code>aria-label</code>. Tags are outlined chips.</p>
+
+<h2 id="selectionbar">SelectionBar</h2>
+<p class="sub"><code>components/SelectionBar.vue</code> · Appears when one or more images are selected. Reads shared selection state; emits <code>remove</code> with the selected uuids. Real plurals in the count.</p>
+<div class="selbar"><span>3 selected</span><button class="btn txt">Clear</button><button class="btn dng">Remove</button></div>
+
+<h2 id="button">Button</h2>
+<p class="sub">PrimeVue <code>Button</code>. Variants: primary, secondary, text, danger. Sizes: small 12px, default 14px. Cancel is <code>text</code>; the main action is primary or danger.</p>
+<div class="row"><button class="btn pri">Save</button><button class="btn sec">Export</button><button class="btn txt">Cancel</button><button class="btn dng">Delete</button><button class="ico" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button><button class="btn sec s-dis" disabled><span class="spinner"></span> Working</button></div>
+
+<h2 id="dialog">Dialog</h2>
+<p class="sub">PrimeVue <code>Dialog</code>, 400px. Title 16px semibold, body muted, footer right-aligned: text Cancel, then the main action.</p>
+<div class="dlg" style="width:400px"><div style="font-size:16px;font-weight:600;margin-bottom:12px">Remove 3 images?</div><div class="mut" style="margin-bottom:12px">They leave the index; files stay on disk.</div><div style="text-align:right"><button class="btn txt">Cancel</button> <button class="btn dng">Remove</button></div></div>
+
+<h2 id="menu">Menu</h2>
+<p class="sub">PrimeVue <code>Menu</code> and <code>ContextMenu</code> for toolbar and folder menus. Same order as the ContextMenu card above.</p>
+<div class="menu" style="width:180px"><div>Rename</div><div>Move to folder</div><hr><div class="err">Delete</div></div>
+
+<h2 id="input">Input, Select</h2>
+<p class="sub">PrimeVue <code>InputText</code> and <code>Select</code>; one compact height (28px), 4px radius, danger border plus linked text when invalid.</p>
+<div class="row"><input class="in" value="portrait" aria-label="Name"><input class="in focus" value="Focused" aria-label="Focused"><div><input class="in bad" placeholder="Required" aria-invalid="true" aria-label="Folder"><div class="err" style="font-size:12px;margin-top:4px">Enter a folder name.</div></div></div>
+
+<h2 id="tooltip">Tooltip</h2>
+<p class="sub">PrimeVue <code>Tooltip</code> directive; the only home for explanations. Every icon-only button has one.</p>
+<div class="row" style="align-items:center"><button class="ico" aria-label="Rename"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><span class="tip">Rename</span></div>
+
+<h2 id="toast">Toast</h2>
+<p class="sub">PrimeVue <code>Toast</code>; shadow allowed. Status colour is always paired with an icon and text.</p>
+<div class="row" style="flex-direction:column;align-items:flex-start">
+<div class="bn ok"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Copied prompt</div>
+<div class="bn warn"><svg viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3ZM12 9v4M12 17h.01"/></svg>Model missing</div>
+<div class="bn error"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Could not reveal file. Check the path.</div></div>
+
+<h2 id="states">Empty, loading, error</h2>
+<p class="sub">One line each. EmptyState is not built yet; do not hand-roll a copy.</p>
+<div class="row"><div class="card mut" style="width:200px">No images yet. Import some.</div><div class="card" style="width:200px"><span class="spinner"></span> Loading images</div><div class="card err" style="width:200px">Could not load images. Retry.</div></div>
+
+<h2 id="badge">Generation badge</h2>
+<p class="sub">Hash-derived chain colour plus a 10px badge (ADR 0009); badge text passes 4.5:1 in both themes. Orphans use the neutral border and no badge.</p>
+<div class="row"><div class="card flat cbox chain" style="--h:200"><i></i><span class="gb" style="--h:200">G0</span><div>root</div></div>
+<div class="card flat cbox chain" style="--h:35"><i></i><span class="gb" style="--h:35">G2</span><div>other chain</div></div>
+<div class="card flat cbox"><i></i><div>orphan</div></div></div>
+</main></div>
+</body>
+</html>

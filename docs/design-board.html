@@ -4,79 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Image Manager design board</title>
-<link rel="stylesheet" href="../static/css/themes.css">
-<style>
-/* REFERENCE ONLY. Values mirror DESIGN.local.md; where they disagree, the DESIGN.md files win. */
+<link rel="stylesheet" href="design-docs.css">
 
-/* REFERENCE ONLY. Values mirror DESIGN.md; where they disagree, DESIGN.md wins. */
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:56px}
-body{margin:0;background:var(--im-bg);color:var(--im-text);font:14px/1.45 system-ui,sans-serif}
-.banner{position:sticky;top:0;z-index:10;background:var(--b-danger-bg);color:var(--b-danger);padding:8px 16px;font-size:12px;display:flex;gap:12px;align-items:center}
-.banner span{flex:1}
-.shell{display:grid;grid-template-columns:200px minmax(0,1fr);max-width:1180px;margin:0 auto;gap:32px;padding:0 16px 80px}
-nav{position:sticky;top:48px;align-self:start;padding-top:20px;font-size:12px;max-height:calc(100vh - 56px);overflow:auto}
-nav b{display:block;margin:12px 0 4px;color:var(--im-text-muted);font-weight:600;font-size:11px;letter-spacing:.4px;text-transform:uppercase}
-nav a{display:block;padding:3px 8px;border-radius:4px;color:var(--im-text-muted);text-decoration:none}
-nav a:hover{background:color-mix(in srgb,var(--im-text) 8%,transparent);color:var(--im-text)}
-@media(max-width:800px){.shell{grid-template-columns:1fr}nav{display:none}}
-main{min-width:0}
-h1{font-size:18px;margin:20px 0 4px;font-weight:600}
-h2{font-size:16px;margin:40px 0 4px;font-weight:600;border-top:1px solid var(--im-border);padding-top:16px}
-h3{font-size:12px;margin:20px 0 6px;font-weight:600;color:var(--im-text-muted);text-transform:uppercase;letter-spacing:.4px}
-p{margin:0 0 8px}.sub{font-size:12px;color:var(--im-text-muted)}
-code{font:11px ui-monospace,monospace;background:var(--im-bg-card);padding:1px 4px;border-radius:4px}
-.meta{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;font-size:12px}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
-.card{border:1px solid var(--im-border);border-radius:8px;padding:12px;background:var(--im-bg-subtle)}
-/* swatches */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.sw{border:1px solid var(--im-border);border-radius:4px;overflow:hidden;font-size:11px}
-.sw i{display:block;height:36px}.sw div{padding:4px 6px;background:var(--im-bg-subtle)}.sw em{display:block;font-style:normal;color:var(--im-text-muted)}
-/* tables */
-table{border-collapse:collapse;width:100%}
-td,th{text-align:left;padding:4px 8px;font-size:12px;border-bottom:1px solid var(--im-border);vertical-align:top}
-th{color:var(--im-text-muted);font-weight:600}
-.pass{color:var(--im-text)}.fail{color:var(--b-danger);font-weight:600}
-/* controls */
-.btn{border:0;border-radius:4px;padding:4px 12px;font:500 12px system-ui;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
-.btn.md{padding:8px 16px;font-size:14px}
-.pri{background:var(--im-accent);color:var(--im-on-accent)}.sec{background:transparent;border:1px solid var(--im-input-border);color:var(--im-text)}
-.txt{background:transparent;color:var(--im-text-muted)}.dng{background:var(--b-danger);color:var(--im-on-accent)}
-.ico{background:transparent;color:var(--im-text-muted);border-radius:99px;padding:4px;display:inline-flex;border:0}
-.s-hover{background-image:linear-gradient(color-mix(in srgb,currentColor 8%,transparent),color-mix(in srgb,currentColor 8%,transparent))}
-.s-focus{background-image:linear-gradient(color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 10%,transparent));outline:2px solid var(--im-accent);outline-offset:2px}
-.s-press{background-image:linear-gradient(color-mix(in srgb,currentColor 10%,transparent),color-mix(in srgb,currentColor 10%,transparent))}
-.s-dis{opacity:.38}
-svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.cp{border:1px solid var(--im-input-border);border-radius:4px;padding:0 8px;height:24px;line-height:22px;font-size:12px;color:var(--im-text-muted);display:inline-block}
-.bg{border-radius:4px;background:var(--im-bg-card);padding:2px 6px;font-size:12px;color:var(--im-text-muted)}
-.in{border:1px solid var(--im-input-border);border-radius:4px;background:transparent;color:var(--im-text);padding:5px 8px;font-size:12px;width:150px;font-family:inherit}
-.in.bad{border-color:var(--b-danger)}.in.focus{border-color:var(--im-accent);outline:1px solid var(--im-accent)}
-.menu{border-radius:8px;background:var(--im-bg-elevated);padding:4px;font-size:12px;min-width:160px;box-shadow:var(--im-shadow-dropdown)}
-.menu div{padding:8px 12px;border-radius:4px}.menu hr{border:0;height:1px;background:var(--im-border);margin:4px 0}
-.dlg{border-radius:8px;background:var(--im-bg-elevated);padding:16px;width:290px;box-shadow:var(--im-shadow-modal)}
-.err{color:var(--b-danger)}.mut{color:var(--im-text-muted)}
-.l1{background:var(--im-bg-subtle)}.l2{background:var(--im-bg-card)}.l3{background:var(--im-bg-elevated)}
-.stack div{padding:12px;border-radius:4px}
-/* do / don't */
-.dd{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.dd{grid-template-columns:1fr}}
-.dd>div{border:1px solid var(--im-border);border-radius:4px;overflow:hidden}
-.dd .tag{display:flex;gap:6px;align-items:center;padding:4px 10px;font-size:11px;font-weight:600;letter-spacing:.3px}
-.dd .do .tag{background:var(--im-accent);color:var(--im-on-accent)}
-.dd .dont .tag{background:var(--b-danger-bg);color:var(--b-danger)}
-.dd .demo{padding:12px;background:var(--im-bg-subtle);min-height:64px}
-.dd .why{padding:6px 10px;font-size:12px;color:var(--im-text-muted);border-top:1px solid var(--im-border)}
-.tl div{display:flex;align-items:baseline;gap:12px;padding:3px 0}.tl b{width:70px;font-size:11px;color:var(--im-text-muted);font-weight:400;flex:none}
-.anat{display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--im-text-muted);margin-top:8px}.anat span{border:1px dashed var(--im-input-border);border-radius:4px;padding:1px 6px}
-.todo{border:1px dashed var(--im-input-border);border-radius:4px;padding:10px 12px;font-size:12px;color:var(--im-text-muted)}
-
-:root{--b-danger:#e06c75;--b-danger-bg:#4a2a2e;--b-success:#98c379;--b-warning:#e5c07b;--im-on-accent:#fff}
-:root[data-theme=light]{--b-danger:#c0392b;--b-danger-bg:#fbe3e0;--b-success:#2e7d32;--b-warning:#8a5a00}
-.card.flat{background:var(--im-bg-card);width:170px;padding:0;overflow:hidden}.card.flat:hover{box-shadow:var(--im-shadow-hover,0 2px 4px rgba(0,0,0,.35))}
-.card.flat i{display:block;height:96px;background:linear-gradient(135deg,var(--im-bg-elevated),var(--im-bg-subtle))}.card.flat div{padding:8px 12px;font-size:12px}
-.gb{position:absolute;top:6px;left:6px;border-radius:4px;font-size:10px;font-weight:600;padding:2px 6px;color:#fff;background:hsl(var(--h) 55% 38%)}
-.cbox{position:relative}</style>
 </head>
 <body>
 <div class="banner"><span><b>Reference only.</b> <code>frontend/DESIGN.local.md</code> and the shared <code>vue-primevue/DESIGN.md</code> are the source of truth. This board illustrates them and can lag behind; if they differ, believe the DESIGN.md files.</span>
@@ -88,6 +17,7 @@ svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-l
 <b>Foundations</b><a href="#principles">Principles</a><a href="#colour">Colour</a><a href="#contrast">Contrast</a><a href="#type">Type</a><a href="#space">Spacing and radius</a><a href="#elevation">Elevation</a><a href="#state">State</a><a href="#icons">Icons</a>
 <b>Components</b><a href="#button">Button</a><a href="#input">Input</a><a href="#chip">Chips and badges</a><a href="#menu">Menu</a><a href="#dialog">Dialog</a><a href="#missing">Not built yet</a>
 <b>Patterns</b><a href="#card">Image card</a><a href="#chain">Chain colour and badge</a>
+<b>See also</b><a href="component-gallery.html">Component gallery</a>
 <b>Rules</b><a href="#dodont">Do and don't</a><a href="#copy">Copy</a><a href="#source">Where rules live</a><a href="#recreate">How this was built</a>
 </nav>
 <main>
@@ -221,7 +151,8 @@ svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-l
 <tr><td><code>frontend/DESIGN.local.md</code></td><td>Image Manager overrides, win over the base</td></tr>
 <tr><td><code>docs/adr/0025, 0026</code></td><td>Why the decisions were made</td></tr>
 <tr><td><code>~/.claude/skills/design-language</code></td><td>Review checklist for agents</td></tr>
-<tr><td><code>docs/design-board.html</code></td><td>This page: reference only, can lag behind</td></tr></table></div>
+<tr><td><code>docs/design-board.html</code></td><td>This page: reference only, can lag behind</td></tr>
+<tr><td><code>docs/component-gallery.html</code></td><td>One card per component, checked by <code>frontend/tests/component-gallery-contract.test.ts</code></td></tr></table></div>
 
 <h2 id="recreate">How this was built (to recreate for another repo)</h2>
 <p class="sub">Provenance and recipe. Built 2026-11-28 in a Claude Code session, following the easy-lora board it is modelled on (<code>~/projects/easy-lora/docs/design-board.html</code>), which is the standard for now.</p>
