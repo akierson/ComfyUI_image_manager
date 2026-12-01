@@ -255,7 +255,7 @@ function renderSVGTree(data, entryUuid) {
           const pillText = document.createElementNS(SVG_NS, 'text');
           pillText.setAttribute('class', 'tree-folder-pill-text');
           pillText.setAttribute('x', 8); pillText.setAttribute('y', 14);
-          pillText.setAttribute('fill', _clr('--im-pill-text')); pillText.setAttribute('font-size', '9');
+          pillText.setAttribute('fill', _clr('--im-pill-text')); pillText.setAttribute('font-size', '10');
           pillText.textContent = pillLabel;
           g.appendChild(pillText);
         }
@@ -293,7 +293,7 @@ function renderSVGTree(data, entryUuid) {
       badge.setAttribute('y', 14);
       badge.setAttribute('text-anchor', 'end');
       badge.setAttribute('fill', '#f0a');
-      badge.setAttribute('font-size', '11');
+      badge.setAttribute('font-size', '12');
       badge.setAttribute('font-weight', 'bold');
       badge.textContent = `+${hiddenCount}`;
       g.appendChild(badge);

@@ -53,6 +53,11 @@
   --im-space-16: 64px;
   --im-space-20: 80px;
 
+  --im-font-size-2xs: 10px;
+  --im-font-size-xs: 12px;
+  --im-font-size-sm: 14px;
+  --im-font-size-base: 16px;
+
   --im-radius-xs: 4px;
   --im-radius-md: 8px;
   --im-radius-xl: 16px;
