@@ -32,7 +32,12 @@ function onMessage(e: MessageEvent) {
   if (e.origin !== window.location.origin) return
   const d = e.data
   if (!d || typeof d !== 'object') return
-  if (d.type === 'im:context-menu') {
+  if (d.type === 'im:theme') {
+    const root = document.documentElement
+    root.setAttribute('data-theme', d.light ? 'light' : 'dark')
+    if (d.preset) root.setAttribute('data-theme-preset', String(d.preset))
+    else root.removeAttribute('data-theme-preset')
+  } else if (d.type === 'im:context-menu') {
     const r = frame.value?.getBoundingClientRect()
     if (d.light !== undefined) document.documentElement.setAttribute('data-theme', d.light ? 'light' : 'dark')
     ctx.value = {

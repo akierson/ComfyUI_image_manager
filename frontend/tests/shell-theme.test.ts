@@ -39,3 +39,35 @@ describe('stored theme on mount', () => {
     w.unmount()
   })
 })
+
+describe('im:theme message', () => {
+  const root = document.documentElement
+  function post(data: unknown, origin = window.location.origin) {
+    window.dispatchEvent(new MessageEvent('message', { data, origin }))
+  }
+  afterEach(() => {
+    localStorage.clear()
+    root.removeAttribute('data-theme')
+    root.removeAttribute('data-theme-preset')
+  })
+
+  it('sets the preset and removes it again when empty', () => {
+    const w = mount(App, { attachTo: document.body })
+    post({ type: 'im:theme', light: false, preset: 'dracula' })
+    expect(root.getAttribute('data-theme-preset')).toBe('dracula')
+    expect(root.getAttribute('data-theme')).toBe('dark')
+    post({ type: 'im:theme', light: true, preset: '' })
+    expect(root.hasAttribute('data-theme-preset')).toBe(false)
+    expect(root.getAttribute('data-theme')).toBe('light')
+    w.unmount()
+  })
+
+  it('ignores a message from a foreign origin', () => {
+    const w = mount(App, { attachTo: document.body })
+    const before = root.getAttribute('data-theme')
+    post({ type: 'im:theme', light: !(before === 'light'), preset: 'dracula' }, 'https://evil.example')
+    expect(root.hasAttribute('data-theme-preset')).toBe(false)
+    expect(root.getAttribute('data-theme')).toBe(before)
+    w.unmount()
+  })
+})
