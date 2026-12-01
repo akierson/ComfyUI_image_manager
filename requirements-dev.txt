@@ -2,6 +2,7 @@
 pytest
 pytest-aiohttp
 pytest-asyncio
+pyyaml
 aiohttp
 pandas
 # CPU torch: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
