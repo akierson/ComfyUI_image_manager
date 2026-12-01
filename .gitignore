@@ -25,3 +25,8 @@ prd.json
 run_claude.log
 
 memory/
+
+# design reference pages
+docs/design-board.html
+docs/component-gallery.html
+docs/design-docs.css
