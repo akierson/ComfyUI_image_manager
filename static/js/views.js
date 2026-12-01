@@ -37,7 +37,7 @@ async function enterFlatMode() {
   _flatMode = true;
   localStorage.setItem('imageManager.viewMode', 'flat');
   document.getElementById('flat-btn').classList.add('active');
-  document.getElementById('flat-btn').textContent = 'Flat ✓';
+  document.getElementById('flat-btn').innerHTML = 'Flat ' + icon('check', { size: 14 });
   _showSortSelect();
   await renderFlat();
 }
@@ -112,7 +112,7 @@ async function renderFlat() {
       .map(([date, imgs]) => `
         <div class="date-group">
           <div class="date-label collapsible" onclick="this.closest('.date-group').classList.toggle('collapsed')">
-            <span class="collapse-chevron">&#9660;</span>${date}
+            <span class="collapse-chevron">${icon('chevron-down', { size: 14 })}</span>${date}
           </div>
           <div class="grid">${imgs.map(cardHtml).join('')}</div>
         </div>
@@ -164,7 +164,7 @@ async function enterFilmstripMode() {
   _filmstripMode = true;
   localStorage.setItem('imageManager.viewMode', 'filmstrip');
   document.getElementById('filmstrip-btn').classList.add('active');
-  document.getElementById('filmstrip-btn').textContent = 'Filmstrip ✓';
+  document.getElementById('filmstrip-btn').innerHTML = 'Filmstrip ' + icon('check', { size: 14 });
   await renderFilmstrip();
 }
 
@@ -307,7 +307,7 @@ async function enterClusterMode() {
     }
 
     progressEl.style.display = 'none';
-    btn.textContent = 'Cluster ✓';
+    btn.innerHTML = 'Cluster ' + icon('check', { size: 14 });
 
     if (!clusters || Object.keys(clusters).length === 0) {
       content.innerHTML = '<div class="empty">No images to cluster.</div>';
@@ -348,7 +348,7 @@ async function enterClusterMode() {
         return `
           <div class="date-group" id="cluster-group-${i}">
             <div class="date-label collapsible" onclick="toggleClusterGroup(${i})">
-              <span class="collapse-chevron">&#9660;</span>
+              <span class="collapse-chevron">${icon('chevron-down', { size: 14 })}</span>
               Cluster ${i + 1} &middot; ${items.length} image${items.length !== 1 ? 's' : ''}
             </div>
             <div class="grid">${cardHtml}</div>

@@ -464,7 +464,7 @@ function _renderFolderOptions(names, query) {
   const list = document.getElementById('move-folder-list');
   const filtered = query ? names.filter(n => n.toLowerCase().includes(query.toLowerCase())) : names;
   list.innerHTML = filtered.map(n =>
-    `<div class="move-folder-option" onclick="document.getElementById('move-folder-input').value='${escHtml(n)}'">📁 ${escHtml(n)}</div>`
+    `<div class="move-folder-option" onclick="document.getElementById('move-folder-input').value='${escHtml(n)}'">${icon('folder', { size: 14 })} ${escHtml(n)}</div>`
   ).join('');
 }
 

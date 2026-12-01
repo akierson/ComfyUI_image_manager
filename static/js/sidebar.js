@@ -112,12 +112,12 @@ function _renderSidebarNodes(nodes, depth) {
         <div class="sidebar-group${isOpen ? ' open' : ''}${isActive ? ' active' : ''}" data-path="${escHtml(node.path)}"
           style="padding-left:${12 + indent}px"
           onclick="_toggleSidebarGroup('${esc}')">
-          <span class="sidebar-group-chevron">›</span>&nbsp;<span class="sidebar-folder-label" ${labelClick}>${escHtml(node.name)}</span>
+          <span class="sidebar-group-chevron">${icon('chevron-right', { size: 14 })}</span>&nbsp;<span class="sidebar-folder-label" ${labelClick}>${escHtml(node.name)}</span>
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
             <span class="sidebar-count">${node.count}</span>
             <div class="sidebar-folder-actions" onclick="event.stopPropagation()">
-              <button title="Rename" onclick="startGroupRename('${esc}')">✎</button>
-              <button title="Delete" onclick="openDeleteGroupDialog('${esc}',${node.count},${JSON.stringify(collectLeaves(node).map(l=>l.path))})">✕</button>
+              <button title="Rename" aria-label="Rename" onclick="startGroupRename('${esc}')">${icon('pencil', { size: 14 })}</button>
+              <button title="Delete" aria-label="Delete" onclick="openDeleteGroupDialog('${esc}',${node.count},${JSON.stringify(collectLeaves(node).map(l=>l.path))})">${icon('x', { size: 14 })}</button>
             </div>
           </div>
         </div>
@@ -134,8 +134,8 @@ function _renderSidebarNodes(nodes, depth) {
         <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
           <span class="sidebar-count">${node.count}</span>
           <div class="sidebar-folder-actions" onclick="event.stopPropagation()">
-            <button title="Rename" onclick="startFolderRename('${esc}')">✎</button>
-            <button title="Delete" onclick="openDeleteFolderDialog('${esc}',${node.count})">✕</button>
+            <button title="Rename" aria-label="Rename" onclick="startFolderRename('${esc}')">${icon('pencil', { size: 14 })}</button>
+            <button title="Delete" aria-label="Delete" onclick="openDeleteFolderDialog('${esc}',${node.count})">${icon('x', { size: 14 })}</button>
           </div>
         </div>
       </div>`;

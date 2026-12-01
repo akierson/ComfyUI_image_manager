@@ -478,4 +478,4 @@ body.hide-gen-badges .gen-badge { display: none; }
 body.hide-chain-color .card { border: 2px solid var(--im-border) !important; }
 
 /* Lucide icons (static/js/icons.js) */
-.icon { width: 16px; height: 16px; vertical-align: -0.125em; flex-shrink: 0; }
+.icon { vertical-align: -0.125em; flex-shrink: 0; }

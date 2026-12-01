@@ -16,10 +16,10 @@
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       <h1 style="margin:0">Image Manager</h1>
       <div id="toolbar-controls" style="display:flex;gap:8px;align-items:center;">
-        <button id="sidebar-expand-btn" onclick="toggleSidebar()" title="Expand sidebar">›</button>
+        <button id="sidebar-expand-btn" onclick="toggleSidebar()" title="Expand sidebar" aria-label="Expand sidebar"><span data-icon="chevron-right"></span></button>
         <div class="toolbar-dropdown">
           <button id="actions-dropdown-btn" class="toolbar-btn" title="Actions"
-            onclick="toggleToolbarDropdown('actions-dropdown-menu')">📥 ▾</button>
+            aria-label="Actions" onclick="toggleToolbarDropdown('actions-dropdown-menu')">📥 <span data-icon="chevron-down" data-icon-size="14"></span></button>
           <div id="actions-dropdown-menu" class="toolbar-dropdown-menu">
             <div class="ctx-item" onclick="closeToolbarDropdowns();openDrawer()">Import Folder</div>
             <div class="ctx-item" onclick="closeToolbarDropdowns();rebuildIndex()" title="Rescan all sidecar files and rebuild the index from scratch. Also repairs DB/sidecar inconsistencies caused by interrupted operations.">Rebuild Index</div>
@@ -27,7 +27,7 @@
         </div>
         <div class="toolbar-dropdown">
           <button id="diagnostics-dropdown-btn" class="toolbar-btn" title="Diagnostics"
-            onclick="toggleToolbarDropdown('diagnostics-dropdown-menu')">🩺 ▾</button>
+            aria-label="Diagnostics" onclick="toggleToolbarDropdown('diagnostics-dropdown-menu')">🩺 <span data-icon="chevron-down" data-icon-size="14"></span></button>
           <div id="diagnostics-dropdown-menu" class="toolbar-dropdown-menu">
             <button id="orphan-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrphanMode()">Orphans</button>
             <button id="order-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrderMode()">Order</button>
@@ -52,10 +52,10 @@
             style="padding-right:28px;">
           <button id="search-clear-btn"
             style="display:none;position:absolute;right:6px;background:none;border:none;color:var(--im-text-muted);cursor:pointer;font-size:0.9rem;line-height:1;padding:0;"
-            title="Clear search">✕</button>
+            title="Clear search" aria-label="Clear search"><span data-icon="x" data-icon-size="14"></span></button>
           <div id="tag-suggest-dropdown" class="toolbar-dropdown-menu"></div>
         </div>
-        <button id="settings-btn" onclick="openSettings()" title="Settings">⚙</button>
+        <button id="settings-btn" onclick="openSettings()" title="Settings" aria-label="Settings"><span data-icon="settings"></span></button>
       </div>
     </div>
     <div id="merge-notices"></div>
@@ -73,7 +73,7 @@
     <div id="sidebar">
       <div id="sidebar-header">
         <span>Folders</span>
-        <button id="sidebar-collapse-btn" onclick="toggleSidebar()" title="Collapse sidebar">‹</button>
+        <button id="sidebar-collapse-btn" onclick="toggleSidebar()" title="Collapse sidebar" aria-label="Collapse sidebar"><span data-icon="chevron-left"></span></button>
       </div>
       <div id="sidebar-tree"></div>
     </div>
@@ -93,7 +93,7 @@
         <h2 id="tree-title" style="font-size:1.1rem"></h2>
         <div style="display:flex;align-items:center;gap:8px;">
           <button id="tree-reset-view" onclick="_resetTreeView()" class="toolbar-btn" style="font-size:0.8rem;padding:4px 10px;">Reset view</button>
-          <button onclick="closeTree()" style="background:none;border:none;color:var(--im-text-muted);font-size:1.4rem;cursor:pointer">✕</button>
+          <button onclick="closeTree()" title="Close" aria-label="Close" style="background:none;border:none;color:var(--im-text-muted);cursor:pointer"><span data-icon="x"></span></button>
         </div>
       </div>
       <div style="position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden;">
@@ -183,7 +183,7 @@
     </div>
   </div>
 
-  <button id="go-top-btn" aria-label="Back to top" onclick="goToTop()">&#8593;</button>
+  <button id="go-top-btn" aria-label="Back to top" onclick="goToTop()"><span data-icon="arrow-up"></span></button>
 
   <!-- Selection bar (always-on; visible when ≥1 card selected) -->
   <div id="selection-bar">
@@ -240,7 +240,7 @@
   <div id="settings-drawer">
     <div id="settings-drawer-header">
       <h3>Settings</h3>
-      <button onclick="closeSettings()">✕</button>
+      <button onclick="closeSettings()" title="Close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div id="settings-drawer-body">
       <div>
@@ -329,7 +329,7 @@
   <div id="import-drawer">
     <div id="import-drawer-header">
       <h3>Import Folder</h3>
-      <button onclick="closeDrawer()">✕</button>
+      <button onclick="closeDrawer()" title="Close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div id="import-drawer-body">
       <div>
