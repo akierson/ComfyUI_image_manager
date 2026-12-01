@@ -68,8 +68,8 @@ async function renderFlat() {
           <img class="orphan-card-img" data-im-uuid="${img.uuid}" loading="lazy" alt="${stem}">
           <div class="orphan-card-info">
             <div class="card-name">${stem}</div>
-            <div class="card-root-name" style="font-size:0.7rem;color:var(--im-text-muted)">${img.root_name}</div>
-            <div style="display:flex;gap:6px;margin-top:4px;">
+            <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted)">${img.root_name}</div>
+            <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
               <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="card-btn">Send to Comfy</button>
               <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')" class="card-btn-secondary">Lineage</button>
             </div>
@@ -84,8 +84,8 @@ async function renderFlat() {
         </div>
         <div class="card-body">
           <div class="card-name">${stem}</div>
-          <div class="card-root-name" style="font-size:0.7rem;color:var(--im-text-muted);margin-bottom:2px">${img.root_name}</div>
-          <div style="display:flex;gap:6px;margin-top:4px;">
+          <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted);margin-bottom:2px">${img.root_name}</div>
+          <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
             <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)"
               class="card-btn">
               Send to Comfy
@@ -332,7 +332,7 @@ async function enterClusterMode() {
               <div class="card-body">
                 <div class="card-name">${rootName}</div>
                 <div class="card-tip">${shortName}</div>
-                <div style="display:flex;gap:6px;margin-top:4px;">
+                <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
                   <button onclick="event.stopPropagation();sendToComfy('${item.uuid}',this)"
                     class="card-btn">
                     Send to Comfy
