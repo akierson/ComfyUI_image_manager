@@ -37,6 +37,12 @@
     btn.innerHTML = label + ' ' + icon(iconName, { size: 14 });
   }
 
+  // Icon-only button markup for string templates: the label becomes the tooltip and accessible name.
+  function iconButton(label, iconName, onclick) {
+    return '<button title="' + label + '" aria-label="' + label + '" onclick="' + onclick + '">' +
+      icon(iconName, { size: 14 }) + '</button>';
+  }
+
   // Fill every [data-icon="name"] element (optional data-icon-size) with its svg; for static markup in index.html.
   function hydrateIcons(root) {
     var els = (root || document).querySelectorAll('[data-icon]');
@@ -50,7 +56,8 @@
     window.icon = icon;
     window.ICON_NAMES = ICON_NAMES;
     window.setActiveLabel = setActiveLabel;
+    window.iconButton = iconButton;
     if (typeof document !== 'undefined') hydrateIcons(document);
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons, setActiveLabel: setActiveLabel, ICON_NAMES: ICON_NAMES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons, setActiveLabel: setActiveLabel, iconButton: iconButton, ICON_NAMES: ICON_NAMES };
 })();

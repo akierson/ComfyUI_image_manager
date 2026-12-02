@@ -100,12 +100,16 @@ describe('glyph icons', () => {
   });
 
   it('rendered sidebar folder actions carry aria-labels', () => {
-    global.window = global.window || {};
-    global.icon = icon;
-    global.escHtml = (s) => String(s);
+    const ctx = {
+      ...require('../static/js/icons.js'),
+      escHtml: (s) => String(s),
+      localStorage: { getItem: () => null },
+    };
     const src = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'sidebar.js'), 'utf8');
-    assert.match(src, /aria-label="Rename"/);
-    assert.match(src, /aria-label="Delete"/);
+    require('node:vm').runInNewContext(src, ctx);
+    const out = ctx._renderSidebarNodes(ctx.buildFolderTree([{ root_name: 'c', count: 1 }]), 0);
+    assert.match(out, /aria-label="Rename"/);
+    assert.match(out, /aria-label="Delete"/);
   });
 });
 

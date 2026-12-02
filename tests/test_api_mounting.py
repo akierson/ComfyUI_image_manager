@@ -2,9 +2,17 @@ import sys
 from pathlib import Path
 
 from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from api import build_app, mount_routes, route_path_from_pattern
+from api import build_app, mount_routes, query_params, route_path_from_pattern
+
+
+def test_query_params_reads_single_and_repeated_values():
+    request = make_mocked_request("GET", "/x?root_name=a%2Fb&also=1&also=2")
+    assert query_params(request).get("root_name") == "a/b"
+    assert query_params(request).get("missing", "d") == "d"
+    assert query_params(request).getall("also", []) == ["1", "2"]
 
 
 def test_route_path_from_pattern_unescapes_literals():

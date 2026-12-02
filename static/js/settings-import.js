@@ -24,6 +24,12 @@ function onMatchThresholdInput(val) {
 }
 
 function initSettingsDrawer() {
+  initClusterScaleSetting();
+  initChronologicalSetting();
+  initMatchThresholdSetting();
+}
+
+function initClusterScaleSetting() {
   const stored = localStorage.getItem('imageManager.clusterKScale');
   const multiplier = stored ? parseFloat(stored) : 1.0;
   const sliderVal = stored
@@ -34,8 +40,14 @@ function initSettingsDrawer() {
   document.getElementById('settings-k-scale-readout').textContent =
     multiplier.toFixed(2) + '×';
   if (!stored) localStorage.setItem('imageManager.clusterKScale', '1');
+}
+
+function initChronologicalSetting() {
   const enforceStored = localStorage.getItem('imageManager.enforceChronological');
   document.getElementById('settings-enforce-chronological').checked = enforceStored === 'true';
+}
+
+function initMatchThresholdSetting() {
   const thresholdStored = localStorage.getItem('imageManager.matchThreshold');
   const threshold = thresholdStored ? parseFloat(thresholdStored) : 0.3;
   document.getElementById('settings-match-threshold').value = Math.round(threshold * 100);
@@ -64,52 +76,89 @@ function postThemeToShell() {
   }, window.location.origin);
 }
 
-document.getElementById('settings-hide-gen-badges').addEventListener('change', function() {
-  document.body.classList.toggle('hide-gen-badges', this.checked);
-  localStorage.setItem('imageManager.hideGenBadges', this.checked);
-});
-document.getElementById('settings-hide-chain-color').addEventListener('change', function() {
-  document.body.classList.toggle('hide-chain-color', this.checked);
-  localStorage.setItem('imageManager.hideChainColor', this.checked);
-});
-document.getElementById('settings-light-theme').addEventListener('change', function() {
-  document.documentElement.dataset.theme = this.checked ? 'light' : 'dark';
-  localStorage.setItem('imageManager.lightTheme', this.checked);
-  postThemeToShell();
-});
+function applyBodyClassSetting(className, storageKey, on) {
+  document.body.classList.toggle(className, on);
+  localStorage.setItem(storageKey, on);
+}
 
-document.getElementById('settings-theme-preset').addEventListener('change', function() {
-  if (this.value) {
-    document.documentElement.dataset.themePreset = this.value;
-    localStorage.setItem('imageManager.themePreset', this.value);
+function applyLightTheme(light) {
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  localStorage.setItem('imageManager.lightTheme', light);
+  postThemeToShell();
+}
+
+// An empty preset means the default palette.
+function applyThemePreset(preset) {
+  if (preset) {
+    document.documentElement.dataset.themePreset = preset;
+    localStorage.setItem('imageManager.themePreset', preset);
   } else {
     delete document.documentElement.dataset.themePreset;
     localStorage.removeItem('imageManager.themePreset');
   }
   postThemeToShell();
-});
+}
 
+function bindDisplaySettings() {
+  const onChange = (id, handler) => document.getElementById(id).addEventListener('change', function() { handler(this); });
+  onChange('settings-hide-gen-badges',
+    el => applyBodyClassSetting('hide-gen-badges', 'imageManager.hideGenBadges', el.checked));
+  onChange('settings-hide-chain-color',
+    el => applyBodyClassSetting('hide-chain-color', 'imageManager.hideChainColor', el.checked));
+  onChange('settings-light-theme', el => applyLightTheme(el.checked));
+  onChange('settings-theme-preset', el => applyThemePreset(el.value));
+}
+
+bindDisplaySettings();
 _initDisplaySettings();
 postThemeToShell();
 
-function openSettings() {
-  document.getElementById('settings-drawer').classList.add('open');
-  document.getElementById('drawer-backdrop').classList.add('open');
+// ── Drawers ─────────────────────────────────────────────────────
+
+function setDrawerOpen(drawerId, open) {
+  document.getElementById(drawerId).classList.toggle('open', open);
+  document.getElementById('drawer-backdrop').classList.toggle('open', open);
 }
-function closeSettings() {
-  document.getElementById('settings-drawer').classList.remove('open');
-  document.getElementById('drawer-backdrop').classList.remove('open');
+function openSettings() { setDrawerOpen('settings-drawer', true); }
+function closeSettings() { setDrawerOpen('settings-drawer', false); }
+function openDrawer() { setDrawerOpen('import-drawer', true); }
+function closeDrawer() { setDrawerOpen('import-drawer', false); }
+
+// ── Folder Import ───────────────────────────────────────────────
+
+// Splits buffered server-sent-event text into complete `data:` payloads and the unfinished tail.
+function splitEventStream(buffer) {
+  const events = buffer.split('\n\n');
+  const rest = events.pop();
+  const payloads = events.filter(ev => ev.startsWith('data: ')).map(ev => ev.slice(6));
+  return { payloads, rest };
 }
 
-// ── Import Drawer ───────────────────────────────────────────────
-
-function openDrawer() {
-  document.getElementById('import-drawer').classList.add('open');
-  document.getElementById('drawer-backdrop').classList.add('open');
+async function readImportEvents(body, onEvent) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    const { payloads, rest } = splitEventStream(buf + decoder.decode(value, {stream: true}));
+    buf = rest;
+    for (const payload of payloads) onEvent(JSON.parse(payload));
+  }
 }
-function closeDrawer() {
-  document.getElementById('import-drawer').classList.remove('open');
-  document.getElementById('drawer-backdrop').classList.remove('open');
+
+function importLogEntry(data) {
+  if (data.status === 'done') return { status: 'done', text: `✓ ${data.msg}` };
+  if (data.status === 'skip') return { status: 'skip', text: `– skip  ${data.msg}` };
+  return { status: 'ok', text: `✓ moved ${data.msg}` };
+}
+
+function appendImportLine(log, status, text) {
+  const line = document.createElement('div');
+  line.className = 'log-line ' + status;
+  line.textContent = text;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
 }
 
 async function startImport() {
@@ -120,14 +169,6 @@ async function startImport() {
   btn.disabled = true;
   log.innerHTML = '';
 
-  const appendLine = (status, text) => {
-    const line = document.createElement('div');
-    line.className = 'log-line ' + status;
-    line.textContent = text;
-    log.appendChild(line);
-    log.scrollTop = log.scrollHeight;
-  };
-
   try {
     const resp = await fetch('/image-manager/api/import-folder', {
       method: 'POST',
@@ -135,33 +176,16 @@ async function startImport() {
       body: JSON.stringify({path}),
     });
     if (!resp.ok) {
-      appendLine('', `Error: ${await resp.text()}`);
+      appendImportLine(log, '', `Error: ${await resp.text()}`);
       return;
     }
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, {stream: true});
-      const events = buf.split('\n\n');
-      buf = events.pop();
-      for (const ev of events) {
-        if (!ev.startsWith('data: ')) continue;
-        const data = JSON.parse(ev.slice(6));
-        if (data.status === 'done') {
-          appendLine('done', `✓ ${data.msg}`);
-        } else if (data.status === 'skip') {
-          appendLine('skip', `– skip  ${data.msg}`);
-        } else {
-          appendLine('ok', `✓ moved ${data.msg}`);
-        }
-      }
-    }
+    await readImportEvents(resp.body, data => {
+      const { status, text } = importLogEntry(data);
+      appendImportLine(log, status, text);
+    });
     _dispatchView();
   } catch (e) {
-    appendLine('', `Error: ${e}`);
+    appendImportLine(log, '', `Error: ${e}`);
   } finally {
     btn.disabled = false;
   }

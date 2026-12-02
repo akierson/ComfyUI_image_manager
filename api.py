@@ -36,11 +36,16 @@ def _link_rows(con):
     return _named_rows(con, "SELECT uuid, parent_uuid, root_uuid FROM images")
 
 
+def query_params(request):
+    """The request's URL query parameters (a read-only multidict)."""
+    return request.rel_url.query
+
+
 def _tz_offset(request) -> int:
     """Minutes to add to UTC to get the client's local time (e.g. -300 for UTC-5).
     Missing or invalid values mean UTC (0)."""
     try:
-        return int(request.rel_url.query.get("tz_offset_minutes", "0"))
+        return int(query_params(request).get("tz_offset_minutes", "0"))
     except ValueError:
         return 0
 
@@ -132,11 +137,11 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
 
     @routes.get("/image-manager/api/roots")
     async def get_roots(request):
-        date_filter = request.rel_url.query.get("date")
+        date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = request.rel_url.query.get("root_name")
-        prefix_filter = request.rel_url.query.get("root_prefix")
-        tag_filter = request.rel_url.query.get("tag")
+        name_filter = query_params(request).get("root_name")
+        prefix_filter = query_params(request).get("root_prefix")
+        tag_filter = query_params(request).get("tag")
 
         def _read():
             where = "i.parent_uuid IS NULL"
@@ -206,12 +211,12 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
     @routes.get("/image-manager/api/all-images")
     async def get_all_images(request):
         from collections import Counter
-        date_filter = request.rel_url.query.get("date")
+        date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = request.rel_url.query.get("root_name")
-        prefix_filter = request.rel_url.query.get("root_prefix")
-        orphan_filter = request.rel_url.query.get("orphan", "").lower() == "true"
-        tag_filter = request.rel_url.query.get("tag")
+        name_filter = query_params(request).get("root_name")
+        prefix_filter = query_params(request).get("root_prefix")
+        orphan_filter = query_params(request).get("orphan", "").lower() == "true"
+        tag_filter = query_params(request).get("tag")
 
         def _read():
             with _db_connection(db_path) as con:
@@ -290,10 +295,10 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
 
     @routes.get("/image-manager/api/leaf-strips")
     async def get_leaf_strips(request):
-        date_filter = request.rel_url.query.get("date")
+        date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = request.rel_url.query.get("root_name")
-        prefix_filter = request.rel_url.query.get("root_prefix")
+        name_filter = query_params(request).get("root_name")
+        prefix_filter = query_params(request).get("root_prefix")
         with _db_connection(db_path) as con:
             rows = _named_rows(
                 con,
@@ -702,10 +707,10 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
             await response.write(f"data: {json.dumps(obj)}\n\n".encode())
             await asyncio.sleep(0)
 
-        date_filter = request.rel_url.query.get("date")
+        date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = request.rel_url.query.get("root_name")
-        k_scale = max(0.1, min(10.0, float(request.rel_url.query.get("k_scale", "1.0"))))
+        name_filter = query_params(request).get("root_name")
+        k_scale = max(0.1, min(10.0, float(query_params(request).get("k_scale", "1.0"))))
         with _db_connection(db_path) as con:
             if date_filter or name_filter:
                 where_clauses = []
@@ -780,7 +785,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
     async def orphan_matches(request):
         from collections import Counter
 
-        threshold = float(request.query.get("threshold", 0.3))
+        threshold = float(query_params(request).get("threshold", 0.3))
 
         response = web.StreamResponse(headers={
             "Content-Type": "text/event-stream",
@@ -950,7 +955,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         old_name = request.match_info["root_name"]
         body = await request.json()
         new_name = body.get("name", "").strip()
-        merge = request.rel_url.query.get("merge", "false").lower() == "true"
+        merge = query_params(request).get("merge", "false").lower() == "true"
         if not new_name:
             raise web.HTTPBadRequest(reason="name must not be empty")
         try:
@@ -967,11 +972,11 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
     @routes.delete("/image-manager/api/folders/{root_name}")
     async def delete_folder_route(request):
         root_name = request.match_info["root_name"]
-        dry_run = request.rel_url.query.get("dry_run", "false").lower() == "true"
+        dry_run = query_params(request).get("dry_run", "false").lower() == "true"
         try:
             result = _lineage.delete_folder(
                 root_name, db_path, dry_run=dry_run,
-                also_deleting=request.rel_url.query.getall("also", []),
+                also_deleting=query_params(request).getall("also", []),
             )
         except ValueError as e:
             msg = str(e)
@@ -1092,9 +1097,9 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
 
     @routes.get("/image-manager/api/search")
     async def search_images(request):
-        q = request.rel_url.query.get("q", "").strip()
-        root_name = request.rel_url.query.get("root_name")
-        root_prefix = request.rel_url.query.get("root_prefix")
+        q = query_params(request).get("q", "").strip()
+        root_name = query_params(request).get("root_name")
+        root_prefix = query_params(request).get("root_prefix")
         if not q:
             return web.json_response([])
 
