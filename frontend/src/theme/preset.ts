@@ -188,11 +188,31 @@ export const imPreset = definePreset({
       css: () => '.p-select { min-height: var(--im-control-height); box-sizing: border-box; font-size: var(--im-font-size-sm); }',
     },
     dialog: {
-      root: { borderRadius: v('radius-md'), shadow: v('shadow-modal') },
-      css: () => '.p-dialog { color: var(--im-text); }',
+      // definePreset is not merged with a base preset, so every token the Dialog reads is set here.
+      root: {
+        background: v('bg-card'),
+        borderColor: v('border'),
+        color: v('text'),
+        borderRadius: v('radius-md'),
+        shadow: v('shadow-modal'),
+      },
+      header: { padding: v('space-4'), gap: v('space-2') },
+      title: { fontSize: v('font-size-base'), fontWeight: '600' },
+      content: { padding: `0 ${v('space-4')} ${v('space-4')}` },
+      footer: { padding: `0 ${v('space-4')} ${v('space-4')}`, gap: v('space-2') },
+      css: () => '.p-dialog { color: var(--im-text); width: var(--im-dialog-width); }',
     },
     menu: {
-      root: { borderRadius: v('radius-md'), shadow: v('shadow-dropdown') },
+      root: {
+        background: v('bg-elevated'),
+        borderColor: v('border'),
+        color: v('text'),
+        borderRadius: v('radius-md'),
+        shadow: v('shadow-dropdown'),
+        transitionDuration: '0.15s',
+      },
+      list: { padding: v('space-1'), gap: v('space-0-5') },
+      separator: { borderColor: v('border') },
     },
   },
 })

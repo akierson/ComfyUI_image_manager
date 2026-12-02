@@ -26,8 +26,8 @@ const allItems = computed(() => [
   { action: 'unfork', label: 'Unfork', disabled: !props.isForkedRoot },
   { action: 'move', label: 'Move to folder', gridOnly: true },
   { action: 'unlink-parent', label: 'Unlink parent', disabled: !props.hasParent },
-  { action: 'delete', label: 'Delete', danger: true, separatorBefore: props.gridOnly, gridOnly: true },
   { action: 'copy-uuid', label: 'Copy UUID' },
+  { action: 'delete', label: 'Delete', danger: true, separatorBefore: props.gridOnly, gridOnly: true },
 ])
 const items = computed(() => allItems.value.filter((i) => props.gridOnly || !i.gridOnly))
 

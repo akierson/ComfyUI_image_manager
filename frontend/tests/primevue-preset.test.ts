@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
+import Menu from 'primevue/menu'
 import { imPreset, primeVueConfig } from '../src/theme/preset'
 
 function mountButton(props: Record<string, unknown> = {}) {
@@ -68,6 +70,32 @@ describe('button sizing', () => {
     expect(css).toMatch(/--p-button-border-radius:\s*var\(--im-radius-xs\)/)
     expect(css).toMatch(/\.p-button\s*\{[^}]*font-size:\s*var\(--im-font-size-sm\)/)
     w.unmount()
+  })
+})
+
+describe('Dialog defaults', () => {
+  it('mounts with width 400px token, 16px semibold title and 8px radius', async () => {
+    const w = mount(Dialog, {
+      props: { visible: true, header: 'Title' },
+      global: { plugins: [[PrimeVue, primeVueConfig]] },
+      attachTo: document.body,
+    })
+    const css = injectedCss()
+    const themes = readFileSync(resolve(__dirname, '../../static/css/themes.css'), 'utf8')
+    expect(themes).toMatch(/--im-dialog-width:\s*400px/)
+    expect(css).toMatch(/\.p-dialog\s*\{[^}]*width:\s*var\(--im-dialog-width\)/)
+    expect(css).toMatch(/--p-dialog-title-font-size:\s*var\(--im-font-size-base\)/)
+    expect(css).toMatch(/--p-dialog-title-font-weight:\s*600/)
+    expect(css).toMatch(/--p-dialog-border-radius:\s*var\(--im-radius-md\)/)
+    expect(css).toMatch(/--p-dialog-background:\s*var\(--im-bg-card\)/)
+    expect(css).toMatch(/--p-dialog-shadow:\s*var\(--im-shadow-modal\)/)
+    expect(css).toMatch(/--im-radius-md/)
+    w.unmount()
+  })
+
+  it('menu uses the dropdown shadow', () => {
+    mount(Menu, { props: { model: [{ label: 'a' }], popup: false }, global: { plugins: [[PrimeVue, primeVueConfig]] } })
+    expect(injectedCss()).toMatch(/--p-menu-shadow:\s*var\(--im-shadow-dropdown\)/)
   })
 })
 

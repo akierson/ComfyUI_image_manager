@@ -64,6 +64,7 @@
 
   --im-border-width: 1px;
   --im-control-height: 28px;
+  --im-dialog-width: 400px;
 
   --im-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.35);
   --im-shadow-dropdown: 0 2px 4px rgba(0, 0, 0, 0.35);
