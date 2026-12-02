@@ -23,8 +23,17 @@ describe('ContextMenu', () => {
     expect(menu.attributes('style')).toContain('top: 20px')
     expect(labels(w)).toEqual([
       'Open', 'Show in file manager', 'Link selected to…', 'Send to Comfy', 'Fork chain', 'Unfork',
-      'Move to folder', 'Unlink parent', 'Delete', 'Copy UUID',
+      'Move to folder', 'Unlink parent', 'Copy UUID', 'Delete',
     ])
+  })
+
+  it('puts the destructive item last, after a separator', () => {
+    const w = make()
+    const items = w.findAll('[role="menuitem"]')
+    expect(items[items.length - 1].classes()).toContain('im-ctx-danger')
+    expect(items.filter((i) => i.classes().includes('im-ctx-danger'))).toHaveLength(1)
+    const kids = Array.from(w.get('[data-testid="context-menu"]').element.children)
+    expect(kids[kids.length - 2].getAttribute('role')).toBe('separator')
   })
 
   it('renders nothing when closed', () => {
@@ -86,6 +95,7 @@ describe('ContextMenu gridOnly', () => {
     const w = mount(ContextMenu, { props: { ...base, gridOnly: false }, attachTo: document.body })
     mounted.push(w)
     expect(labels(w)).toEqual(['Open', 'Show in file manager', 'Send to Comfy', 'Fork chain', 'Unfork', 'Unlink parent', 'Copy UUID'])
+    expect(w.find('.im-ctx-danger').exists()).toBe(false)
     expect(w.find('[role="separator"]').exists()).toBe(false)
   })
 

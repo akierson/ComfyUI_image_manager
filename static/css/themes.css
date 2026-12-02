@@ -62,9 +62,14 @@
   --im-radius-md: 8px;
   --im-radius-xl: 16px;
 
+  --im-border-width: 1px;
+  --im-control-height: 28px;
+  --im-dialog-width: 400px;
+
   --im-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.35);
   --im-shadow-dropdown: 0 2px 4px rgba(0, 0, 0, 0.35);
   --im-shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --im-scrim: rgba(0, 0, 0, 0.5);
 
   --im-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --im-font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
@@ -103,6 +108,7 @@
   --im-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.12);
   --im-shadow-dropdown: 0 2px 4px rgba(0, 0, 0, 0.1);
   --im-shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --im-scrim: rgba(0, 0, 0, 0.35);
   --im-danger: #c0392b;
   --im-success: #1e7e34;
   --im-warning: #8a5a00;
