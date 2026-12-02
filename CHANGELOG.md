@@ -5,6 +5,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 ## [Unreleased]
 
 ### Changed
+- Refactor Lucide icons Phase 2 smells (refactor-lucide-icons-phase2-smells, f084632, 2026-12-02)
 - Refactor context-menu shell bridge smells (refactor-context-menu-shell-bridge-smells, 82beb60, 2026-12-02)
 - Refactor api.py and lineage.py lineage-map smells (refactor-api-lineage-maps-smells, d1df02d, 2026-12-02)
 - Refactor move-between-folders Phase 2 smells (refactor-move-images-phase2-smells, 92ee301, 2026-11-26)
