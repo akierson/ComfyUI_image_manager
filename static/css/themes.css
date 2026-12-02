@@ -77,6 +77,25 @@
   --im-danger: #e06c75;
   --im-success: #98c379;
   --im-warning: #e5c07b;
+
+  /* Overlays (modal scrims, drop zone) */
+  --im-overlay: rgba(0, 0, 0, 0.65);
+  --im-overlay-text: #ffffff;
+  --im-overlay-border: #aaaaaa;
+  /* Notice panel */
+  --im-warning-bg: #3a2a1a;
+  --im-warning-border: #6a4a2a;
+  /* Mode button hues (active state), lineage ports */
+  --im-mode-cluster: #5a8fbf;
+  --im-mode-filmstrip: #8f5abf;
+  --im-mode-flat: #5abf80;
+  --im-mode-order: #bf8f3a;
+  --im-mode-orphan: #bf5a5a;
+  --im-port-parent: #5a8fbf;
+  --im-port-child: #bf8f3a;
+  /* Generation badge: chain colour mixed into this base keeps text legible */
+  --im-badge-base: #000000;
+  --im-badge-text: #ffffff;
 }
 
 :root[data-theme="light"] {
@@ -112,6 +131,21 @@
   --im-danger: #c0392b;
   --im-success: #1e7e34;
   --im-warning: #8a5a00;
+
+  --im-overlay: rgba(0, 0, 0, 0.45);
+  --im-overlay-text: #ffffff;
+  --im-overlay-border: #555555;
+  --im-warning-bg: #fbeedc;
+  --im-warning-border: #d9b27a;
+  --im-mode-cluster: #2f6fa8;
+  --im-mode-filmstrip: #7a3fb0;
+  --im-mode-flat: #2a8a55;
+  --im-mode-order: #a8741a;
+  --im-mode-orphan: #b53c3c;
+  --im-port-parent: #2f6fa8;
+  --im-port-child: #a8741a;
+  --im-badge-base: #000000;
+  --im-badge-text: #ffffff;
 }
 
 /* Preset palettes: values from the LoRA Manager (static/css/tokens/colors.css) presets.

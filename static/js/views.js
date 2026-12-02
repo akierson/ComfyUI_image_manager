@@ -59,7 +59,7 @@ async function renderFlat() {
     const stem = img.filename.split('/').pop().replace(/\.[^.]+$/, '');
     _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, chainRoot: img.root_uuid, hasParent: !!img.parent_uuid, generation: img.generation, orphan: img.orphan, is_forked_root: !!img.is_forked_root};
     const borderStyle = img.orphan ? '' : `border: 3px solid ${chainColor(img.root_uuid)};`;
-    const genBadge = img.orphan ? '' : `<span class="gen-badge">G${img.generation}</span>`;
+    const genBadge = img.orphan ? '' : `<span class="gen-badge" style="--chain-color:${chainColor(img.root_uuid)}">G${img.generation}</span>`;
     // Orphans get a wide horizontal card so candidate match thumbnails can be
     // shown large, side-by-side with the orphan image.
     if (_orphanMode && img.orphan) {
@@ -70,8 +70,8 @@ async function renderFlat() {
             <div class="card-name">${stem}</div>
             <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted)">${img.root_name}</div>
             <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
-              <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="card-btn">Send to Comfy</button>
-              <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')" class="card-btn-secondary">Lineage</button>
+              <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="btn-secondary btn-sm btn-flex">Send to Comfy</button>
+              <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')" class="btn-text btn-sm btn-flex">Lineage</button>
             </div>
           </div>
         </div>`;
@@ -87,11 +87,11 @@ async function renderFlat() {
           <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted);margin-bottom:2px">${img.root_name}</div>
           <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
             <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)"
-              class="card-btn">
+              class="btn-secondary btn-sm btn-flex">
               Send to Comfy
             </button>
             <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')"
-              class="card-btn-secondary">
+              class="btn-text btn-sm btn-flex">
               Lineage
             </button>
           </div>
@@ -319,9 +319,9 @@ async function enterClusterMode() {
       .map(([label_id, items], i) => {
         const cardHtml = items.map(item => {
           const borderStyle = item.orphan
-            ? 'border: 3px dashed #888;'
+            ? 'border: 3px dashed var(--im-text-dim);'
             : `border: 3px solid ${chainColor(item.root_uuid)};`;
-          const badge = item.orphan ? '' : `<span class="gen-badge">G${item.generation}</span>`;
+          const badge = item.orphan ? '' : `<span class="gen-badge" style="--chain-color:${chainColor(item.root_uuid)}">G${item.generation}</span>`;
           const rootName = item.filename ? item.filename.split('/').slice(-2, -1)[0] || item.filename : '';
           const shortName = item.filename ? item.filename.split('/').pop().replace(/\.[^.]+$/, '') : item.uuid.slice(0, 8);
           _cardData[item.uuid] = {lbUuid: item.uuid, name: rootName, lbRoot: item.root_uuid, chainRoot: item.root_uuid, hasParent: !!item.parent_uuid};
@@ -334,11 +334,11 @@ async function enterClusterMode() {
                 <div class="card-tip">${shortName}</div>
                 <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
                   <button onclick="event.stopPropagation();sendToComfy('${item.uuid}',this)"
-                    class="card-btn">
+                    class="btn-secondary btn-sm btn-flex">
                     Send to Comfy
                   </button>
                   <button onclick="event.stopPropagation();openTree('${item.root_uuid}','${rootName}','${item.uuid}')"
-                    class="card-btn-secondary">
+                    class="btn-text btn-sm btn-flex">
                     Lineage
                   </button>
                 </div>

@@ -29,14 +29,14 @@ const { selected, count, clear } = useSelection()
 <style>
 :root,
 [data-theme='dark'] {
-  --im-selbar-bg: var(--p-content-background, #2a2a2a);
-  --im-selbar-text: var(--p-text-color, #e0e0e0);
-  --im-selbar-border: var(--p-content-border-color, #444444);
+  --im-selbar-bg: var(--p-content-background);
+  --im-selbar-text: var(--p-text-color);
+  --im-selbar-border: var(--p-content-border-color);
 }
 [data-theme='light'] {
-  --im-selbar-bg: var(--p-content-background, #ffffff);
-  --im-selbar-text: var(--p-text-color, #222222);
-  --im-selbar-border: var(--p-content-border-color, #cccccc);
+  --im-selbar-bg: var(--p-content-background);
+  --im-selbar-text: var(--p-text-color);
+  --im-selbar-border: var(--p-content-border-color);
 }
 .im-selbar {
   position: fixed;

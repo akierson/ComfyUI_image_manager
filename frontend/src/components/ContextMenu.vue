@@ -81,18 +81,18 @@ onBeforeUnmount(() => {
 <style>
 :root,
 [data-theme='dark'] {
-  --im-ctx-bg: var(--p-content-background, #2a2a2a);
-  --im-ctx-text: var(--p-text-color, #e0e0e0);
-  --im-ctx-hover: var(--p-content-hover-background, #3a3a3a);
-  --im-ctx-border: var(--p-content-border-color, #444444);
-  --im-ctx-danger: var(--p-red-400, #f87171);
+  --im-ctx-bg: var(--p-content-background);
+  --im-ctx-text: var(--p-text-color);
+  --im-ctx-hover: var(--p-content-hover-background);
+  --im-ctx-border: var(--p-content-border-color);
+  --im-ctx-danger: var(--im-danger);
 }
 [data-theme='light'] {
-  --im-ctx-bg: var(--p-content-background, #ffffff);
-  --im-ctx-text: var(--p-text-color, #222222);
-  --im-ctx-hover: var(--p-content-hover-background, #eeeeee);
-  --im-ctx-border: var(--p-content-border-color, #cccccc);
-  --im-ctx-danger: var(--p-red-600, #dc2626);
+  --im-ctx-bg: var(--p-content-background);
+  --im-ctx-text: var(--p-text-color);
+  --im-ctx-hover: var(--p-content-hover-background);
+  --im-ctx-border: var(--p-content-border-color);
+  --im-ctx-danger: var(--im-danger);
 }
 .im-ctx {
   position: fixed;

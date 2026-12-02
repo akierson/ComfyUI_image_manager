@@ -44,12 +44,12 @@ describe('Phase 1 — :root CSS variable palette', () => {
 // ─── Phase 2: toolbar CSS classes ────────────────────────────────────────────
 
 describe('Phase 2 — toolbar CSS classes', () => {
-  it('.toolbar-btn class defined using --im-btn-bg', () => {
-    assert.match(html, /\.toolbar-btn\s*\{[^}]*var\(--im-btn-bg\)/);
+  it('.btn-secondary class defined using --im-btn-bg', () => {
+    assert.match(html, /\.btn-secondary\s*\{[^}]*var\(--im-btn-bg\)/);
   });
 
-  it('.toolbar-btn class defined using --im-btn-text', () => {
-    assert.match(html, /\.toolbar-btn\s*\{[^}]*var\(--im-btn-text\)/);
+  it('.btn-secondary class defined using --im-btn-text', () => {
+    assert.match(html, /\.btn-secondary\s*\{[^}]*var\(--im-btn-text\)/);
   });
 
   it('.toolbar-select class defined using --im-bg-input', () => {
@@ -75,8 +75,8 @@ describe('Phase 3 — toolbar inline styles replaced with classes', () => {
   const dropdownItemIds = ['order-btn', 'orphan-btn'];
 
   for (const id of btnIds) {
-    it(`#${id} has class="toolbar-btn" or is a themed dropdown item`, () => {
-      const cls = dropdownItemIds.includes(id) ? 'ctx-item toolbar-dropdown-item-btn' : 'toolbar-btn';
+    it(`#${id} has class="btn-secondary" or is a themed dropdown item`, () => {
+      const cls = dropdownItemIds.includes(id) ? 'ctx-item toolbar-dropdown-item-btn' : 'btn-secondary';
       assert.match(html, new RegExp(`id="${id}"[^>]*class="${cls}"|class="${cls}"[^>]*id="${id}"`));
     });
 

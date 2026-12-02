@@ -213,7 +213,7 @@ function renderSVGTree(data, entryUuid) {
     const rect = document.createElementNS(SVG_NS, 'rect');
     rect.setAttribute('width', NODE_W); rect.setAttribute('height', NODE_H);
     rect.setAttribute('rx', '4'); rect.setAttribute('fill', _clr('--im-bg-elevated'));
-    rect.setAttribute('stroke', node.cross_chain ? '#8fc0ef' : _clr('--im-border'));
+    rect.setAttribute('stroke', node.cross_chain ? _clr('--im-mode-cluster') : _clr('--im-border'));
     rect.setAttribute('stroke-width', '1.5');
     if (node.cross_chain) rect.setAttribute('stroke-dasharray', '4');
         if (_treeNodeOutsideFilter(node, _activeFilter)) {
@@ -292,7 +292,7 @@ function renderSVGTree(data, entryUuid) {
       badge.setAttribute('x', NODE_W - 4);
       badge.setAttribute('y', 14);
       badge.setAttribute('text-anchor', 'end');
-      badge.setAttribute('fill', '#f0a');
+      badge.setAttribute('fill', _clr('--im-danger'));
       badge.setAttribute('font-size', '12');
       badge.setAttribute('font-weight', 'bold');
       badge.textContent = `+${hiddenCount}`;

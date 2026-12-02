@@ -35,7 +35,7 @@ test('light theme: toolbar buttons have light background', async ({ page }) => {
     document.documentElement.dataset.theme = 'light';
   });
 
-  // Use #actions-dropdown-btn — a real .toolbar-btn with no active-state override
+  // Use #actions-dropdown-btn — a real .btn-secondary with no active-state override
   const bg = await page.evaluate(() => {
     const btn = document.getElementById('actions-dropdown-btn');
     return window.getComputedStyle(btn).backgroundColor;
@@ -97,7 +97,7 @@ test('light theme: sort dropdown appears light when visible', async ({ page }) =
 test('dark theme: toolbar buttons have dark background', async ({ page }) => {
   await setup(page);
 
-  // Default dark theme; use #actions-dropdown-btn (a real .toolbar-btn)
+  // Default dark theme; use #actions-dropdown-btn (a real .btn-secondary)
   const bg = await page.evaluate(() => {
     const btn = document.getElementById('actions-dropdown-btn');
     return window.getComputedStyle(btn).backgroundColor;

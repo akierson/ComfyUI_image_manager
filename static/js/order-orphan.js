@@ -189,8 +189,8 @@ async function renderOrderChecker() {
         Promote: <strong>${escHtml(v.suggested_filename || v.suggested_uuid.slice(0, 8))}</strong> becomes parent of all siblings
       </div>
       <div class="order-violation-actions">
-        <button class="order-swap-btn" onclick="promoteOrderViolation(${escHtml(JSON.stringify(v))})">Promote ${icon('arrow-up', { size: 14 })}</button>
-        <button class="order-skip-btn" onclick="skipOrderViolation('${v.parent_uuid}','${v.child_uuid}')">Skip</button>
+        <button class="btn" onclick="promoteOrderViolation(${escHtml(JSON.stringify(v))})">Promote ${icon('arrow-up', { size: 14 })}</button>
+        <button class="btn-text" onclick="skipOrderViolation('${v.parent_uuid}','${v.child_uuid}')">Skip</button>
       </div>
     </div>
   `).join('');
