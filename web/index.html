@@ -87,7 +87,7 @@
   </div>
 
   <!-- Tree panel -->
-  <div id="tree-overlay" onclick="if(event.target===this)closeTree()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center;">
+  <div id="tree-overlay" onclick="if(event.target===this)closeTree()" style="display:none;position:fixed;inset:0;background:var(--im-overlay);z-index:100;align-items:center;justify-content:center;">
     <div style="width:min(95vw,1400px);height:90vh;background:var(--im-bg-card);border-radius:var(--im-radius-md);display:flex;flex-direction:column;overflow:hidden;position:relative;">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--im-border-sub);flex-shrink:0;">
         <h2 id="tree-title" style="font-size:var(--im-font-size-base)"></h2>
@@ -136,7 +136,7 @@
       <p id="delete-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmDeleteFolder()"
-          style="background:#8a3a3a;color:#efbfbf;border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
+          style="background:var(--im-danger);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
           Delete
         </button>
         <button onclick="closeDeleteFolderDialog()"
@@ -154,7 +154,7 @@
       <p id="merge-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmMergeFolder()"
-          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
+          style="background:var(--im-accent);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
           Merge
         </button>
         <button onclick="closeMergeFolderDialog()"
@@ -172,7 +172,7 @@
       <ul id="group-merge-list"></ul>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmGroupMerge()"
-          style="background:#3a6a8a;color:#bfe0ef;border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
+          style="background:var(--im-accent);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
           Merge
         </button>
         <button onclick="closeGroupMergeDialog()"

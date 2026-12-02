@@ -59,7 +59,7 @@ async function renderFlat() {
     const stem = img.filename.split('/').pop().replace(/\.[^.]+$/, '');
     _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, chainRoot: img.root_uuid, hasParent: !!img.parent_uuid, generation: img.generation, orphan: img.orphan, is_forked_root: !!img.is_forked_root};
     const borderStyle = img.orphan ? '' : `border: 3px solid ${chainColor(img.root_uuid)};`;
-    const genBadge = img.orphan ? '' : `<span class="gen-badge">G${img.generation}</span>`;
+    const genBadge = img.orphan ? '' : `<span class="gen-badge" style="--chain-color:${chainColor(img.root_uuid)}">G${img.generation}</span>`;
     // Orphans get a wide horizontal card so candidate match thumbnails can be
     // shown large, side-by-side with the orphan image.
     if (_orphanMode && img.orphan) {
@@ -319,9 +319,9 @@ async function enterClusterMode() {
       .map(([label_id, items], i) => {
         const cardHtml = items.map(item => {
           const borderStyle = item.orphan
-            ? 'border: 3px dashed #888;'
+            ? 'border: 3px dashed var(--im-text-dim);'
             : `border: 3px solid ${chainColor(item.root_uuid)};`;
-          const badge = item.orphan ? '' : `<span class="gen-badge">G${item.generation}</span>`;
+          const badge = item.orphan ? '' : `<span class="gen-badge" style="--chain-color:${chainColor(item.root_uuid)}">G${item.generation}</span>`;
           const rootName = item.filename ? item.filename.split('/').slice(-2, -1)[0] || item.filename : '';
           const shortName = item.filename ? item.filename.split('/').pop().replace(/\.[^.]+$/, '') : item.uuid.slice(0, 8);
           _cardData[item.uuid] = {lbUuid: item.uuid, name: rootName, lbRoot: item.root_uuid, chainRoot: item.root_uuid, hasParent: !!item.parent_uuid};
