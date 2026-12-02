@@ -55,7 +55,7 @@ The page at `/image-manager` ships two UIs side by side: plain DOM (`web/index.h
 ## Buttons
 
 - Four variants: primary, secondary, text, danger. Cancel is `text`. The order-swap and card buttons use these; no per-feature button colours.
-- Plain-DOM classes during migration: `.btn`, `.btn-secondary`, `.btn-text`, `.btn-danger`. `.toolbar-btn`, `.card-btn`, `.card-btn-secondary` and `.order-swap-btn` are retired by the sweep plan.
+- Plain-DOM classes during migration: `.btn`, `.btn-secondary`, `.btn-text`, `.btn-danger`. The older `toolbar-btn`, `card-btn` and `order-*-btn` classes are retired.
 
 ## Enforcement
 

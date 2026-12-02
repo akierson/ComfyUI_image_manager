@@ -139,11 +139,11 @@ async function enterSearchMode(q) {
           <div style="font-size:var(--im-font-size-xs);color:var(--im-text-muted);margin-bottom:2px">${escHtml(stem)}</div>
           <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
             <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)"
-              class="card-btn">
+              class="btn-secondary btn-sm btn-flex">
               Send to Comfy
             </button>
             <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')"
-              class="card-btn-secondary">
+              class="btn-text btn-sm btn-flex">
               Lineage
             </button>
           </div>

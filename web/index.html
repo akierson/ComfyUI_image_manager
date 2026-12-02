@@ -18,7 +18,7 @@
       <div id="toolbar-controls" style="display:flex;gap:8px;align-items:center;">
         <button id="sidebar-expand-btn" onclick="toggleSidebar()" title="Expand sidebar" aria-label="Expand sidebar"><span data-icon="chevron-right"></span></button>
         <div class="toolbar-dropdown">
-          <button id="actions-dropdown-btn" class="toolbar-btn" title="Actions"
+          <button id="actions-dropdown-btn" class="btn-secondary" title="Actions"
             aria-label="Actions" onclick="toggleToolbarDropdown('actions-dropdown-menu')"><span data-icon="download"></span> <span data-icon="chevron-down" data-icon-size="14"></span></button>
           <div id="actions-dropdown-menu" class="toolbar-dropdown-menu">
             <div class="ctx-item" onclick="closeToolbarDropdowns();openDrawer()">Import Folder</div>
@@ -26,7 +26,7 @@
           </div>
         </div>
         <div class="toolbar-dropdown">
-          <button id="diagnostics-dropdown-btn" class="toolbar-btn" title="Diagnostics"
+          <button id="diagnostics-dropdown-btn" class="btn-secondary" title="Diagnostics"
             aria-label="Diagnostics" onclick="toggleToolbarDropdown('diagnostics-dropdown-menu')"><span data-icon="stethoscope"></span> <span data-icon="chevron-down" data-icon-size="14"></span></button>
           <div id="diagnostics-dropdown-menu" class="toolbar-dropdown-menu">
             <button id="orphan-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrphanMode()">Orphans</button>
@@ -34,9 +34,9 @@
           </div>
         </div>
         <div class="view-segment">
-          <button id="flat-btn" class="toolbar-btn" onclick="toggleFlatMode()">Flat</button>
-          <button id="filmstrip-btn" class="toolbar-btn" onclick="toggleFilmstripMode()">Filmstrip</button>
-          <button id="cluster-btn" class="toolbar-btn" onclick="toggleClusterMode()">Cluster</button>
+          <button id="flat-btn" class="btn-secondary" onclick="toggleFlatMode()">Flat</button>
+          <button id="filmstrip-btn" class="btn-secondary" onclick="toggleFilmstripMode()">Filmstrip</button>
+          <button id="cluster-btn" class="btn-secondary" onclick="toggleClusterMode()">Cluster</button>
         </div>
         <select id="sort-select" class="toolbar-select" style="display:none">
           <option value="date-desc">Date ↓</option>
@@ -92,7 +92,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--im-border-sub);flex-shrink:0;">
         <h2 id="tree-title" style="font-size:var(--im-font-size-base)"></h2>
         <div style="display:flex;align-items:center;gap:8px;">
-          <button id="tree-reset-view" onclick="_resetTreeView()" class="toolbar-btn" style="font-size:var(--im-font-size-xs);padding:4px var(--im-space-3);">Reset view</button>
+          <button id="tree-reset-view" onclick="_resetTreeView()" class="btn-secondary" style="font-size:var(--im-font-size-xs);padding:4px var(--im-space-3);">Reset view</button>
           <button onclick="closeTree()" title="Close" aria-label="Close" style="background:none;border:none;color:var(--im-text-muted);cursor:pointer"><span data-icon="x"></span></button>
         </div>
       </div>
@@ -107,7 +107,7 @@
             <p id="tree-reparent-msg"></p>
             <div style="display:flex;gap:8px;justify-content:flex-end">
               <button class="confirm-yes" onclick="_treeConfirmYes && _treeConfirmYes()">Reassign</button>
-              <button class="confirm-no" onclick="_treeConfirmNo && _treeConfirmNo()">Cancel</button>
+              <button class="confirm-no btn-text" onclick="_treeConfirmNo && _treeConfirmNo()">Cancel</button>
             </div>
           </div>
         </div>
@@ -124,7 +124,7 @@
       <div id="fork-dialog-error"></div>
       <div id="fork-dialog-btns">
         <button id="fork-ok-btn" onclick="submitFork()">Fork</button>
-        <button id="fork-cancel-btn" onclick="closeForkDialog()">Cancel</button>
+        <button id="fork-cancel-btn" class="btn-text" onclick="closeForkDialog()">Cancel</button>
       </div>
     </div>
   </div>
@@ -140,7 +140,7 @@
           Delete
         </button>
         <button onclick="closeDeleteFolderDialog()"
-          class="toolbar-btn" style="padding:var(--im-space-2) 16px;">
+          class="btn-text" style="padding:var(--im-space-2) 16px;">
           Cancel
         </button>
       </div>
@@ -158,7 +158,7 @@
           Merge
         </button>
         <button onclick="closeMergeFolderDialog()"
-          class="toolbar-btn" style="padding:var(--im-space-2) 16px;">
+          class="btn-text" style="padding:var(--im-space-2) 16px;">
           Cancel
         </button>
       </div>
@@ -176,7 +176,7 @@
           Merge
         </button>
         <button onclick="closeGroupMergeDialog()"
-          class="toolbar-btn" style="padding:var(--im-space-2) 16px;">
+          class="btn-text" style="padding:var(--im-space-2) 16px;">
           Cancel
         </button>
       </div>
@@ -188,11 +188,11 @@
   <!-- Selection bar (always-on; visible when ≥1 card selected) -->
   <div id="selection-bar">
     <span id="pick-parent-message" style="display:none"></span>
-    <button id="pick-parent-cancel-btn" style="display:none" onclick="cancelPickParentPhase()">Cancel</button>
+    <button id="pick-parent-cancel-btn" class="btn-text" style="display:none" onclick="cancelPickParentPhase()">Cancel</button>
     <span id="pick-parent-confirm" style="display:none">
       <span id="pick-parent-confirm-msg"></span>
       <button id="pick-parent-confirm-yes">Reassign</button>
-      <button id="pick-parent-confirm-no" onclick="cancelPickParentConfirm()">Cancel</button>
+      <button id="pick-parent-confirm-no" class="btn-text" onclick="cancelPickParentConfirm()">Cancel</button>
     </span>
   </div>
 
@@ -203,7 +203,7 @@
       <input id="move-folder-input" type="text" placeholder="New or existing folder name…" oninput="filterFolderOptions(this.value)" onkeydown="if(event.key==='Enter')confirmMove()">
       <div id="move-folder-list"></div>
       <div id="move-dialog-actions">
-        <button id="move-dialog-cancel" onclick="closeMoveDialog()">Cancel</button>
+        <button id="move-dialog-cancel" class="btn-text" onclick="closeMoveDialog()">Cancel</button>
         <button id="move-dialog-confirm" onclick="confirmMove()">Move</button>
       </div>
     </div>
@@ -343,7 +343,7 @@
     </div>
     <div id="import-drawer-footer">
       <button id="import-drawer-go" onclick="startImport()">Move &amp; Import</button>
-      <button id="import-drawer-cancel" onclick="closeDrawer()">Cancel</button>
+      <button id="import-drawer-cancel" class="btn-text" onclick="closeDrawer()">Cancel</button>
     </div>
   </div>
 

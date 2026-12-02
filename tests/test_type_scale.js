@@ -67,6 +67,6 @@ describe('role sizes', () => {
     for (const s of ['.card-name', '.card-tip', '.ctx-item', '.sidebar-all']) assert.equal(sizeOf(s), 12, s);
   });
   it('toolbar and inputs use 14px', () => {
-    for (const s of ['.toolbar-btn', '.toolbar-select', '.toolbar-input', '.settings-select']) assert.equal(sizeOf(s), 14, s);
+    for (const s of ['.btn-secondary', '.toolbar-select', '.toolbar-input', '.settings-select']) assert.equal(sizeOf(s), 14, s);
   });
 });

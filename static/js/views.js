@@ -70,8 +70,8 @@ async function renderFlat() {
             <div class="card-name">${stem}</div>
             <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted)">${img.root_name}</div>
             <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
-              <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="card-btn">Send to Comfy</button>
-              <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')" class="card-btn-secondary">Lineage</button>
+              <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="btn-secondary btn-sm btn-flex">Send to Comfy</button>
+              <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')" class="btn-text btn-sm btn-flex">Lineage</button>
             </div>
           </div>
         </div>`;
@@ -87,11 +87,11 @@ async function renderFlat() {
           <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted);margin-bottom:2px">${img.root_name}</div>
           <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
             <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)"
-              class="card-btn">
+              class="btn-secondary btn-sm btn-flex">
               Send to Comfy
             </button>
             <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')"
-              class="card-btn-secondary">
+              class="btn-text btn-sm btn-flex">
               Lineage
             </button>
           </div>
@@ -334,11 +334,11 @@ async function enterClusterMode() {
                 <div class="card-tip">${shortName}</div>
                 <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
                   <button onclick="event.stopPropagation();sendToComfy('${item.uuid}',this)"
-                    class="card-btn">
+                    class="btn-secondary btn-sm btn-flex">
                     Send to Comfy
                   </button>
                   <button onclick="event.stopPropagation();openTree('${item.root_uuid}','${rootName}','${item.uuid}')"
-                    class="card-btn-secondary">
+                    class="btn-text btn-sm btn-flex">
                     Lineage
                   </button>
                 </div>

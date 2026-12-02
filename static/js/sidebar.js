@@ -433,11 +433,11 @@ async function load() {
                 ${img.descendant_count > 0 ? `<div style="font-size:var(--im-font-size-xs);color:var(--im-text-muted)">${img.descendant_count} refinement${img.descendant_count !== 1 ? 's' : ''}</div>` : ''}
                 <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
                   <button onclick="event.stopPropagation();sendToComfy('${img.latest_uuid}',this)"
-                    class="card-btn">
+                    class="btn-secondary btn-sm btn-flex">
                     Send to Comfy
                   </button>
                   <button onclick="event.stopPropagation();openTree('${img.uuid}','${img.root_name}')"
-                    class="card-btn-secondary">
+                    class="btn-text btn-sm btn-flex">
                     Lineage
                   </button>
                 </div>
