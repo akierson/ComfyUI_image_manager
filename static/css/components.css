@@ -91,6 +91,8 @@ h1 { font-size: var(--im-font-size-base); margin-bottom: var(--im-space-6); colo
 }
 .settings-row { display: flex; flex-direction: column; gap: var(--im-space-2); }
 .settings-row label { font-size: var(--im-font-size-xs); color: var(--im-text-muted); display: flex; justify-content: space-between; align-items: center; }
+.settings-row + .settings-row { margin-top: var(--im-space-3); }
+.settings-row-bool label { flex-direction: row; justify-content: space-between; align-items: center; cursor: pointer; }
 .settings-row label span { color: var(--im-text); font-weight: 600; font-size: var(--im-font-size-xs); }
 #settings-k-scale { width: 100%; accent-color: var(--im-accent); cursor: pointer; }
 .settings-range-labels { display: flex; justify-content: space-between; font-size: var(--im-font-size-xs); color: var(--im-text-faint); margin-top: var(--im-space-0-5); }
