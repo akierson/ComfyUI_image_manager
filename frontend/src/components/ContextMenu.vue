@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  Copy, ExternalLink, FolderInput, FolderOpen, GitFork, Link2, Send, Trash2, Undo2, Unlink,
+} from 'lucide-vue-next'
 
 const props = withDefaults(
   defineProps<{
@@ -18,16 +21,16 @@ const emit = defineEmits<{ select: [action: string, uuid: string]; close: [] }>(
 const root = ref<HTMLElement | null>(null)
 
 const allItems = computed(() => [
-  { action: 'open', label: 'Open' },
-  { action: 'reveal', label: 'Show in file manager' },
-  { action: 'link', label: 'Link selected to…', gridOnly: true },
-  { action: 'send-to-comfy', label: 'Send to Comfy' },
-  { action: 'fork', label: 'Fork chain' },
-  { action: 'unfork', label: 'Unfork', disabled: !props.isForkedRoot },
-  { action: 'move', label: 'Move to folder', gridOnly: true },
-  { action: 'unlink-parent', label: 'Unlink parent', disabled: !props.hasParent },
-  { action: 'copy-uuid', label: 'Copy UUID' },
-  { action: 'delete', label: 'Delete', danger: true, separatorBefore: props.gridOnly, gridOnly: true },
+  { action: 'open', icon: ExternalLink, label: 'Open' },
+  { action: 'reveal', icon: FolderOpen, label: 'Show in file manager' },
+  { action: 'link', icon: Link2, label: 'Link selected to…', gridOnly: true },
+  { action: 'send-to-comfy', icon: Send, label: 'Send to Comfy' },
+  { action: 'fork', icon: GitFork, label: 'Fork chain' },
+  { action: 'unfork', icon: Undo2, label: 'Unfork', disabled: !props.isForkedRoot },
+  { action: 'move', icon: FolderInput, label: 'Move to folder', gridOnly: true },
+  { action: 'unlink-parent', icon: Unlink, label: 'Unlink parent', disabled: !props.hasParent },
+  { action: 'copy-uuid', icon: Copy, label: 'Copy UUID' },
+  { action: 'delete', icon: Trash2, label: 'Delete', danger: true, separatorBefore: props.gridOnly, gridOnly: true },
 ])
 const items = computed(() => allItems.value.filter((i) => props.gridOnly || !i.gridOnly))
 
@@ -72,45 +75,35 @@ onBeforeUnmount(() => {
         :aria-disabled="item.disabled ? 'true' : undefined"
         @click="choose(item)"
       >
-        {{ item.label }}
+        <component :is="item.icon" :size="14" aria-hidden="true" />
+        <span>{{ item.label }}</span>
       </div>
     </template>
   </div>
 </template>
 
 <style>
-:root,
-[data-theme='dark'] {
-  --im-ctx-bg: var(--p-content-background);
-  --im-ctx-text: var(--p-text-color);
-  --im-ctx-hover: var(--p-content-hover-background);
-  --im-ctx-border: var(--p-content-border-color);
-  --im-ctx-danger: var(--im-danger);
-}
-[data-theme='light'] {
-  --im-ctx-bg: var(--p-content-background);
-  --im-ctx-text: var(--p-text-color);
-  --im-ctx-hover: var(--p-content-hover-background);
-  --im-ctx-border: var(--p-content-border-color);
-  --im-ctx-danger: var(--im-danger);
-}
 .im-ctx {
   position: fixed;
   z-index: 8000;
   min-width: 160px;
-  padding: 4px 0;
-  border-radius: var(--im-radius-xs);
-  background: var(--im-ctx-bg);
-  color: var(--im-ctx-text);
-  border: 1px solid var(--im-ctx-border);
-  box-shadow: 0 4px 16px var(--im-ctx-border);
+  padding: var(--im-space-1) 0;
+  border-radius: var(--im-radius-md);
+  background: var(--im-bg-elevated);
+  color: var(--im-text);
+  border: var(--im-border-width) solid var(--im-border);
+  box-shadow: var(--im-shadow-dropdown);
+  font-size: var(--im-font-size-xs);
 }
 .im-ctx-item {
-  padding: var(--im-space-2) var(--im-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--im-space-2);
+  padding: var(--im-space-1) var(--im-space-3);
   cursor: pointer;
 }
 .im-ctx-item:hover {
-  background: var(--im-ctx-hover);
+  background: var(--im-bg-subtle);
 }
 .im-ctx-disabled {
   opacity: 0.4;
@@ -120,11 +113,11 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 .im-ctx-danger {
-  color: var(--im-ctx-danger);
+  color: var(--im-danger);
 }
 .im-ctx-separator {
   height: 1px;
-  margin: 4px 0;
-  background: var(--im-ctx-border);
+  margin: var(--im-space-1) 0;
+  background: var(--im-border);
 }
 </style>
