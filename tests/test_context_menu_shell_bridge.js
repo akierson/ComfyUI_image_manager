@@ -44,7 +44,8 @@ function makeEnv({ inShell = true, light = false, cardData = {}, treeNodeMap = {
       getElementById: () => menuEl,
     };
     ${handlerStubs}
-    ${['_inShell', '_postContextMenu', '_showContextMenu', '_showTreeContextMenu', '_hideContextMenu', 'imCtxAction'].map(extractFn).join('\n')}
+    ${html.match(/const _SHELL_MSG = .*;/)[0]}
+    ${['_setCtxUuid', '_postToShell', '_inShell', '_postContextMenu', '_showContextMenu', '_showTreeContextMenu', '_hideContextMenu', 'imCtxAction'].map(extractFn).join('\n')}
     return { _showContextMenu, _showTreeContextMenu, _hideContextMenu, imCtxAction, getUuid: () => _ctxUuid };`;
   const env = { light, cardData, treeNodeMap };
   const fns = new Function('env', 'calls', 'win', 'menuEl', src)(env, calls, win, menuEl);
@@ -94,6 +95,20 @@ describe('legacy -> shell context menu message', () => {
     const { fns, calls } = makeEnv();
     fns._hideContextMenu();
     assert.deepEqual(calls.posted[0][0], { type: 'im:context-menu-close' });
+  });
+});
+
+describe('shell mode and context uuid (source)', () => {
+  for (const name of ['_showContextMenu', '_showTreeContextMenu', '_hideContextMenu']) {
+    it(`${name} calls _inShell() exactly once`, () => {
+      assert.equal(extractFn(name).match(/_inShell\(\)/g)?.length, 1);
+    });
+  }
+
+  it('_ctxUuid is assigned in exactly one place in context-menu.js', () => {
+    const file = require('node:path').join(__dirname, '..', 'static', 'js', 'context-menu.js');
+    const src = require('node:fs').readFileSync(file, 'utf8');
+    assert.equal(src.match(/\b_ctxUuid\s*=(?!=)/g)?.length, 1);
   });
 });
 

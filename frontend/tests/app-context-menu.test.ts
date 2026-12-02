@@ -93,6 +93,16 @@ describe('shell context menu bridge', () => {
     expect(menu()).toBeNull()
   })
 
+  it('sets the theme from lightbox-open, and leaves it alone when light is absent', async () => {
+    setup()
+    post({ type: 'im:lightbox-open', uuid: 'u1', name: 'n.png', rootUuid: 'r', nav: [], light: true })
+    await flushPromises()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    post({ ...msg, light: undefined })
+    await flushPromises()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+  })
+
   it('ignores context-menu messages from other origins', async () => {
     setup()
     window.dispatchEvent(new MessageEvent('message', { origin: 'https://evil.example', data: msg }))

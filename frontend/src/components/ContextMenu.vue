@@ -20,6 +20,8 @@ const emit = defineEmits<{ select: [action: string, uuid: string]; close: [] }>(
 
 const root = ref<HTMLElement | null>(null)
 
+// gridOnly items act on the grid selection. Delete is one, so its separator
+// never needs its own check.
 const allItems = computed(() => [
   { action: 'open', icon: ExternalLink, label: 'Open' },
   { action: 'reveal', icon: FolderOpen, label: 'Show in file manager' },
@@ -30,9 +32,9 @@ const allItems = computed(() => [
   { action: 'move', icon: FolderInput, label: 'Move to folder', gridOnly: true },
   { action: 'unlink-parent', icon: Unlink, label: 'Unlink parent', disabled: !props.hasParent },
   { action: 'copy-uuid', icon: Copy, label: 'Copy UUID' },
-  { action: 'delete', icon: Trash2, label: 'Delete', danger: true, separatorBefore: props.gridOnly, gridOnly: true },
+  { action: 'delete', icon: Trash2, label: 'Delete', danger: true, separatorBefore: true, gridOnly: true },
 ])
-const items = computed(() => allItems.value.filter((i) => props.gridOnly || !i.gridOnly))
+const visibleItems = computed(() => allItems.value.filter((item) => props.gridOnly || !item.gridOnly))
 
 function choose(item: { action: string; disabled?: boolean }) {
   if (item.disabled) return
@@ -66,7 +68,7 @@ onBeforeUnmount(() => {
     data-testid="context-menu"
     :style="{ left: x + 'px', top: y + 'px' }"
   >
-    <template v-for="item in items" :key="item.action">
+    <template v-for="item in visibleItems" :key="item.action">
       <div v-if="item.separatorBefore" class="im-ctx-separator" role="separator" />
       <div
         role="menuitem"
