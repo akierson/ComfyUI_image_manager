@@ -1,5 +1,5 @@
 // constants:start
-export const PRESETS: readonly string[] = ['nord', 'midnight', 'dracula', 'monokai', 'solarized']
+export const PRESETS = ['nord', 'midnight', 'dracula', 'monokai', 'solarized'] as readonly string[]
 export const LIGHT_THEME_KEY = 'imageManager.lightTheme'
 export const THEME_PRESET_KEY = 'imageManager.themePreset'
 const LIGHT_MODE_ON = 'true'
