@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
@@ -66,5 +68,36 @@ describe('button sizing', () => {
     expect(css).toMatch(/--p-button-border-radius:\s*var\(--im-radius-xs\)/)
     expect(css).toMatch(/\.p-button\s*\{[^}]*font-size:\s*var\(--im-font-size-sm\)/)
     w.unmount()
+  })
+})
+
+describe('preset standards', () => {
+  const cfg = JSON.stringify(imPreset)
+  const themes = readFileSync(resolve(__dirname, '../../static/css/themes.css'), 'utf8')
+
+  it('containers use --im-radius-md, controls --im-radius-xs', () => {
+    const sem = (imPreset as any).semantic
+    expect(sem.overlay.select.borderRadius).toBe('var(--im-radius-md)')
+    expect(sem.overlay.popover.borderRadius).toBe('var(--im-radius-md)')
+    expect(sem.list.option.borderRadius).toBe('var(--im-radius-md)')
+    expect(sem.navigation.item.borderRadius).toBe('var(--im-radius-md)')
+    expect(sem.formField.borderRadius).toBe('var(--im-radius-xs)')
+    expect((imPreset as any).components.menu.root.borderRadius).toBe('var(--im-radius-md)')
+  })
+
+  it('has no raw rgba, rem or px literals', () => {
+    expect(cfg).not.toMatch(/rgba?\(/)
+    expect(cfg).not.toMatch(/\d(rem|px)/)
+    const src = readFileSync(resolve(__dirname, '../src/theme/preset.ts'), 'utf8')
+    expect(src.replace(/\/\/.*$/gm, '')).not.toMatch(/\d(rem|px)\b/)
+  })
+
+  it('mask uses --im-scrim, defined for dark and light', () => {
+    expect((imPreset as any).semantic.colorScheme.light.mask.background).toBe('var(--im-scrim)')
+    const dark = themes.match(/:root,\s*:root\[data-theme="dark"\]\s*\{([^}]*)\}/)![1]
+    const light = themes.match(/:root\[data-theme="light"\]\s*\{([^}]*)\}/)![1]
+    expect(dark).toMatch(/--im-scrim:/)
+    expect(light).toMatch(/--im-scrim:/)
+    expect(dark).toMatch(/--im-control-height:\s*28px/)
   })
 })

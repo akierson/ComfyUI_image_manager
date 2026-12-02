@@ -9,10 +9,10 @@ const both = <T>(tokens: T) => ({ light: tokens, dark: tokens })
 export const imPreset = definePreset({
   semantic: {
     transitionDuration: '0.15s',
-    focusRing: { width: '1px', style: 'solid', color: v('accent'), offset: '1px', shadow: 'none' },
+    focusRing: { width: v('border-width'), style: 'solid', color: v('accent'), offset: v('border-width'), shadow: 'none' },
     disabledOpacity: '0.5',
-    iconSize: '1rem',
-    anchorGutter: '2px',
+    iconSize: v('font-size-base'),
+    anchorGutter: v('space-0-5'),
     primary: {},
     formField: {
       paddingX: v('space-3'),
@@ -25,22 +25,22 @@ export const imPreset = definePreset({
     },
     list: {
       padding: v('space-1'),
-      gap: '2px',
+      gap: v('space-0-5'),
       header: { padding: v('space-2') },
-      option: { padding: `${v('space-1')} ${v('space-3')}`, borderRadius: v('radius-xs') },
+      option: { padding: `${v('space-1')} ${v('space-3')}`, borderRadius: v('radius-md') },
       optionGroup: { padding: `${v('space-1')} ${v('space-3')}`, fontWeight: '600' },
     },
     overlay: {
-      select: { borderRadius: v('radius-xs'), shadow: v('shadow-dropdown') },
-      popover: { borderRadius: v('radius-xs'), padding: v('space-3'), shadow: v('shadow-dropdown') },
+      select: { borderRadius: v('radius-md'), shadow: v('shadow-dropdown') },
+      popover: { borderRadius: v('radius-md'), padding: v('space-3'), shadow: v('shadow-dropdown') },
       modal: { borderRadius: v('radius-md'), padding: v('space-4'), shadow: v('shadow-modal') },
       navigation: { shadow: v('shadow-dropdown') },
     },
     navigation: {
-      list: { padding: v('space-1'), gap: '2px' },
-      item: { padding: `${v('space-1')} ${v('space-3')}`, borderRadius: v('radius-xs'), gap: v('space-2') },
+      list: { padding: v('space-1'), gap: v('space-0-5') },
+      item: { padding: `${v('space-1')} ${v('space-3')}`, borderRadius: v('radius-md'), gap: v('space-2') },
       submenuLabel: { padding: `${v('space-1')} ${v('space-3')}`, fontWeight: '600' },
-      submenuIcon: { size: '0.875rem' },
+      submenuIcon: { size: v('font-size-sm') },
     },
     colorScheme: both({
       surface: {},
@@ -56,7 +56,7 @@ export const imPreset = definePreset({
         color: v('text'),
         focusColor: v('text'),
       },
-      mask: { background: 'rgba(0, 0, 0, 0.5)', color: v('text-muted') },
+      mask: { background: v('scrim'), color: v('text-muted') },
       formField: {
         background: v('input-bg'),
         disabledBackground: v('bg-subtle'),
@@ -121,7 +121,7 @@ export const imPreset = definePreset({
     button: {
       root: {
         borderRadius: v('radius-xs'),
-        roundedBorderRadius: '2rem',
+        roundedBorderRadius: v('radius-xl'),
         paddingX: v('space-3'),
         paddingY: v('space-1'),
         gap: v('space-1'),
@@ -129,7 +129,7 @@ export const imPreset = definePreset({
         lg: { fontSize: v('font-size-base'), paddingX: v('space-4'), paddingY: v('space-2') },
         label: { fontWeight: '500' },
         raisedShadow: 'none',
-        focusRing: { width: '1px', style: 'solid', offset: '1px', shadow: 'none' },
+        focusRing: { width: v('border-width'), style: 'solid', offset: v('border-width'), shadow: 'none' },
         transitionDuration: '0.15s',
       },
       colorScheme: both({
@@ -181,18 +181,18 @@ export const imPreset = definePreset({
     },
     inputtext: {
       root: { paddingX: v('space-3'), paddingY: v('space-1'), borderRadius: v('radius-xs') },
-      css: () => '.p-inputtext { font-size: var(--im-font-size-sm); height: 28px; box-sizing: border-box; }',
+      css: () => '.p-inputtext { font-size: var(--im-font-size-sm); height: var(--im-control-height); box-sizing: border-box; }',
     },
     select: {
       root: { paddingX: v('space-3'), paddingY: v('space-1'), borderRadius: v('radius-xs') },
-      css: () => '.p-select { min-height: 28px; box-sizing: border-box; font-size: var(--im-font-size-sm); }',
+      css: () => '.p-select { min-height: var(--im-control-height); box-sizing: border-box; font-size: var(--im-font-size-sm); }',
     },
     dialog: {
       root: { borderRadius: v('radius-md'), shadow: v('shadow-modal') },
       css: () => '.p-dialog { color: var(--im-text); }',
     },
     menu: {
-      root: { borderRadius: v('radius-xs'), shadow: v('shadow-dropdown') },
+      root: { borderRadius: v('radius-md'), shadow: v('shadow-dropdown') },
     },
   },
 })
