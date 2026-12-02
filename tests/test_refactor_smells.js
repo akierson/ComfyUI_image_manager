@@ -26,6 +26,45 @@ describe('setActiveLabel', () => {
   });
 });
 
+describe('sidebar folder action buttons', () => {
+  const vm = require('node:vm');
+  const icons = require('../static/js/icons.js');
+  function render(nodes, extra = {}) {
+    const ctx = {
+      ...icons,
+      escHtml: (s) => String(s),
+      localStorage: { getItem: () => null, setItem() {} },
+      ...extra,
+    };
+    vm.runInNewContext(read('static/js/sidebar.js'), ctx);
+    return ctx._renderSidebarNodes(ctx.buildFolderTree(nodes), 0);
+  }
+  const folders = [{ root_name: 'a/b', count: 1 }, { root_name: 'c', count: 2 }];
+
+  it('iconButton writes a labelled button holding a 14px icon', () => {
+    assert.equal(
+      icons.iconButton('Rename', icons.ICON_NAMES.pencil, "go('x')"),
+      `<button title="Rename" aria-label="Rename" onclick="go('x')">${icons.icon('pencil', { size: 14 })}</button>`,
+    );
+  });
+
+  it('every Rename and Delete button comes from the shared helper', () => {
+    const calls = [];
+    const html = render(folders, { iconButton: (label) => { calls.push(label); return `[${label}]`; } });
+    assert.deepEqual(calls.sort(), ['Delete', 'Delete', 'Delete', 'Rename', 'Rename', 'Rename']);
+    assert.doesNotMatch(html, /<button/);
+  });
+
+  it('wires the buttons to the group and folder actions', () => {
+    const html = render(folders);
+    for (const call of ["startGroupRename('a')", "openDeleteGroupDialog('a',1,", "startFolderRename('c')", "openDeleteFolderDialog('c',2)"]) {
+      assert.ok(html.includes(call), call);
+    }
+    assert.match(html, /aria-label="Rename"/);
+    assert.match(html, /aria-label="Delete"/);
+  });
+});
+
 describe('App.vue theme attribute', () => {
   it('sets data-theme from exactly one place', () => {
     const src = read('frontend/src/App.vue');

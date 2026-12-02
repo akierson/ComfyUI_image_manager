@@ -96,6 +96,17 @@ function _toggleSidebarGroup(path) {
   if (children) children.classList.toggle('collapsed', !exp.has(path));
 }
 
+// Right-hand side of a sidebar row: image count plus the hover Rename/Delete buttons.
+function _folderRowTail(count, renameCall, deleteCall) {
+  return `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+            <span class="sidebar-count">${count}</span>
+            <div class="sidebar-folder-actions" onclick="event.stopPropagation()">
+              ${iconButton('Rename', ICON_NAMES.pencil, renameCall)}
+              ${iconButton('Delete', ICON_NAMES.x, deleteCall)}
+            </div>
+          </div>`;
+}
+
 function _renderSidebarNodes(nodes, depth) {
   const exp = _getSidebarExpanded();
   const indent = depth * 12;
@@ -112,14 +123,9 @@ function _renderSidebarNodes(nodes, depth) {
         <div class="sidebar-group${isOpen ? ' open' : ''}${isActive ? ' active' : ''}" data-path="${escHtml(node.path)}"
           style="padding-left:${12 + indent}px"
           onclick="_toggleSidebarGroup('${esc}')">
-          <span class="sidebar-group-chevron">${icon('chevron-right', { size: 14 })}</span>&nbsp;<span class="sidebar-folder-label" ${labelClick}>${escHtml(node.name)}</span>
-          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-            <span class="sidebar-count">${node.count}</span>
-            <div class="sidebar-folder-actions" onclick="event.stopPropagation()">
-              <button title="Rename" aria-label="Rename" onclick="startGroupRename('${esc}')">${icon('pencil', { size: 14 })}</button>
-              <button title="Delete" aria-label="Delete" onclick="openDeleteGroupDialog('${esc}',${node.count},${JSON.stringify(collectLeaves(node).map(l=>l.path))})">${icon('x', { size: 14 })}</button>
-            </div>
-          </div>
+          <span class="sidebar-group-chevron">${icon(ICON_NAMES.chevronRight, { size: 14 })}</span>&nbsp;<span class="sidebar-folder-label" ${labelClick}>${escHtml(node.name)}</span>
+          ${_folderRowTail(node.count, `startGroupRename('${esc}')`,
+            `openDeleteGroupDialog('${esc}',${node.count},${JSON.stringify(collectLeaves(node).map(l=>l.path))})`)}
         </div>
         <div class="sidebar-group-children${isOpen ? '' : ' collapsed'}">${children}</div>`;
     }
@@ -131,13 +137,7 @@ function _renderSidebarNodes(nodes, depth) {
         style="padding-left:${12 + indent}px"
         onclick="selectRootNameFilter('${esc}')">
         <span class="sidebar-folder-label">${escHtml(node.name)}</span>
-        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-          <span class="sidebar-count">${node.count}</span>
-          <div class="sidebar-folder-actions" onclick="event.stopPropagation()">
-            <button title="Rename" aria-label="Rename" onclick="startFolderRename('${esc}')">${icon('pencil', { size: 14 })}</button>
-            <button title="Delete" aria-label="Delete" onclick="openDeleteFolderDialog('${esc}',${node.count})">${icon('x', { size: 14 })}</button>
-          </div>
-        </div>
+        ${_folderRowTail(node.count, `startFolderRename('${esc}')`, `openDeleteFolderDialog('${esc}',${node.count})`)}
       </div>`;
   }).join('');
 }
