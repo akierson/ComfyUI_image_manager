@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import App from '../src/App.vue'
+import { expectNoHex } from './helpers/noHex'
 
 const source = readFileSync(resolve(process.cwd(), 'src/App.vue'), 'utf8')
 const style = source.slice(source.indexOf('<style'))
@@ -23,7 +24,8 @@ describe('app shell', () => {
   })
 
   it('declares colors only as theme variables', () => {
-    expect(style).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
+    expectNoHex(style)
+    expect(style).not.toMatch(/rgba?\(|hsla?\(/)
   })
 })
 
