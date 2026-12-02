@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
+import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { useLightbox } from '../lightbox'
 
 interface Meta {
@@ -180,14 +181,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           aria-label="Close"
           title="Close"
           @click="close()"
-        >&#10005;</button>
+        ><X :size="16" /></button>
         <button
           class="im-lb-nav im-lb-prev"
           data-testid="lb-prev"
           title="Previous"
+          aria-label="Previous"
           :disabled="!hasPrev"
           @click="lb.navigate(-1)"
-        >&#8249;</button>
+        ><ChevronLeft :size="16" /></button>
         <img
           data-testid="lightbox-img"
           class="im-lb-img"
@@ -200,9 +202,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           class="im-lb-nav im-lb-next"
           data-testid="lb-next"
           title="Next"
+          aria-label="Next"
           :disabled="!hasNext"
           @click="lb.navigate(1)"
-        >&#8250;</button>
+        ><ChevronRight :size="16" /></button>
       </div>
       <div class="im-lb-panel">
         <div class="im-lb-content">

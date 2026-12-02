@@ -47,7 +47,8 @@ test('first visit with no localStorage opens in flat view', async ({ page }) => 
 
   const flatBtn = page.locator('#flat-btn');
   await expect(flatBtn).toHaveClass(/active/);
-  await expect(flatBtn).toHaveText('Flat ✓');
+  await expect(flatBtn).toHaveText('Flat');
+  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
   // localStorage should be set to 'flat'
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
   expect(stored).toBe('flat');
@@ -66,7 +67,8 @@ test('clicking Flat button when already flat and no other mode active has no eff
 
   // Still active, still flat
   await expect(flatBtn).toHaveClass(/active/);
-  await expect(flatBtn).toHaveText('Flat ✓');
+  await expect(flatBtn).toHaveText('Flat');
+  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
   expect(stored).toBe('flat');
 });
@@ -85,7 +87,8 @@ test('exiting filmstrip mode shows flat view, not roots grid', async ({ page }) 
 
   // Flat should be active
   await expect(flatBtn).toHaveClass(/active/);
-  await expect(flatBtn).toHaveText('Flat ✓');
+  await expect(flatBtn).toHaveText('Flat');
+  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
   await expect(filmstripBtn).not.toHaveClass(/active/);
   // localStorage should be 'flat', not 'grid'
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
@@ -110,7 +113,8 @@ test('exiting cluster mode shows flat view, not roots grid', async ({ page }) =>
 
   // Flat should be active
   await expect(flatBtn).toHaveClass(/active/);
-  await expect(flatBtn).toHaveText('Flat ✓');
+  await expect(flatBtn).toHaveText('Flat');
+  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
   await expect(clusterBtn).not.toHaveClass(/active/);
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
   expect(stored).toBe('flat');
