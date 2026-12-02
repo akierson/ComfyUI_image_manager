@@ -10,6 +10,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ### Added
+- Design-language lucide icons (design-language-lucide-icons-merge-fix, f3c5604, 2026-12-01)
 - Design-language Vue shell theme sync (design-language-vue-shell-theme, d7f6b8d, 2026-12-01)
 - Design-language px scale sweep (type, radius, spacing) (design-language-px-scale-sweep, 4f88fd4, 2026-12-01)
 - Design-language semantic tokens and token cleanup (design-language-semantic-tokens-merge-fix, fff3512, 2026-12-01)
