@@ -1,7 +1,15 @@
 
 // ── Context menu ─────────────────────────────────────────────────
 
-let _ctxUuid = null;
+// The image the open menu or running action applies to.
+let _ctxUuid;
+
+function _setCtxUuid(uuid) {
+  _ctxUuid = uuid;
+}
+
+// Message types posted to the Vue shell; App.vue keeps its own copy.
+const _SHELL_MSG = { menuOpen: 'im:context-menu', menuClose: 'im:context-menu-close' };
 
 // Inside the Vue shell (iframe) the shell draws the image menu; the legacy
 // #context-menu is the fallback when the page runs on its own.
@@ -9,21 +17,27 @@ function _inShell() {
   return window.parent !== window;
 }
 
-function _postContextMenu(x, y, uuid, gridOnly, isForkedRoot, hasParent) {
-  window.parent.postMessage({
-    type: 'im:context-menu', uuid, x, y, gridOnly, isForkedRoot, hasParent,
+function _postToShell(message) {
+  window.parent.postMessage(message, window.location.origin);
+}
+
+function _postContextMenu(request) {
+  const { x, y, uuid, gridOnly, isForkedRoot, hasParent } = request;
+  _postToShell({
+    type: _SHELL_MSG.menuOpen, uuid, x, y, gridOnly, isForkedRoot, hasParent,
     light: document.documentElement.dataset.theme === 'light',
-  }, window.location.origin);
+  });
 }
 
 function _showContextMenu(x, y, uuid) {
+  _setCtxUuid(uuid);
   if (_inShell()) {
-    _ctxUuid = uuid;
-    _postContextMenu(x, y, uuid, true,
-      !!_cardData[uuid]?.is_forked_root, !!_cardData[uuid]?.hasParent);
+    _postContextMenu({
+      x, y, uuid, gridOnly: true,
+      isForkedRoot: !!_cardData[uuid]?.is_forked_root, hasParent: !!_cardData[uuid]?.hasParent,
+    });
     return;
   }
-  _ctxUuid = uuid;
   const menu = document.getElementById('context-menu');
   menu.style.display = 'block';
   // Position: keep within viewport
@@ -47,8 +61,10 @@ function _showContextMenu(x, y, uuid) {
 // Tree variant: only single-UUID items; state comes from the tree node data.
 function _showTreeContextMenu(x, y, uuid) {
   if (_inShell()) {
-    _ctxUuid = uuid;
-    _postContextMenu(x, y, uuid, false, true, !!_treeNodeMap[uuid]?.parent_uuid);
+    _setCtxUuid(uuid);
+    _postContextMenu({
+      x, y, uuid, gridOnly: false, isForkedRoot: true, hasParent: !!_treeNodeMap[uuid]?.parent_uuid,
+    });
     return;
   }
   _showContextMenu(x, y, uuid);
@@ -81,9 +97,9 @@ function _onTreeContextMenu(e) {
 document.getElementById('tree-svg').addEventListener('contextmenu', _onTreeContextMenu);
 
 function _hideContextMenu() {
-  if (_inShell()) window.parent.postMessage({ type: 'im:context-menu-close' }, window.location.origin);
+  if (_inShell()) _postToShell({ type: _SHELL_MSG.menuClose });
   document.getElementById('context-menu').style.display = 'none';
-  _ctxUuid = null;
+  _setCtxUuid(null);
 }
 
 document.getElementById('content').addEventListener('contextmenu', function(e) {
@@ -400,10 +416,10 @@ function imCtxAction(action, uuid) {
     'unfork': _ctxUnfork, 'move': _ctxMove, 'unlink-parent': _ctxUnlinkParent,
     'delete': _deleteSelected, 'copy-uuid': _ctxCopyUUID,
   };
-  const fn = handlers[action];
-  if (!fn) return;
-  _ctxUuid = uuid;
-  return fn();
+  const handler = handlers[action];
+  if (!handler) return;
+  _setCtxUuid(uuid);
+  return handler();
 }
 window.imCtxAction = imCtxAction;
 

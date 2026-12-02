@@ -23,7 +23,27 @@ async function resolveImageSrc(uuid: string): Promise<string | null> {
   return r === w.TIFF_DECODE_FAILED ? null : r
 }
 
-const ctx = ref({ open: false, x: 0, y: 0, uuid: '', isForkedRoot: false, hasParent: false, gridOnly: true })
+interface ContextMenuState {
+  open: boolean
+  x: number
+  y: number
+  uuid: string
+  isForkedRoot: boolean
+  hasParent: boolean
+  gridOnly: boolean
+}
+
+// Message types posted by the legacy page, which keeps its own copy (it is not bundled).
+const MSG = {
+  theme: 'im:theme',
+  menuOpen: 'im:context-menu',
+  menuClose: 'im:context-menu-close',
+  lightboxOpen: 'im:lightbox-open',
+  lightboxClose: 'im:lightbox-close',
+  lightboxKey: 'im:lightbox-key',
+} as const
+
+const ctx = ref<ContextMenuState>({ open: false, x: 0, y: 0, uuid: '', isForkedRoot: false, hasParent: false, gridOnly: true })
 function closeContextMenu() {
   ctx.value.open = false
 }
@@ -32,36 +52,41 @@ function setTheme(light: boolean) {
   document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark')
 }
 
+// Menu and lightbox messages may omit the theme; keep the current one then.
+function syncTheme(light: unknown) {
+  if (light !== undefined) setTheme(!!light)
+}
+
 function onMessage(e: MessageEvent) {
   if (e.origin !== window.location.origin) return
   const d = e.data
   if (!d || typeof d !== 'object') return
-  if (d.type === 'im:theme') {
+  if (d.type === MSG.theme) {
     const root = document.documentElement
     setTheme(!!d.light)
     if (d.preset) root.setAttribute('data-theme-preset', String(d.preset))
     else root.removeAttribute('data-theme-preset')
-  } else if (d.type === 'im:context-menu') {
-    const r = frame.value?.getBoundingClientRect()
-    if (d.light !== undefined) setTheme(!!d.light)
+  } else if (d.type === MSG.menuOpen) {
+    const frameRect = frame.value?.getBoundingClientRect()
+    syncTheme(d.light)
     ctx.value = {
       open: true,
-      x: (d.x ?? 0) + (r?.left ?? 0),
-      y: (d.y ?? 0) + (r?.top ?? 0),
+      x: (d.x ?? 0) + (frameRect?.left ?? 0),
+      y: (d.y ?? 0) + (frameRect?.top ?? 0),
       uuid: d.uuid,
       isForkedRoot: !!d.isForkedRoot,
       hasParent: !!d.hasParent,
       gridOnly: d.gridOnly !== false,
     }
-  } else if (d.type === 'im:context-menu-close') {
+  } else if (d.type === MSG.menuClose) {
     closeContextMenu()
-  } else if (d.type === 'im:lightbox-open') {
+  } else if (d.type === MSG.lightboxOpen) {
     closeContextMenu()
-    if (d.light !== undefined) setTheme(!!d.light)
+    syncTheme(d.light)
     lb.open(d.uuid, d.name, d.rootUuid, (d.nav ?? []) as LightboxEntry[])
-  } else if (d.type === 'im:lightbox-close') {
+  } else if (d.type === MSG.lightboxClose) {
     lb.close()
-  } else if (d.type === 'im:lightbox-key') {
+  } else if (d.type === MSG.lightboxKey) {
     if (d.key === 'ArrowRight') lb.navigate(1)
     else if (d.key === 'ArrowLeft') lb.navigate(-1)
   }

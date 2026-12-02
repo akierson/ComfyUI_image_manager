@@ -126,6 +126,14 @@ describe('ContextMenu design language', () => {
   })
 })
 
+describe('ContextMenu grid-only rule', () => {
+  it('reads gridOnly in exactly one place outside the item definitions', async () => {
+    const src = (await import('node:fs')).readFileSync('src/components/ContextMenu.vue', 'utf8')
+    expect(src.match(/(props|item|i)\.gridOnly\b[^\n]*/g)).toHaveLength(1)
+    expect(src.slice(src.indexOf('<template>'))).not.toContain('gridOnly')
+  })
+})
+
 describe('ContextMenu gridOnly', () => {
   it('hides Link, Move and Delete when gridOnly is false', () => {
     const w = mount(ContextMenu, { props: { ...base, gridOnly: false }, attachTo: document.body })
