@@ -32,19 +32,36 @@
       ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS[name] + '</svg>';
   }
 
-  // Active view-button markup: the label followed by a small icon.
-  function setActiveLabel(btn, label, iconName) {
-    btn.innerHTML = label + ' ' + icon(iconName, { size: 14 });
+  // The size of an icon that sits beside text.
+  var ICON_SIZE_SM = 14;
+
+  // View-button label, followed by a check icon when the view is active.
+  function setViewLabel(btn, label, active) {
+    if (active) btn.innerHTML = label + ' ' + icon(ICON_NAMES.check, { size: ICON_SIZE_SM });
+    else btn.textContent = label;
+  }
+
+  // Dropdown trigger markup: a main icon followed by a small trailing chevron.
+  function dropdownIcons(name, trailing) {
+    var chevron = trailing || ICON_NAMES.chevronDown;
+    return '<span data-icon="' + name + '">' + icon(name) + '</span> <span data-icon="' + chevron +
+      '" data-icon-size="' + ICON_SIZE_SM + '">' + icon(chevron, { size: ICON_SIZE_SM }) + '</span>';
   }
 
   // Icon-only button markup for string templates: the label becomes the tooltip and accessible name.
   function iconButton(label, iconName, onclick) {
     return '<button title="' + label + '" aria-label="' + label + '" onclick="' + onclick + '">' +
-      icon(iconName, { size: 14 }) + '</button>';
+      icon(iconName, { size: ICON_SIZE_SM }) + '</button>';
   }
 
   // Fill every [data-icon="name"] element (optional data-icon-size) with its svg; for static markup in index.html.
+  // A [data-icon-pair="name [trailing]"] placeholder is replaced by dropdownIcons(name, trailing).
   function hydrateIcons(root) {
+    var pairs = (root || document).querySelectorAll('[data-icon-pair]');
+    for (var p = 0; p < pairs.length; p++) {
+      var names = pairs[p].dataset.iconPair;
+      if (names) pairs[p].outerHTML = dropdownIcons.apply(null, names.split(' '));
+    }
     var els = (root || document).querySelectorAll('[data-icon]');
     for (var i = 0; i < els.length; i++) {
       var d = els[i].dataset;
@@ -55,9 +72,11 @@
   if (typeof window !== 'undefined') {
     window.icon = icon;
     window.ICON_NAMES = ICON_NAMES;
-    window.setActiveLabel = setActiveLabel;
+    window.ICON_SIZE_SM = ICON_SIZE_SM;
+    window.setViewLabel = setViewLabel;
+    window.dropdownIcons = dropdownIcons;
     window.iconButton = iconButton;
     if (typeof document !== 'undefined') hydrateIcons(document);
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons, setActiveLabel: setActiveLabel, iconButton: iconButton, ICON_NAMES: ICON_NAMES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons, setViewLabel: setViewLabel, dropdownIcons: dropdownIcons, ICON_SIZE_SM: ICON_SIZE_SM, iconButton: iconButton, ICON_NAMES: ICON_NAMES };
 })();

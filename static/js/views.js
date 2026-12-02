@@ -16,28 +16,28 @@ async function enterFlatMode() {
   if (_clusterMode) {
     _clusterMode = false;
     document.getElementById('cluster-btn').classList.remove('active');
-    document.getElementById('cluster-btn').textContent = 'Cluster';
+    setViewLabel(document.getElementById('cluster-btn'), 'Cluster', false);
     document.getElementById('cluster-progress').style.display = 'none';
   }
   if (_orderMode) {
     _orderMode = false;
     document.getElementById('order-btn').classList.remove('active');
-    document.getElementById('order-btn').textContent = 'Order';
+    setViewLabel(document.getElementById('order-btn'), 'Order', false);
   }
   if (_filmstripMode) {
     _filmstripMode = false;
     document.getElementById('filmstrip-btn').classList.remove('active');
-    document.getElementById('filmstrip-btn').textContent = 'Filmstrip';
+    setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
   }
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    document.getElementById('orphan-btn').textContent = 'Orphans';
+    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   _flatMode = true;
   localStorage.setItem('imageManager.viewMode', 'flat');
   document.getElementById('flat-btn').classList.add('active');
-  setActiveLabel(document.getElementById('flat-btn'), 'Flat', ICON_NAMES.check);
+  setViewLabel(document.getElementById('flat-btn'), 'Flat', true);
   _showSortSelect();
   await renderFlat();
 }
@@ -112,7 +112,7 @@ async function renderFlat() {
       .map(([date, imgs]) => `
         <div class="date-group">
           <div class="date-label collapsible" onclick="this.closest('.date-group').classList.toggle('collapsed')">
-            <span class="collapse-chevron">${icon('chevron-down', { size: 14 })}</span>${date}
+            <span class="collapse-chevron">${icon('chevron-down', { size: ICON_SIZE_SM })}</span>${date}
           </div>
           <div class="grid">${imgs.map(cardHtml).join('')}</div>
         </div>
@@ -139,7 +139,7 @@ function _clearFilmstripModeUI() {
   if (!_filmstripMode) return;
   _filmstripMode = false;
   document.getElementById('filmstrip-btn').classList.remove('active');
-  document.getElementById('filmstrip-btn').textContent = 'Filmstrip';
+  setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
 }
 
 function exitFilmstripMode() {
@@ -153,18 +153,18 @@ async function enterFilmstripMode() {
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    document.getElementById('orphan-btn').textContent = 'Orphans';
+    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   if (_flatMode) {
     _flatMode = false;
     document.getElementById('flat-btn').classList.remove('active');
-    document.getElementById('flat-btn').textContent = 'Flat';
+    setViewLabel(document.getElementById('flat-btn'), 'Flat', false);
     _hideSortSelect();
   }
   _filmstripMode = true;
   localStorage.setItem('imageManager.viewMode', 'filmstrip');
   document.getElementById('filmstrip-btn').classList.add('active');
-  setActiveLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', ICON_NAMES.check);
+  setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', true);
   await renderFilmstrip();
 }
 
@@ -238,7 +238,7 @@ function _clearClusterModeUI() {
   if (!_clusterMode) return;
   _clusterMode = false;
   document.getElementById('cluster-btn').classList.remove('active');
-  document.getElementById('cluster-btn').textContent = 'Cluster';
+  setViewLabel(document.getElementById('cluster-btn'), 'Cluster', false);
   document.getElementById('cluster-progress').style.display = 'none';
 }
 
@@ -253,12 +253,12 @@ async function enterClusterMode() {
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    document.getElementById('orphan-btn').textContent = 'Orphans';
+    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   if (_flatMode) {
     _flatMode = false;
     document.getElementById('flat-btn').classList.remove('active');
-    document.getElementById('flat-btn').textContent = 'Flat';
+    setViewLabel(document.getElementById('flat-btn'), 'Flat', false);
     _hideSortSelect();
   }
   _clusterMode = true;
@@ -307,7 +307,7 @@ async function enterClusterMode() {
     }
 
     progressEl.style.display = 'none';
-    setActiveLabel(btn, 'Cluster', ICON_NAMES.check);
+    setViewLabel(btn, 'Cluster', true);
 
     if (!clusters || Object.keys(clusters).length === 0) {
       content.innerHTML = '<div class="empty">No images to cluster.</div>';
@@ -348,7 +348,7 @@ async function enterClusterMode() {
         return `
           <div class="date-group" id="cluster-group-${i}">
             <div class="date-label collapsible" onclick="toggleClusterGroup(${i})">
-              <span class="collapse-chevron">${icon('chevron-down', { size: 14 })}</span>
+              <span class="collapse-chevron">${icon('chevron-down', { size: ICON_SIZE_SM })}</span>
               Cluster ${i + 1} &middot; ${items.length} image${items.length !== 1 ? 's' : ''}
             </div>
             <div class="grid">${cardHtml}</div>
@@ -360,7 +360,7 @@ async function enterClusterMode() {
   } catch (e) {
     progressEl.style.display = 'none';
     btn.classList.remove('active');
-    btn.textContent = 'Cluster';
+    setViewLabel(btn, 'Cluster', false);
     _clusterMode = false;
     content.innerHTML = `<div class="empty">Clustering failed: ${e}</div>`;
   }
