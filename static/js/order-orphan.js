@@ -8,7 +8,7 @@ function toggleOrderMode() {
 function exitOrderMode() {
   _orderMode = false;
   document.getElementById('order-btn').classList.remove('active');
-  document.getElementById('order-btn').textContent = 'Order';
+  setViewLabel(document.getElementById('order-btn'), 'Order', false);
   enterFlatMode();
 }
 
@@ -18,18 +18,18 @@ function enterOrderMode() {
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    document.getElementById('orphan-btn').textContent = 'Orphans';
+    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   if (_flatMode) {
     _flatMode = false;
     document.getElementById('flat-btn').classList.remove('active');
-    document.getElementById('flat-btn').textContent = 'Flat';
+    setViewLabel(document.getElementById('flat-btn'), 'Flat', false);
     _hideSortSelect();
   }
   _orderMode = true;
   const btn = document.getElementById('order-btn');
   btn.classList.add('active');
-  setActiveLabel(btn, 'Order', ICON_NAMES.check);
+  setViewLabel(btn, 'Order', true);
   renderOrderChecker();
 }
 
@@ -42,7 +42,7 @@ function toggleOrphanMode() {
 function exitOrphanMode() {
   _orphanMode = false;
   document.getElementById('orphan-btn').classList.remove('active');
-  document.getElementById('orphan-btn').textContent = 'Orphans';
+  setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
   _dispatchView();
 }
 
@@ -51,27 +51,27 @@ async function enterOrphanMode() {
   if (_filmstripMode) {
     _filmstripMode = false;
     document.getElementById('filmstrip-btn').classList.remove('active');
-    document.getElementById('filmstrip-btn').textContent = 'Filmstrip';
+    setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
   }
   if (_clusterMode) {
     _clusterMode = false;
     document.getElementById('cluster-btn').classList.remove('active');
-    document.getElementById('cluster-btn').textContent = 'Cluster';
+    setViewLabel(document.getElementById('cluster-btn'), 'Cluster', false);
     document.getElementById('cluster-progress').style.display = 'none';
   }
   if (_orderMode) {
     _orderMode = false;
     document.getElementById('order-btn').classList.remove('active');
-    document.getElementById('order-btn').textContent = 'Order';
+    setViewLabel(document.getElementById('order-btn'), 'Order', false);
   }
   _flatMode = true;
   _orphanMode = true;
   _orphanMatchesFetched = false;
   document.getElementById('flat-btn').classList.add('active');
-  setActiveLabel(document.getElementById('flat-btn'), 'Flat', ICON_NAMES.check);
+  setViewLabel(document.getElementById('flat-btn'), 'Flat', true);
   _showSortSelect();
   document.getElementById('orphan-btn').classList.add('active');
-  setActiveLabel(document.getElementById('orphan-btn'), 'Orphans', ICON_NAMES.check);
+  setViewLabel(document.getElementById('orphan-btn'), 'Orphans', true);
   if (!_userPickedSort) _sortSelect.value = 'best-match';
   await _loadOrphanMatches(); // fetches scores so renderFlat can sort by best-match
   await renderFlat();
@@ -189,7 +189,7 @@ async function renderOrderChecker() {
         Promote: <strong>${escHtml(v.suggested_filename || v.suggested_uuid.slice(0, 8))}</strong> becomes parent of all siblings
       </div>
       <div class="order-violation-actions">
-        <button class="btn" onclick="promoteOrderViolation(${escHtml(JSON.stringify(v))})">Promote ${icon('arrow-up', { size: 14 })}</button>
+        <button class="btn" onclick="promoteOrderViolation(${escHtml(JSON.stringify(v))})">Promote ${icon('arrow-up', { size: ICON_SIZE_SM })}</button>
         <button class="btn-text" onclick="skipOrderViolation('${v.parent_uuid}','${v.child_uuid}')">Skip</button>
       </div>
     </div>

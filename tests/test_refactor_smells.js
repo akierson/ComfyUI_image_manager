@@ -8,11 +8,11 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-describe('setActiveLabel', () => {
-  const { setActiveLabel, ICON_NAMES } = require('../static/js/icons.js');
+describe('setViewLabel', () => {
+  const { setViewLabel, ICON_NAMES } = require('../static/js/icons.js');
   it('writes the label followed by a 14px icon', () => {
     const btn = { innerHTML: '' };
-    setActiveLabel(btn, 'Flat', ICON_NAMES.check);
+    setViewLabel(btn, 'Flat', true);
     assert.match(btn.innerHTML, /^Flat <svg/);
     assert.match(btn.innerHTML, /width="14"/);
   });

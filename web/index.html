@@ -19,7 +19,7 @@
         <button id="sidebar-expand-btn" onclick="toggleSidebar()" title="Expand sidebar" aria-label="Expand sidebar"><span data-icon="chevron-right"></span></button>
         <div class="toolbar-dropdown">
           <button id="actions-dropdown-btn" class="btn-secondary" title="Actions"
-            aria-label="Actions" onclick="toggleToolbarDropdown('actions-dropdown-menu')"><span data-icon="download"></span> <span data-icon="chevron-down" data-icon-size="14"></span></button>
+            aria-label="Actions" onclick="toggleToolbarDropdown('actions-dropdown-menu')"><span data-icon-pair="download chevron-down"></span></button>
           <div id="actions-dropdown-menu" class="toolbar-dropdown-menu">
             <div class="ctx-item" onclick="closeToolbarDropdowns();openDrawer()">Import Folder</div>
             <div class="ctx-item" onclick="closeToolbarDropdowns();rebuildIndex()" title="Rescan all sidecar files and rebuild the index from scratch. Also repairs DB/sidecar inconsistencies caused by interrupted operations.">Rebuild Index</div>
@@ -27,7 +27,7 @@
         </div>
         <div class="toolbar-dropdown">
           <button id="diagnostics-dropdown-btn" class="btn-secondary" title="Diagnostics"
-            aria-label="Diagnostics" onclick="toggleToolbarDropdown('diagnostics-dropdown-menu')"><span data-icon="stethoscope"></span> <span data-icon="chevron-down" data-icon-size="14"></span></button>
+            aria-label="Diagnostics" onclick="toggleToolbarDropdown('diagnostics-dropdown-menu')"><span data-icon-pair="stethoscope"></span></button>
           <div id="diagnostics-dropdown-menu" class="toolbar-dropdown-menu">
             <button id="orphan-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrphanMode()">Orphans</button>
             <button id="order-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrderMode()">Order</button>

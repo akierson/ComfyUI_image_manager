@@ -13,7 +13,7 @@ function _registerView(view) {
     btn = document.createElement('button');
     btn.id = view.id + '-btn';
     btn.className = 'btn-secondary';
-    btn.textContent = view.label;
+    setViewLabel(btn, view.label, false);
     document.querySelector('.view-segment').appendChild(btn);
   }
   btn.onclick = view.toggle;
@@ -22,7 +22,7 @@ function _registerView(view) {
 function _restoreView(view) {
   const btn = document.getElementById(view.id + '-btn');
   btn.classList.add('active');
-  setActiveLabel(btn, view.label, ICON_NAMES.check);
+  setViewLabel(btn, view.label, true);
   view.restore();
 }
 
