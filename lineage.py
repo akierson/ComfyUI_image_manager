@@ -41,15 +41,20 @@ class LineageMaps:
     root_map: dict[str, str]
 
 
-def build_lineage_maps(rows, dangling_parent: str = "keep") -> LineageMaps:
+def build_lineage_maps(rows) -> LineageMaps:
     """Build parent_map and root_map from rows with uuid, parent_uuid and
-    root_uuid fields. dangling_parent="keep" leaves a parent that is not among
-    the rows as is; "none" maps it to None."""
+    root_uuid fields. A parent that is not among the rows is kept as is."""
     parent_map = {r["uuid"]: r["parent_uuid"] for r in rows}
     root_map = {r["uuid"]: r["root_uuid"] for r in rows}
-    if dangling_parent == "none":
-        parent_map = {u: (p if p in parent_map else None) for u, p in parent_map.items()}
     return LineageMaps(parent_map, root_map)
+
+
+def build_lineage_maps_unlinking_dangling(rows) -> LineageMaps:
+    """Like build_lineage_maps, but a parent that is not among the rows is
+    mapped to None."""
+    kept = build_lineage_maps(rows)
+    parent_map = {u: (p if p in kept.parent_map else None) for u, p in kept.parent_map.items()}
+    return LineageMaps(parent_map, kept.root_map)
 
 
 def root_name_in_folder(root_name: str, name_filter: str | None, prefix_filter: str | None) -> bool:

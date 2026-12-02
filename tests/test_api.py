@@ -53,6 +53,28 @@ def client(workspace, aiohttp_client, event_loop):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("method,url", [
+    ("get", "/image-manager/api/all-images"),
+    ("get", "/image-manager/api/tree/{root}"),
+    ("get", "/image-manager/api/metadata/{child}"),
+    ("post", "/image-manager/api/cluster"),
+])
+async def test_generation_endpoints_call_shared_helper_once(workspace, aiohttp_client, method, url):
+    import numpy as np
+    import api
+
+    root = save_root(workspace, "a")
+    child = save_child(workspace, "a", root)
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
+    with patch("embeddings.embed_images", return_value=np.zeros((2, 192))), \
+         patch("api._maps_and_generations", wraps=api._maps_and_generations) as spy:
+        resp = await getattr(client, method)(url.format(root=root["uuid"], child=child["uuid"]))
+        await resp.read()
+    assert resp.status == 200
+    assert spy.call_count == 1
+
+
+@pytest.mark.asyncio
 async def test_roots_empty(workspace, aiohttp_client):
     app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
