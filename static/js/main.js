@@ -5,11 +5,11 @@ loadSidebar();
 refreshTagCache();
 if (_filmstripMode) {
   document.getElementById('filmstrip-btn').classList.add('active');
-  document.getElementById('filmstrip-btn').innerHTML = 'Filmstrip ' + icon('check', { size: 14 });
+  setActiveLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', ICON_NAMES.check);
   renderFilmstrip();
 } else {
   document.getElementById('flat-btn').classList.add('active');
-  document.getElementById('flat-btn').innerHTML = 'Flat ' + icon('check', { size: 14 });
+  setActiveLabel(document.getElementById('flat-btn'), 'Flat', ICON_NAMES.check);
   _showSortSelect();
   renderFlat();
 }

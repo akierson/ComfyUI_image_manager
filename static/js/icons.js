@@ -16,6 +16,12 @@
     'stethoscope': '<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>'
   };
 
+  // Frozen name map: callers use ICON_NAMES.check instead of a bare string.
+  var ICON_NAMES = Object.freeze(Object.keys(PATHS).reduce(function (acc, key) {
+    acc[key.replace(/-(\w)/g, function (_, c) { return c.toUpperCase(); })] = key;
+    return acc;
+  }, {}));
+
   function icon(name, opts) {
     if (!Object.prototype.hasOwnProperty.call(PATHS, name)) {
       throw new Error('Unknown icon "' + name + '". Known icons: ' + Object.keys(PATHS).join(', '));
@@ -24,6 +30,11 @@
     return '<svg class="icon" xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size +
       '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
       ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS[name] + '</svg>';
+  }
+
+  // Active view-button markup: the label followed by a small icon.
+  function setActiveLabel(btn, label, iconName) {
+    btn.innerHTML = label + ' ' + icon(iconName, { size: 14 });
   }
 
   // Fill every [data-icon="name"] element (optional data-icon-size) with its svg; for static markup in index.html.
@@ -37,8 +48,9 @@
 
   if (typeof window !== 'undefined') {
     window.icon = icon;
-    window.hydrateIcons = hydrateIcons;
+    window.ICON_NAMES = ICON_NAMES;
+    window.setActiveLabel = setActiveLabel;
     if (typeof document !== 'undefined') hydrateIcons(document);
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons, setActiveLabel: setActiveLabel, ICON_NAMES: ICON_NAMES };
 })();

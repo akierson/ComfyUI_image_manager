@@ -7,7 +7,7 @@ import pytest_asyncio
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from api import make_app
+from api import build_app
 from webapp import build_needed, ensure_built
 
 
@@ -24,7 +24,7 @@ def dist(tmp_path):
 async def client(tmp_path, dist, aiohttp_client):
     root = tmp_path / "root"
     root.mkdir()
-    app = make_app(root, tmp_path / "t.db", dist_dir=dist)
+    app = build_app(root, tmp_path / "t.db", dist_dir=dist)
     return await aiohttp_client(app)
 
 
@@ -59,7 +59,7 @@ async def test_legacy_page_still_served(client):
 async def test_route_falls_back_to_legacy_when_not_built(tmp_path, aiohttp_client):
     root = tmp_path / "root"
     root.mkdir()
-    app = make_app(root, tmp_path / "t.db", dist_dir=tmp_path / "missing")
+    app = build_app(root, tmp_path / "t.db", dist_dir=tmp_path / "missing")
     c = await aiohttp_client(app)
     r = await c.get("/image-manager")
     assert r.status == 200

@@ -6,7 +6,7 @@ import torch
 
 import file_manager
 from lineage import init_db, save_image
-from api import make_app
+from api import build_app
 
 
 def _command(platform, path):
@@ -39,7 +39,7 @@ def workspace(tmp_path):
 
 
 async def _client(workspace, aiohttp_client):
-    return await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    return await aiohttp_client(build_app(workspace["root"], workspace["db"]))
 
 
 @pytest.mark.asyncio
