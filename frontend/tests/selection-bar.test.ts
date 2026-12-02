@@ -31,10 +31,35 @@ describe('SelectionBar', () => {
     const s = useSelection()
     s.add('a'); s.add('b')
     const w = make()
-    expect(w.get('[data-testid="selection-count"]').text()).toBe('2 selected')
+    expect(w.get('[data-testid="selection-count"]').text()).toBe('2 images')
     s.add('c')
     await w.vm.$nextTick()
-    expect(w.get('[data-testid="selection-count"]').text()).toBe('3 selected')
+    expect(w.get('[data-testid="selection-count"]').text()).toBe('3 images')
+  })
+
+  it('uses a real singular for one image', () => {
+    useSelection().add('a')
+    expect(make().get('[data-testid="selection-count"]').text()).toBe('1 image')
+  })
+
+  it('clear is an icon button with an aria-label and tooltip; remove is danger', () => {
+    useSelection().add('a')
+    const w = make()
+    const clear = w.get('[data-testid="selection-clear"]')
+    expect(clear.attributes('aria-label')).toBeTruthy()
+    expect(clear.attributes('title')).toBeTruthy()
+    expect(clear.find('svg.lucide').exists()).toBe(true)
+    expect(clear.text()).toBe('')
+    expect(w.get('[data-testid="selection-remove"]').classes()).toContain('p-button-danger')
+  })
+
+  it('source has no hex, --p- or rem value', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync('src/components/SelectionBar.vue', 'utf8')
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(src).not.toMatch(/--p-/)
+    expect(src).not.toMatch(/\d(\.\d+)?rem\b/)
+    expect(src).not.toMatch(/--im-selbar-/)
   })
 
   it('clear empties the shared selection and hides the bar', async () => {

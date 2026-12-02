@@ -90,6 +90,42 @@ describe('ContextMenu', () => {
   })
 })
 
+describe('ContextMenu design language', () => {
+  const read = async () => (await import('node:fs')).readFileSync('src/components/ContextMenu.vue', 'utf8')
+
+  it('source has no hex, rgb(, --p- or rem value', async () => {
+    const src = await read()
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(src).not.toMatch(/rgba?\(/)
+    expect(src).not.toMatch(/--p-/)
+    expect(src).not.toMatch(/\d(\.\d+)?rem\b/)
+    expect(src).not.toMatch(/--im-ctx-/)
+  })
+
+  it('renders the destructive item last, after a divider', () => {
+    const w = make()
+    const kids = Array.from(w.get('[data-testid="context-menu"]').element.children)
+    expect(kids[kids.length - 1].classList.contains('im-ctx-danger')).toBe(true)
+    expect(kids[kids.length - 2].getAttribute('role')).toBe('separator')
+    expect(kids.filter((k) => k.classList.contains('im-ctx-danger'))).toHaveLength(1)
+  })
+
+  it('uses a lucide svg icon on every item and no glyph characters', async () => {
+    const src = await read()
+    expect(src).toMatch(/from 'lucide-vue-next'/)
+    const w = make()
+    const items = w.findAll('[role="menuitem"]')
+    for (const item of items) {
+      const svg = item.find('svg.lucide')
+      expect(svg.exists()).toBe(true)
+      expect(svg.attributes('aria-hidden')).toBe('true')
+      expect(item.text()).toMatch(/^[A-Za-z]/)
+    }
+    const template = src.slice(src.indexOf('<template>'), src.indexOf('<style'))
+    expect(template).not.toMatch(/[^\x00-\x7F]/)
+  })
+})
+
 describe('ContextMenu gridOnly', () => {
   it('hides Link, Move and Delete when gridOnly is false', () => {
     const w = mount(ContextMenu, { props: { ...base, gridOnly: false }, attachTo: document.body })
