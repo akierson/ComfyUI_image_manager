@@ -10,6 +10,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ### Added
+- Design-language Vue context menu and selection bar (design-language-vue-menu-and-selection-merge-fix, b90ef82, 2026-12-02)
 - Design-language button variants and hex sweep (design-language-button-variants, eaf4241, 2026-12-02)
 - Design-language PrimeVue preset (design-language-primevue-preset, 8b62a3a, 2026-12-01)
 - Design-language lucide icons (design-language-lucide-icons-merge-fix, f3c5604, 2026-12-01)
