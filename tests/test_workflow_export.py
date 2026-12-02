@@ -49,7 +49,7 @@ def test_png_without_workflow_raises(tmp_path):
 
 def test_route_handlers_contain_no_pil_or_json_loads(tmp_path):
     import api
-    src = inspect.getsource(api.make_app)
+    src = inspect.getsource(api.build_app)
     start = src.index("async def get_workflow")
     end = src.index('@routes.post("/image-manager/api/import")')
     get_wf = src[start:end]

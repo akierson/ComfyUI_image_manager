@@ -29,7 +29,7 @@ function enterOrderMode() {
   _orderMode = true;
   const btn = document.getElementById('order-btn');
   btn.classList.add('active');
-  btn.innerHTML = 'Order ' + icon('check', { size: 14 });
+  setActiveLabel(btn, 'Order', ICON_NAMES.check);
   renderOrderChecker();
 }
 
@@ -68,10 +68,10 @@ async function enterOrphanMode() {
   _orphanMode = true;
   _orphanMatchesFetched = false;
   document.getElementById('flat-btn').classList.add('active');
-  document.getElementById('flat-btn').innerHTML = 'Flat ' + icon('check', { size: 14 });
+  setActiveLabel(document.getElementById('flat-btn'), 'Flat', ICON_NAMES.check);
   _showSortSelect();
   document.getElementById('orphan-btn').classList.add('active');
-  document.getElementById('orphan-btn').innerHTML = 'Orphans ' + icon('check', { size: 14 });
+  setActiveLabel(document.getElementById('orphan-btn'), 'Orphans', ICON_NAMES.check);
   if (!_userPickedSort) _sortSelect.value = 'best-match';
   await _loadOrphanMatches(); // fetches scores so renderFlat can sort by best-match
   await renderFlat();

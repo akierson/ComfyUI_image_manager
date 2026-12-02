@@ -68,8 +68,8 @@ except Exception as _e:
 # --- Mount API routes ---
 try:
     from server import PromptServer
-    from .api import make_app, mount_routes
-    _api_app = make_app(MANAGED_ROOT, DB_PATH, ws_send=PromptServer.instance.send_sync)
+    from .api import build_app, mount_routes
+    _api_app = build_app(MANAGED_ROOT, DB_PATH, ws_send=PromptServer.instance.send_sync)
     mount_routes(_api_app, PromptServer.instance.app)
 except Exception as _e:
     print(f"[image_manager] WARNING: could not mount API routes: {_e}")

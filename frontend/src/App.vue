@@ -28,18 +28,22 @@ function closeContextMenu() {
   ctx.value.open = false
 }
 
+function setTheme(light: boolean) {
+  document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark')
+}
+
 function onMessage(e: MessageEvent) {
   if (e.origin !== window.location.origin) return
   const d = e.data
   if (!d || typeof d !== 'object') return
   if (d.type === 'im:theme') {
     const root = document.documentElement
-    root.setAttribute('data-theme', d.light ? 'light' : 'dark')
+    setTheme(!!d.light)
     if (d.preset) root.setAttribute('data-theme-preset', String(d.preset))
     else root.removeAttribute('data-theme-preset')
   } else if (d.type === 'im:context-menu') {
     const r = frame.value?.getBoundingClientRect()
-    if (d.light !== undefined) document.documentElement.setAttribute('data-theme', d.light ? 'light' : 'dark')
+    if (d.light !== undefined) setTheme(!!d.light)
     ctx.value = {
       open: true,
       x: (d.x ?? 0) + (r?.left ?? 0),
@@ -53,7 +57,7 @@ function onMessage(e: MessageEvent) {
     closeContextMenu()
   } else if (d.type === 'im:lightbox-open') {
     closeContextMenu()
-    if (d.light !== undefined) document.documentElement.setAttribute('data-theme', d.light ? 'light' : 'dark')
+    if (d.light !== undefined) setTheme(!!d.light)
     lb.open(d.uuid, d.name, d.rootUuid, (d.nav ?? []) as LightboxEntry[])
   } else if (d.type === 'im:lightbox-close') {
     lb.close()

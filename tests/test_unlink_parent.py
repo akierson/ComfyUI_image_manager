@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from lineage import init_db, save_image, unlink_parent
-from api import make_app
+from api import build_app
 
 
 @pytest.fixture
@@ -124,7 +124,7 @@ def test_unlink_parent_cascades_to_descendants(workspace):
 @pytest.mark.asyncio
 async def test_unlink_parent_route_returns_400_for_root(workspace, aiohttp_client):
     root = _save_root(workspace)
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.post(
@@ -140,7 +140,7 @@ async def test_unlink_parent_route_returns_400_for_root(workspace, aiohttp_clien
 async def test_unlink_parent_route_returns_200_with_payload(workspace, aiohttp_client):
     root = _save_root(workspace, "portraits")
     child = _save_child(workspace, root["filename"])
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.post(

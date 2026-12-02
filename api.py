@@ -66,6 +66,12 @@ def _py_local_date(iso: str, offset_minutes: int) -> str:
     return (dt.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%d")
 
 
+def route_path_from_pattern(pattern: str) -> str:
+    """Turn a resource's regex pattern back into an aiohttp route path (unescape literals, restore {name:regex})."""
+    path = re.sub(r"\\(.)", r"\1", pattern)
+    return re.sub(r"\(\?P<(\w+)>([^)]*)\)", lambda m: "{%s:%s}" % (m.group(1), m.group(2)), path)
+
+
 def mount_routes(api_app: web.Application, target_app: web.Application) -> None:
     """Add each route of api_app to target_app individually (no subapp path prefix).
 
@@ -80,13 +86,12 @@ def mount_routes(api_app: web.Application, target_app: web.Application) -> None:
         path = resource.canonical
         pattern = info.get("pattern")
         if pattern is not None:
-            path = re.sub(r"\\(.)", r"\1", pattern.pattern)  # unescape literal chars
-            path = re.sub(r"\(\?P<(\w+)>([^)]*)\)", lambda m: "{%s:%s}" % (m.group(1), m.group(2)), path)
+            path = route_path_from_pattern(pattern.pattern)
         for route in resource:
             target_app.router.add_route(route.method, path, route.handler)
 
 
-def make_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | None = None) -> web.Application:
+def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | None = None) -> web.Application:
     dist_dir = Path(dist_dir) if dist_dir is not None else Path(__file__).parent / "dist"
     app = web.Application()
     routes = web.RouteTableDef()

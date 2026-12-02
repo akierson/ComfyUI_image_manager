@@ -11,7 +11,7 @@ import torch
 from PIL import Image as PilImage
 
 from lineage import save_image, init_db, scan_and_import, fork_chain, promote_child, swap_adjacent, import_from_input, get_pending_notices
-from api import make_app
+from api import build_app
 from workflow_export import _inject_parent_into_workflow
 
 
@@ -42,19 +42,19 @@ def save_child(workspace, name, parent):
 
 async def api_get(workspace, aiohttp_client, url):
     """GET `url` from a fresh app over the workspace."""
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     return await client.get(url)
 
 
 @pytest.fixture
 def client(workspace, aiohttp_client, event_loop):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     return event_loop.run_until_complete(aiohttp_client(app))
 
 
 @pytest.mark.asyncio
 async def test_roots_empty(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     assert resp.status == 200
@@ -67,7 +67,7 @@ async def test_roots_returns_root_images(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     save_image(img, "portrait", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -83,7 +83,7 @@ async def test_roots_filter_by_tag_returns_only_tagged(workspace, aiohttp_client
     portrait = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
     save_image(img, "landscape", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{portrait['uuid']}", json={"tag": "favorite"})
 
@@ -103,7 +103,7 @@ async def test_roots_descendant_count(workspace, aiohttp_client):
     save_image(img, "child", child_prompt, workspace["root"], workspace["db"])
     save_image(img, "child2", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -119,7 +119,7 @@ async def test_roots_latest_uuid_equals_uuid_when_no_descendants(workspace, aioh
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "solo", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -135,7 +135,7 @@ async def test_roots_latest_uuid_points_to_child(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "refined", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -152,7 +152,7 @@ async def test_roots_latest_uuid_points_to_grandchild(workspace, aiohttp_client)
     grandchild_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
     grandchild = save_image(img, "grandchild", grandchild_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -168,7 +168,7 @@ async def test_roots_latest_uuid_isolated_per_root(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root_a["filename"]}}}
     child_a = save_image(img, "a_child", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -231,7 +231,7 @@ async def test_workflow_endpoint_injects_managed_load_node(workspace, aiohttp_cl
     info.add_text("workflow", json.dumps(original_workflow))
     pil.save(root["abs_path"], pnginfo=info)
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get(f"/image-manager/api/workflow/{root['uuid']}")
     assert resp.status == 200
@@ -258,7 +258,7 @@ async def test_import_creates_root_record(workspace, aiohttp_client):
     PilImage.new("RGB", (8, 8)).save(buf, format="PNG")
     buf.seek(0)
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     form = {"file": buf, "filename": "external.png"}
@@ -287,7 +287,7 @@ async def test_rebuild_repopulates_from_sidecars(workspace, aiohttp_client):
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post("/image-manager/api/rebuild")
     assert resp.status == 200
@@ -302,7 +302,7 @@ async def test_rebuild_repopulates_from_sidecars(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_folders_empty(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/folders")
     assert resp.status == 200
@@ -315,7 +315,7 @@ async def test_folders_one_root(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     save_image(img, "portrait", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/folders")
     data = await resp.json()
@@ -334,7 +334,7 @@ async def test_folders_multiple_root_names(workspace, aiohttp_client):
     save_image(img, "alpha", {}, workspace["root"], workspace["db"])
     save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/folders")
     data = await resp.json()
@@ -353,7 +353,7 @@ async def test_folders_count_includes_descendants(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/folders")
     data = await resp.json()
@@ -383,7 +383,7 @@ async def test_folders_sorted_by_latest_tip_at(workspace, aiohttp_client):
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/folders")
     data = await resp.json()
@@ -398,7 +398,7 @@ async def test_roots_filter_by_date(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     save_image(img, "portrait", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     folders = await (await client.get("/image-manager/api/folders")).json()
@@ -420,7 +420,7 @@ async def test_roots_filter_by_root_name(workspace, aiohttp_client):
     save_image(img, "alpha", {}, workspace["root"], workspace["db"])
     save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/roots?root_name=alpha")
@@ -438,7 +438,7 @@ async def test_roots_filter_by_date_and_root_name(workspace, aiohttp_client):
     save_image(img, "alpha", {}, workspace["root"], workspace["db"])
     save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     folders = await (await client.get("/image-manager/api/folders")).json()
@@ -460,7 +460,7 @@ async def test_roots_filter_by_root_prefix_includes_parent_and_subfolders(worksp
     con.execute("UPDATE images SET root_name='people/alice', root_uuid=? WHERE uuid=?", (r_sub["uuid"], r_sub["uuid"]))
     con.commit(); con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/roots?root_prefix=people")
@@ -475,7 +475,7 @@ async def test_roots_no_filter_returns_all(workspace, aiohttp_client):
     save_image(img, "alpha", {}, workspace["root"], workspace["db"])
     save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -502,7 +502,7 @@ async def test_roots_sorted_by_tip_date(workspace, aiohttp_client):
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -528,7 +528,7 @@ async def test_roots_date_filter_uses_tip_date(workspace, aiohttp_client):
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     # tip date is 2020-01-10 — matches
@@ -584,7 +584,7 @@ async def test_leaf_strips_cross_chain_child_does_not_disqualify_parent_as_leaf(
 
 @pytest.mark.asyncio
 async def test_chains_endpoint_is_removed(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/chains")
     assert resp.status == 404
@@ -595,7 +595,7 @@ async def test_leaf_strips_root_name_filter_scopes_to_folder(workspace, aiohttp_
     save_root(workspace, "alpha")
     save_root(workspace, "beta")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/leaf-strips?root_name=alpha")
@@ -616,7 +616,7 @@ async def test_leaf_strips_root_prefix_includes_parent_and_subfolders(workspace,
     con.execute("UPDATE images SET root_name='people/alice', root_uuid=? WHERE uuid=?", (r_sub["uuid"], r_sub["uuid"]))
     con.commit(); con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/leaf-strips?root_prefix=people")
@@ -638,7 +638,7 @@ async def test_leaf_strips_date_filter_uses_leaf_date_not_root_date(workspace, a
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     # leaf date is 2020-06-15 → matches
@@ -719,7 +719,7 @@ async def test_leaf_strips_includes_root_uuid_per_strip(workspace, aiohttp_clien
 
 @pytest.mark.asyncio
 async def test_cluster_returns_sse_content_type(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post("/image-manager/api/cluster")
     assert resp.status == 200
@@ -728,7 +728,7 @@ async def test_cluster_returns_sse_content_type(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_cluster_empty_db_streams_done_event(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post("/image-manager/api/cluster")
     body = await resp.text()
@@ -751,7 +751,7 @@ async def test_cluster_with_images_streams_backend_and_done(workspace, aiohttp_c
     fake_embeddings = np.zeros((2, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0, 1]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
 
@@ -777,7 +777,7 @@ async def test_cluster_filter_by_root_name_excludes_others(workspace, aiohttp_cl
     fake_embeddings = np.zeros((1, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?root_name=alpha")
 
@@ -795,7 +795,7 @@ async def test_cluster_filter_by_date_excludes_others(workspace, aiohttp_client)
 
     r1 = save_root(workspace, "portrait")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     folders = await (await client.get("/image-manager/api/folders")).json()
     today = folders[0]["latest_tip_at"][:10]
@@ -839,7 +839,7 @@ async def test_cluster_date_filter_uses_tip_date(workspace, aiohttp_client):
 
     # Date filter returns all images in matching chains (root + child), so 2 embeddings
     fake_embeddings = np.zeros((2, 192))
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
@@ -874,7 +874,7 @@ async def test_cluster_items_are_enriched_dicts(workspace, aiohttp_client):
     fake_embeddings = np.zeros((1, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
 
@@ -903,7 +903,7 @@ async def test_cluster_root_name_filter_includes_children(workspace, aiohttp_cli
     fake_embeddings = np.zeros((2, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0, 0]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?root_name=alpha")
 
@@ -926,7 +926,7 @@ async def test_cluster_generation_depth(workspace, aiohttp_client):
     fake_embeddings = np.zeros((3, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0, 0, 0]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
 
@@ -954,7 +954,7 @@ async def test_cluster_terminates_on_parent_uuid_cycle(workspace, aiohttp_client
     fake_embeddings = np.zeros((2, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0, 0]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
         # Read the SSE stream while the mocks are still active.
@@ -977,7 +977,7 @@ async def test_metadata_terminates_on_parent_uuid_cycle(workspace, aiohttp_clien
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await asyncio.wait_for(client.get(f"/image-manager/api/metadata/{a['uuid']}"), 10)
     assert resp.status == 200
@@ -995,7 +995,7 @@ async def test_cluster_orphan_classification(workspace, aiohttp_client):
     fake_embeddings = np.zeros((3, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0, 0, 1]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
 
@@ -1027,7 +1027,7 @@ async def test_cluster_items_sorted_by_creation_date(workspace, aiohttp_client):
     fake_embeddings = np.zeros((3, 192))
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", return_value=[0, 0, 0]):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
 
@@ -1045,7 +1045,7 @@ async def test_all_images_no_filter_returns_all(workspace, aiohttp_client):
     save_root(workspace, "alpha")
     save_root(workspace, "beta")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images")
@@ -1057,7 +1057,7 @@ async def test_all_images_no_filter_returns_all(workspace, aiohttp_client):
 async def test_all_images_filter_by_date_returns_matching(workspace, aiohttp_client):
     save_root(workspace, "portrait")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     folders = await (await client.get("/image-manager/api/folders")).json()
@@ -1077,7 +1077,7 @@ async def test_all_images_filter_by_tag_returns_only_tagged(workspace, aiohttp_c
     alpha = save_root(workspace, "alpha")
     save_root(workspace, "beta")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{alpha['uuid']}", json={"tag": "favorite"})
 
@@ -1101,7 +1101,7 @@ async def test_all_images_date_filter_uses_tip_date(workspace, aiohttp_client):
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?date=2020-01-10")
@@ -1118,7 +1118,7 @@ async def test_all_images_filter_by_root_name(workspace, aiohttp_client):
     save_root(workspace, "alpha")
     save_root(workspace, "beta")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?root_name=alpha")
@@ -1133,7 +1133,7 @@ async def test_all_images_root_name_filter_excludes_other_folders(workspace, aio
     child_a = save_child(workspace, "portraits", root_a)
     root_b = save_root(workspace, "landscapes")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?root_name=portraits")
@@ -1157,7 +1157,7 @@ async def test_all_images_root_name_filter_ordered_newest_first(workspace, aioht
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?root_name=portrait")
@@ -1173,7 +1173,7 @@ async def test_all_images_root_name_filter_includes_children(workspace, aiohttp_
     child = save_child(workspace, "portrait", root)
     save_root(workspace, "other")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?root_name=portrait")
@@ -1190,7 +1190,7 @@ async def test_all_images_child_image_includes_root_uuid_of_its_root(workspace, 
     root = save_root(workspace, "portrait")
     child = save_child(workspace, "portrait", root)
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images")
@@ -1205,7 +1205,7 @@ async def test_all_images_child_image_includes_root_uuid_of_its_root(workspace, 
 async def test_all_images_root_image_includes_root_uuid_equal_to_uuid(workspace, aiohttp_client):
     saved = save_root(workspace, "portrait")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images")
@@ -1224,7 +1224,7 @@ async def test_all_images_orphan_filter_returns_only_orphans(workspace, aiohttp_
     root = save_root(workspace, "chain")
     save_child(workspace, "chain", root)
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?orphan=true")
@@ -1241,7 +1241,7 @@ async def test_all_images_orphan_filter_empty_when_no_orphans(workspace, aiohttp
     root = save_root(workspace, "chain")
     save_child(workspace, "chain", root)
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?orphan=true")
@@ -1254,7 +1254,7 @@ async def test_all_images_orphan_filter_combined_with_root_name(workspace, aioht
     orphan_a = save_root(workspace, "folderA")
     orphan_b = save_root(workspace, "folderB")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.get("/image-manager/api/all-images?orphan=true&root_name=folderA")
@@ -1297,7 +1297,7 @@ async def test_metadata_generation_depth(workspace, aiohttp_client):
     child = save_child(workspace, "base", root)
     grandchild = save_child(workspace, "base", child)
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp_root = await client.get(f"/image-manager/api/metadata/{root['uuid']}")
@@ -1440,7 +1440,7 @@ async def test_roots_latest_filename_is_stem_of_tip_image(workspace, aiohttp_cli
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "portrait", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -1458,7 +1458,7 @@ async def test_roots_latest_filename_equals_root_stem_when_no_descendants(worksp
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     data = await resp.json()
@@ -1573,7 +1573,7 @@ async def test_fork_api_returns_forked_count(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "original", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         f"/image-manager/api/fork/{root['uuid']}",
@@ -1587,7 +1587,7 @@ async def test_fork_api_returns_forked_count(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_fork_api_unknown_uuid_returns_404(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/fork/no-such-uuid",
@@ -1711,7 +1711,7 @@ async def test_unfork_api_returns_unforked_count(workspace, aiohttp_client):
     child = save_image(img, "origin", child_prompt, workspace["root"], workspace["db"])
     fork_chain(child["uuid"], "forked", workspace["db"], workspace["root"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(f"/image-manager/api/unfork/{child['uuid']}")
     assert resp.status == 200
@@ -1722,7 +1722,7 @@ async def test_unfork_api_returns_unforked_count(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_unfork_api_unknown_uuid_returns_404(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post("/image-manager/api/unfork/no-such-uuid")
     assert resp.status == 404
@@ -1735,7 +1735,7 @@ async def test_unfork_api_non_root_image_returns_400(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "origin", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(f"/image-manager/api/unfork/{child['uuid']}")
     assert resp.status == 400
@@ -1782,7 +1782,7 @@ async def test_cross_chain_stub_has_no_children_in_source_tree(workspace, aiohtt
     b3_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": b2["filename"]}}}
     b3 = save_image(img, "chain_b", b3_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get(f"/image-manager/api/tree/{root_a['uuid']}")
     assert resp.status == 200
@@ -1826,7 +1826,7 @@ async def test_chain_b_tree_shows_full_subtree_unaffected(workspace, aiohttp_cli
     b3_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": b2["filename"]}}}
     b3 = save_image(img, "chain_b", b3_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get(f"/image-manager/api/tree/{b1_uuid}")
     assert resp.status == 200
@@ -2004,7 +2004,7 @@ async def test_cluster_missing_k_scale_defaults_to_1(workspace, aiohttp_client):
 
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", side_effect=fake_auto_cluster):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster")
         await resp.text()
@@ -2026,7 +2026,7 @@ async def test_cluster_k_scale_clamped_at_max(workspace, aiohttp_client):
 
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", side_effect=fake_auto_cluster):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?k_scale=999")
         await resp.text()
@@ -2048,7 +2048,7 @@ async def test_cluster_k_scale_clamped_at_min(workspace, aiohttp_client):
 
     with patch("embeddings.embed_images", return_value=fake_embeddings), \
          patch("embeddings.auto_cluster", side_effect=fake_auto_cluster):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.post("/image-manager/api/cluster?k_scale=0.001")
         await resp.text()
@@ -2060,7 +2060,7 @@ async def test_cluster_k_scale_clamped_at_min(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_favicon_returns_svg(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/favicon.svg")
     assert resp.status == 200
@@ -2078,7 +2078,7 @@ async def test_move_chains_updates_root_name_in_db(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "old_folder", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/move-chains",
@@ -2099,7 +2099,7 @@ async def test_move_chains_rewrites_sidecar_json(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "original", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.post(
         "/image-manager/api/move-chains",
@@ -2117,7 +2117,7 @@ async def test_move_chains_multiple_chains(workspace, aiohttp_client):
     chain_a = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
     chain_b = save_image(img, "beta", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/move-chains",
@@ -2134,7 +2134,7 @@ async def test_move_chains_multiple_chains(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_move_chains_missing_fields_returns_400(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.post("/image-manager/api/move-chains", json={"root_uuids": []})
@@ -2148,7 +2148,7 @@ async def test_move_chains_missing_fields_returns_400(workspace, aiohttp_client)
 async def test_move_chains_null_target_folder_returns_400(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "keep", {}, workspace["root"], workspace["db"])
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
 
     resp = await client.post(
         "/image-manager/api/move-chains",
@@ -2165,7 +2165,7 @@ async def test_move_chains_missing_sidecar_still_moves_in_db(workspace, aiohttp_
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "old", {}, workspace["root"], workspace["db"])
     Path(root["abs_path"]).with_suffix(".json").unlink()
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
 
     resp = await client.post(
         "/image-manager/api/move-chains",
@@ -2188,7 +2188,7 @@ async def test_move_images_moves_only_given_uuids(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "old_folder", child_prompt, workspace["root"], workspace["db"])
 
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     resp = await client.post(
         "/image-manager/api/move-images",
         json={"uuids": [child["uuid"]], "target_folder": "good"},
@@ -2207,7 +2207,7 @@ async def test_move_images_moves_only_given_uuids(workspace, aiohttp_client):
 async def test_move_images_bad_requests_return_400_and_change_nothing(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "keep", {}, workspace["root"], workspace["db"])
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
 
     for body in (
         {"uuids": [root["uuid"]], "target_folder": ""},
@@ -2308,7 +2308,7 @@ def test_promote_child_reparents_siblings_under_promoted(workspace):
 
 @pytest.mark.asyncio
 async def test_order_violations_empty_when_no_pairs(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/order-violations")
     assert resp.status == 200
@@ -2330,7 +2330,7 @@ async def test_order_violations_returns_inverted_pair(workspace, aiohttp_client)
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/order-violations")
     data = await resp.json()
@@ -2361,7 +2361,7 @@ async def test_order_violations_suggested_uuid_is_earliest_sibling_or_child(work
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/order-violations")
     data = await resp.json()
@@ -2392,7 +2392,7 @@ async def test_order_violations_returns_multiple_violations(workspace, aiohttp_c
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/order-violations")
     data = await resp.json()
@@ -2417,7 +2417,7 @@ async def test_order_violations_excludes_correct_pairs(workspace, aiohttp_client
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/order-violations")
     data = await resp.json()
@@ -2440,7 +2440,7 @@ async def test_set_parent_enforce_chronological_rejects_newer_parent(workspace, 
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/set-parent",
@@ -2464,7 +2464,7 @@ async def test_set_parent_enforce_chronological_allows_older_parent(workspace, a
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/set-parent",
@@ -2486,7 +2486,7 @@ async def test_set_parent_enforcement_off_allows_backwards_link(workspace, aioht
     con.commit()
     con.close()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     # No enforce_chronological field — defaults to off
@@ -2506,7 +2506,7 @@ async def test_swap_adjacent_route(workspace, aiohttp_client):
     b_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": a["filename"]}}}
     b = save_image(img, "chain", b_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/swap-adjacent",
@@ -2563,7 +2563,7 @@ async def test_set_parent_grandchild_returns_generic_cycle_error(workspace, aioh
     grandchild_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
     grandchild = save_image(img, "chain", grandchild_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     # Attempt to set a grandchild as the parent of the root — non-adjacent cycle
     resp = await client.post(
@@ -2582,7 +2582,7 @@ async def test_set_parent_direct_child_returns_409(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": parent["filename"]}}}
     child = save_image(img, "chain", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     # Attempt to set the direct child as the parent of the parent
     resp = await client.post(
@@ -2691,7 +2691,7 @@ async def test_all_images_orphan_uses_global_count_not_filtered(workspace, aioht
     # separate lone image in a different folder
     lone = save_root(workspace, "sketches")
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     # filter to portrait folder — shows root only (tip filter), but chain has 2 globally
@@ -2713,7 +2713,7 @@ async def test_set_parents_batch_single_valid_pair(workspace, aiohttp_client):
     parent = save_image(img, "parent", {}, workspace["root"], workspace["db"])
     child = save_image(img, "child", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/set-parents-batch",
@@ -2735,7 +2735,7 @@ async def test_set_parents_batch_multiple_pairs(workspace, aiohttp_client):
     child_a = save_image(img, "child_a", {}, workspace["root"], workspace["db"])
     child_b = save_image(img, "child_b", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/set-parents-batch",
@@ -2759,7 +2759,7 @@ async def test_set_parents_batch_partial_errors(workspace, aiohttp_client):
     parent = save_image(img, "parent", {}, workspace["root"], workspace["db"])
     child = save_image(img, "child", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/set-parents-batch",
@@ -2783,7 +2783,7 @@ async def test_set_parents_batch_cycle_goes_to_errors(workspace, aiohttp_client)
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "child", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     # Trying to make root a child of its own child → cycle
     resp = await client.post(
@@ -2809,7 +2809,7 @@ async def test_delete_images_removes_file_and_db_record(workspace, aiohttp_clien
     assert abs_path.exists()
     assert sidecar.exists()
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/delete-images",
@@ -2834,7 +2834,7 @@ async def test_delete_images_orphans_children(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": parent["filename"]}}}
     child = save_image(img, "child", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/delete-images",
@@ -2855,7 +2855,7 @@ async def test_delete_images_batch(workspace, aiohttp_client):
     b = save_image(img, "b", {}, workspace["root"], workspace["db"])
     c = save_image(img, "c", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.post(
         "/image-manager/api/delete-images",
@@ -2876,7 +2876,7 @@ async def test_patch_folder_renames_folder(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     save_image(img, "oldfolder", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.patch(
@@ -2898,7 +2898,7 @@ async def test_patch_folder_empty_name_returns_400(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     save_image(img, "myfolder", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.patch(
@@ -2914,7 +2914,7 @@ async def test_patch_folder_duplicate_name_returns_409(workspace, aiohttp_client
     save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
     save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.patch(
@@ -2930,7 +2930,7 @@ async def test_patch_folder_duplicate_409_leaves_old_folder_visible(workspace, a
     save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
     save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     await client.patch("/image-manager/api/folders/folder_a", json={"name": "folder_b"})
@@ -2947,7 +2947,7 @@ async def test_patch_folder_merge_true_succeeds_on_collision(workspace, aiohttp_
     save_image(img, "folder_a", {}, workspace["root"], workspace["db"])
     save_image(img, "folder_b", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.patch(
@@ -2971,7 +2971,7 @@ async def test_delete_folder_dry_run_via_api(workspace, aiohttp_client):
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": result["filename"]}}}
     save_image(img, "c", child_prompt, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.delete("/image-manager/api/folders/deleteme?dry_run=true")
@@ -2990,7 +2990,7 @@ async def test_delete_folder_via_api_removes_everything(workspace, aiohttp_clien
     img = torch.zeros(1, 8, 8, 3)
     result = save_image(img, "gonefolder", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.delete("/image-manager/api/folders/gonefolder")
@@ -3007,7 +3007,7 @@ async def test_delete_folder_via_api_removes_everything(workspace, aiohttp_clien
 
 @pytest.mark.asyncio
 async def test_delete_folder_nonexistent_returns_404(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     resp = await client.delete("/image-manager/api/folders/no_such_folder")
@@ -3043,7 +3043,7 @@ async def test_send_to_comfy_pushes_workflow_over_websocket(workspace, aiohttp_c
     def fake_send(event, data):
         sent.append({"event": event, "data": data})
 
-    app = make_app(workspace["root"], workspace["db"], ws_send=fake_send)
+    app = build_app(workspace["root"], workspace["db"], ws_send=fake_send)
     client = await aiohttp_client(app)
     resp = await client.post(f"/image-manager/api/send-to-comfy/{root['uuid']}")
 
@@ -3069,7 +3069,7 @@ async def test_send_to_comfy_pushes_workflow_over_websocket(workspace, aiohttp_c
 
 @pytest.mark.asyncio
 async def test_send_to_comfy_unknown_uuid_returns_404(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"], ws_send=lambda *a: None)
+    app = build_app(workspace["root"], workspace["db"], ws_send=lambda *a: None)
     client = await aiohttp_client(app)
     resp = await client.post("/image-manager/api/send-to-comfy/no-such-uuid")
     assert resp.status == 404
@@ -3081,7 +3081,7 @@ async def test_send_to_comfy_no_workflow_metadata_returns_error(workspace, aioht
     root = save_image(img, "no_wf", {}, workspace["root"], workspace["db"])
 
     sent = []
-    app = make_app(workspace["root"], workspace["db"], ws_send=lambda *a: sent.append(a))
+    app = build_app(workspace["root"], workspace["db"], ws_send=lambda *a: sent.append(a))
     client = await aiohttp_client(app)
     resp = await client.post(f"/image-manager/api/send-to-comfy/{root['uuid']}")
 
@@ -3097,7 +3097,7 @@ async def test_search_matches_root_name(workspace, aiohttp_client):
     save_image(img, "golden_hour", {}, workspace["root"], workspace["db"])
     save_image(img, "nightscape", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/search?q=golden")
     assert resp.status == 200
@@ -3145,7 +3145,7 @@ async def test_search_matches_positive_prompt(workspace, aiohttp_client):
     from lineage import scan_and_import
     scan_and_import(workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/search?q=waterfall")
     assert resp.status == 200
@@ -3160,7 +3160,7 @@ async def test_search_hash_token_matches_tag(workspace, aiohttp_client):
     a = save_image(img, "golden_hour", {}, workspace["root"], workspace["db"])
     save_image(img, "nightscape", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{a['uuid']}", json={"tag": "cat"})
 
@@ -3177,7 +3177,7 @@ async def test_search_multiple_hash_tokens_require_all_tags(workspace, aiohttp_c
     both = save_image(img, "golden_hour", {}, workspace["root"], workspace["db"])
     one_only = save_image(img, "nightscape", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{both['uuid']}", json={"tag": "cat"})
     await client.put(f"/image-manager/api/tags/{both['uuid']}", json={"tag": "outdoor"})
@@ -3197,7 +3197,7 @@ async def test_search_combines_free_text_and_hash_token(workspace, aiohttp_clien
     wrong_tag = save_image(img, "landscape", {}, workspace["root"], workspace["db"])
     save_image(img, "portrait", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{match['uuid']}", json={"tag": "cat"})
     await client.put(f"/image-manager/api/tags/{wrong_tag['uuid']}", json={"tag": "dog"})
@@ -3215,7 +3215,7 @@ async def test_search_hash_token_scoped_to_root_name(workspace, aiohttp_client):
     in_folder = save_image(img, "portrait", {}, workspace["root"], workspace["db"])
     other_folder = save_image(img, "landscape", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{in_folder['uuid']}", json={"tag": "cat"})
     await client.put(f"/image-manager/api/tags/{other_folder['uuid']}", json={"tag": "cat"})
@@ -3233,7 +3233,7 @@ async def test_search_scoped_to_root_name(workspace, aiohttp_client):
     save_image(img, "portrait", {}, workspace["root"], workspace["db"])
     save_image(img, "portrait_sketch", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/search?q=portrait&root_name=portrait")
     assert resp.status == 200
@@ -3247,7 +3247,7 @@ async def test_search_empty_query_returns_empty_list(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     save_image(img, "portrait", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/search?q=")
     assert resp.status == 200
@@ -3276,7 +3276,7 @@ async def test_search_matches_loras_at_save_time(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     r = save_image(img, "portrait", workflow, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/search?q=detail_tweaker")
     assert resp.status == 200
@@ -3324,7 +3324,7 @@ async def test_search_matches_loras_after_scan(workspace, aiohttp_client):
     from lineage import scan_and_import
     scan_and_import(workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/search?q=vintage_film")
     assert resp.status == 200
@@ -3343,7 +3343,7 @@ async def test_import_from_input_appears_as_root_in_api(workspace, aiohttp_clien
 
     import_from_input(src, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/roots")
     assert resp.status == 200
@@ -3368,7 +3368,7 @@ async def test_route_opens_db_with_timeout(workspace, aiohttp_client):
         return _real_connect(path, *args, **kwargs)
 
     import lineage as _lineage_module
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
 
     with patch.object(_lineage_module.sqlite3, "connect", side_effect=spy_connect):
@@ -3551,7 +3551,7 @@ def test_inject_node_and_link_ids_are_unique():
 
 @pytest.mark.asyncio
 async def test_orphan_matches_returns_sse_content_type(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/orphan-matches")
     assert resp.status == 200
@@ -3568,7 +3568,7 @@ async def test_orphan_matches_returns_best_candidate_for_orphan(workspace, aioht
 
     fake_embeddings = np.array([[1.0, 0.0], [1.0, 0.0]])
     with patch("embeddings.embed_images", return_value=fake_embeddings):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
 
@@ -3590,7 +3590,7 @@ async def test_orphan_matches_excludes_later_images_and_self(workspace, aiohttp_
 
     fake_embeddings = np.array([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]])
     with patch("embeddings.embed_images", return_value=fake_embeddings):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
 
@@ -3612,7 +3612,7 @@ async def test_orphan_matches_below_threshold_omits_orphan(workspace, aiohttp_cl
     # Orthogonal vectors -> cosine similarity 0.0, below the 0.3 default threshold
     fake_embeddings = np.array([[1.0, 0.0], [0.0, 1.0]])
     with patch("embeddings.embed_images", return_value=fake_embeddings):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
 
@@ -3633,7 +3633,7 @@ async def test_orphan_matches_threshold_query_param_overrides_default(workspace,
     # Orthogonal vectors -> cosine similarity 0.0, below the 0.3 default but not below 0.0
     fake_embeddings = np.array([[1.0, 0.0], [0.0, 1.0]])
     with patch("embeddings.embed_images", return_value=fake_embeddings):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches?threshold=0")
 
@@ -3654,7 +3654,7 @@ async def test_orphan_matches_high_threshold_excludes_near_matches(workspace, ai
     # Similar but not identical vectors -> cosine similarity ~0.9, below a 1.0 threshold
     fake_embeddings = np.array([[1.0, 0.0], [0.9, 0.436]])
     with patch("embeddings.embed_images", return_value=fake_embeddings):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches?threshold=1.0")
 
@@ -3683,7 +3683,7 @@ async def test_orphan_matches_returns_up_to_three_ranked_candidates(workspace, a
         [1.0, 0.0],     # orphan
     ])
     with patch("embeddings.embed_images", return_value=fake_embeddings):
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
 
@@ -3716,7 +3716,7 @@ async def test_orphan_matches_reuses_cached_embeddings(workspace, aiohttp_client
 
     with patch("embeddings.detect_backend", return_value="cpu"), \
          patch("embeddings.embed_images") as mock_embed:
-        app = make_app(workspace["root"], workspace["db"])
+        app = build_app(workspace["root"], workspace["db"])
         client = await aiohttp_client(app)
         resp = await client.get("/image-manager/api/orphan-matches")
         body = await resp.text()
@@ -3734,7 +3734,7 @@ async def test_put_tag_adds_tag_and_returns_all_tags(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "origin", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "favorite"})
     assert resp.status == 200
@@ -3747,7 +3747,7 @@ async def test_delete_tag_removes_tag_and_returns_remaining(workspace, aiohttp_c
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "origin", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "favorite"})
     await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "keep"})
@@ -3762,13 +3762,13 @@ async def test_tag_survives_scan_and_import(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "origin", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "favorite"})
 
     scan_and_import(workspace["root"], workspace["db"])
 
-    app2 = make_app(workspace["root"], workspace["db"])
+    app2 = build_app(workspace["root"], workspace["db"])
     client2 = await aiohttp_client(app2)
     resp = await client2.get(f"/image-manager/api/metadata/{root['uuid']}")
     data = await resp.json()
@@ -3782,7 +3782,7 @@ async def test_get_tags_returns_counts_ordered_desc(workspace, aiohttp_client):
     b = save_image(img, "b", {}, workspace["root"], workspace["db"])
     c = save_image(img, "c", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{a['uuid']}", json={"tag": "rare"})
     await client.put(f"/image-manager/api/tags/{a['uuid']}", json={"tag": "common"})
@@ -3800,7 +3800,7 @@ async def test_put_tag_ignores_duplicate(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "origin", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "favorite"})
     resp = await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "favorite"})
@@ -3814,7 +3814,7 @@ async def test_put_tag_lowercases_before_insert(workspace, aiohttp_client):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "origin", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "Cat"})
     resp = await client.put(f"/image-manager/api/tags/{root['uuid']}", json={"tag": "cat"})
@@ -3825,7 +3825,7 @@ async def test_put_tag_lowercases_before_insert(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_merge_notices_empty_when_none_pending(workspace, aiohttp_client):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/merge-notices")
     assert resp.status == 200
@@ -3844,7 +3844,7 @@ async def test_merge_notices_returns_pending_notice_after_cross_day_save(workspa
     con.close()
     save_image(img, "portraits", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get("/image-manager/api/merge-notices")
     data = await resp.json()
@@ -3864,7 +3864,7 @@ async def test_dismiss_merge_notice_removes_it(workspace, aiohttp_client):
     con.close()
     save_image(img, "portraits", {}, workspace["root"], workspace["db"])
 
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     notices = await (await client.get("/image-manager/api/merge-notices")).json()
     notice_id = notices[0]["id"]
@@ -3892,7 +3892,7 @@ def _save_root_at(workspace, created_at):
 @pytest.mark.parametrize("path", ["roots", "all-images", "leaf-strips"])
 async def test_date_filter_with_offset_matches_local_date(workspace, aiohttp_client, path):
     _save_root_at(workspace, "2026-06-05T02:30:00+00:00")
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     base = f"/image-manager/api/{path}"
 
     # UTC-5: local date is 2026-06-04 even though the UTC date is 2026-06-05
@@ -3906,7 +3906,7 @@ async def test_date_filter_with_offset_matches_local_date(workspace, aiohttp_cli
 @pytest.mark.parametrize("path", ["roots", "all-images", "leaf-strips"])
 async def test_date_filter_without_offset_uses_utc(workspace, aiohttp_client, path):
     _save_root_at(workspace, "2026-06-05T02:30:00+00:00")
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     base = f"/image-manager/api/{path}"
 
     resp = await client.get(f"{base}?date=2026-06-05")
@@ -3933,7 +3933,7 @@ def _split_chain(workspace):
 @pytest.mark.asyncio
 async def test_roots_folder_filter_includes_chain_with_any_image_in_folder(workspace, aiohttp_client):
     root, mid, leaf = _split_chain(workspace)
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
 
     data = await (await client.get("/image-manager/api/roots?root_name=beta")).json()
     assert [r["uuid"] for r in data] == [root["uuid"]]
@@ -3948,7 +3948,7 @@ async def test_roots_folder_filter_includes_chain_with_any_image_in_folder(works
 @pytest.mark.asyncio
 async def test_roots_folder_filter_excludes_chain_with_no_image_in_folder(workspace, aiohttp_client):
     _split_chain(workspace)
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     data = await (await client.get("/image-manager/api/roots?root_name=gamma")).json()
     assert data == []
 
@@ -3958,7 +3958,7 @@ async def test_roots_prefix_filter_counts_subfolders(workspace, aiohttp_client):
     from lineage import move_images
     root, mid, leaf = _split_chain(workspace)
     move_images([mid["uuid"]], "beta/sub", workspace["db"], workspace["root"])
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     data = await (await client.get("/image-manager/api/roots?root_prefix=beta")).json()
     assert len(data) == 1 and data[0]["folder_count"] == 1
 
@@ -3966,7 +3966,7 @@ async def test_roots_prefix_filter_counts_subfolders(workspace, aiohttp_client):
 @pytest.mark.asyncio
 async def test_leaf_strips_row_appears_when_any_strip_image_in_folder_and_marks_them(workspace, aiohttp_client):
     root, mid, leaf = _split_chain(workspace)
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
 
     data = await (await client.get("/image-manager/api/leaf-strips?root_name=beta")).json()
     assert len(data) == 1
@@ -3983,7 +3983,7 @@ async def test_leaf_strips_row_appears_when_any_strip_image_in_folder_and_marks_
 @pytest.mark.asyncio
 async def test_leaf_strips_without_filter_marks_everything_in_folder(workspace, aiohttp_client):
     _split_chain(workspace)
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     data = await (await client.get("/image-manager/api/leaf-strips")).json()
     assert all(i["in_folder"] for i in data[0]["images"])
 
@@ -3991,7 +3991,7 @@ async def test_leaf_strips_without_filter_marks_everything_in_folder(workspace, 
 @pytest.mark.asyncio
 async def test_tree_for_mid_chain_image_shows_whole_chain_with_folders(workspace, aiohttp_client):
     root, mid, leaf = _split_chain(workspace)
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     data = await (await client.get(f"/image-manager/api/tree/{mid['uuid']}")).json()
     assert data["uuid"] == root["uuid"]
     assert data["root_name"] == "alpha"
@@ -4006,7 +4006,7 @@ async def test_cluster_folder_filter_clusters_only_images_in_folder(workspace, a
     root, mid, leaf = _split_chain(workspace)
     with patch("embeddings.embed_images", return_value=np.zeros((1, 192))), \
          patch("embeddings.auto_cluster", return_value=[0]):
-        client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+        client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
         resp = await client.post("/image-manager/api/cluster?root_name=beta")
     body = await resp.text()
     events = [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data:")]
@@ -4027,7 +4027,7 @@ async def test_delete_folder_dry_run_reports_orphans_and_honours_also(workspace,
     con.commit()
     con.close()
 
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     resp = await client.delete("/image-manager/api/folders/fa?dry_run=true")
     assert (await resp.json())["orphaned_children"] == 1
     resp = await client.delete("/image-manager/api/folders/fa?dry_run=true&also=fb")
@@ -4037,7 +4037,7 @@ async def test_delete_folder_dry_run_reports_orphans_and_honours_also(workspace,
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name", ["themes.css", "base.css", "components.css"])
 async def test_css_assets_served(workspace, aiohttp_client, name):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get(f"/image-manager/css/{name}")
     assert resp.status == 200
@@ -4053,7 +4053,7 @@ APP_JS_FILES = [
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name", APP_JS_FILES)
 async def test_app_js_assets_served(workspace, aiohttp_client, name):
-    app = make_app(workspace["root"], workspace["db"])
+    app = build_app(workspace["root"], workspace["db"])
     client = await aiohttp_client(app)
     resp = await client.get(f"/image-manager/app/js/{name}")
     assert resp.status == 200
@@ -4097,7 +4097,7 @@ async def test_tree_orphan_members_display_root_generation_plus_one(workspace, a
     con.commit()
     con.close()
 
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     resp = await client.get("/image-manager/api/tree/" + target_root["uuid"])
     tree = await resp.json()
     assert tree["generation"] == 0
@@ -4116,7 +4116,7 @@ async def test_tree_cross_chain_stub_generation_is_parent_plus_one(workspace, ai
     p2 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
     grand = save_image(img, "a", p2, workspace["root"], workspace["db"])
     fork_chain(grand["uuid"], "b", workspace["db"], workspace["root"])
-    client = await aiohttp_client(make_app(workspace["root"], workspace["db"]))
+    client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     resp = await client.get("/image-manager/api/tree/" + root["uuid"])
     tree = await resp.json()
     stub = _tree_find(tree, grand["uuid"])
@@ -4134,7 +4134,7 @@ async def test_mounted_routes_serve_nested_dist_assets(aiohttp_client, workspace
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
     (dist / "assets" / "x.js").write_text("console.log(1)")
-    api_app = make_app(workspace["root"], workspace["db"], dist_dir=dist)
+    api_app = build_app(workspace["root"], workspace["db"], dist_dir=dist)
     target = web.Application()
     mount_routes(api_app, target)
     client = await aiohttp_client(target)

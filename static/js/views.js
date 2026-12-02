@@ -37,7 +37,7 @@ async function enterFlatMode() {
   _flatMode = true;
   localStorage.setItem('imageManager.viewMode', 'flat');
   document.getElementById('flat-btn').classList.add('active');
-  document.getElementById('flat-btn').innerHTML = 'Flat ' + icon('check', { size: 14 });
+  setActiveLabel(document.getElementById('flat-btn'), 'Flat', ICON_NAMES.check);
   _showSortSelect();
   await renderFlat();
 }
@@ -164,7 +164,7 @@ async function enterFilmstripMode() {
   _filmstripMode = true;
   localStorage.setItem('imageManager.viewMode', 'filmstrip');
   document.getElementById('filmstrip-btn').classList.add('active');
-  document.getElementById('filmstrip-btn').innerHTML = 'Filmstrip ' + icon('check', { size: 14 });
+  setActiveLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', ICON_NAMES.check);
   await renderFilmstrip();
 }
 
@@ -307,7 +307,7 @@ async function enterClusterMode() {
     }
 
     progressEl.style.display = 'none';
-    btn.innerHTML = 'Cluster ' + icon('check', { size: 14 });
+    setActiveLabel(btn, 'Cluster', ICON_NAMES.check);
 
     if (!clusters || Object.keys(clusters).length === 0) {
       content.innerHTML = '<div class="empty">No images to cluster.</div>';
