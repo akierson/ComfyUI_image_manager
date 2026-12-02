@@ -23,6 +23,9 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Mount the Vue ContextMenu in the shell and bridge the legacy page's right-click (mount-context-menu-in-vue-shell, 0c4e44e, 2026-11-26)
 - Log a failed sidecar rollback in rename_folder (log-rename-folder-rollback-failure, 921c249, 2026-11-26)
 
+### Fixed
+- Refactor lucide icons merge fix theme and api smells (refactor-lucide-icons-merge-fix-theme-api-smells, c413a34, 2026-12-02)
+
 ## [0.1.0]
 
 First tagged release, published to the Comfy Registry.
