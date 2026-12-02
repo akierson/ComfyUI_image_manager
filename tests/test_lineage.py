@@ -1505,12 +1505,12 @@ def test_build_lineage_maps_keeps_dangling_parent_as_is():
     assert maps.parent_map == {"b": "ghost"}
 
 
-def test_build_lineage_maps_maps_dangling_parent_to_none():
-    from lineage import build_lineage_maps
+def test_build_lineage_maps_unlinking_dangling_maps_dangling_parent_to_none():
+    from lineage import build_lineage_maps_unlinking_dangling
     rows = [_link("a", None, "a"), _link("b", "a", "a"), _link("c", "ghost", "c")]
-    maps = build_lineage_maps(rows, dangling_parent="none")
-    assert maps.parent_map == {"a": None, "b": "a", "c": None}
-    assert maps.root_map == {"a": "a", "b": "a", "c": "c"}
+    lineage_maps = build_lineage_maps_unlinking_dangling(rows)
+    assert lineage_maps.parent_map == {"a": None, "b": "a", "c": None}
+    assert lineage_maps.root_map == {"a": "a", "b": "a", "c": "c"}
 
 
 class TestRootNameInFolder:
