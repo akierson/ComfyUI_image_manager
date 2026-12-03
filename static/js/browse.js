@@ -132,7 +132,7 @@ async function enterSearchMode(q) {
     const stem = img.filename.split('/').pop().replace(/\.[^.]+$/, '');
     _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, chainRoot: img.root_uuid, hasParent: !!img.parent_uuid};
     return `
-      <div class="card" data-uuid="${img.uuid}">
+      <div class="card" tabindex="0" data-uuid="${img.uuid}">
         <img data-im-uuid="${img.uuid}" loading="lazy" alt="${escHtml(stem)}">
         <div class="card-body">
           <div class="card-name">${escHtml(img.root_name)}</div>
