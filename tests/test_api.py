@@ -4067,8 +4067,8 @@ async def test_css_assets_served(workspace, aiohttp_client, name):
 
 
 APP_JS_FILES = [
-    "theme-early.js", "core.js", "tree.js", "lightbox.js", "sidebar.js", "browse.js", "cards.js",
-    "context-menu.js", "views.js", "order-orphan.js", "settings-import.js", "main.js",
+    "theme-early.js", "core.js", "tree-view.js", "tree.js", "lightbox.js", "sidebar.js", "browse.js",
+    "cards.js", "context-menu.js", "views.js", "order-orphan.js", "settings-import.js", "main.js",
 ]
 
 

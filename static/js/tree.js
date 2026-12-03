@@ -2,9 +2,6 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const NODE_W = 90, NODE_H = 84, H_GAP = 20, V_GAP = 100;
 
-window._treePanX = 0;
-window._treePanY = 0;
-window._treeScale = 1;
 window._treeCollapsed = new Set();
 let _treeCurrentData = null;
 let _treeNodeMap = {};
@@ -13,73 +10,6 @@ let _treeUndoFn = null;
 let _treeConfirmYes = null;
 let _treeConfirmNo = null;
 window._treeUndoCalls = 0;
-
-function _attachPointerDrag(el, { onStart, onMove, onEnd }) {
-  el.addEventListener('pointerdown', e => {
-    if (onStart(e) === false) return;
-    el.setPointerCapture(e.pointerId);
-
-    const move = ev => onMove(ev);
-    const end = ev => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', end);
-      el.removeEventListener('pointercancel', end);
-      onEnd(ev);
-    };
-
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-  });
-}
-
-function _applyTreeTransform() {
-  const vp = document.getElementById('tree-viewport');
-  if (vp) vp.setAttribute('transform', `translate(${window._treePanX},${window._treePanY}) scale(${window._treeScale})`);
-}
-
-function _resetTreeView() {
-  window._treePanX = 0;
-  window._treePanY = 0;
-  window._treeScale = 1;
-  _applyTreeTransform();
-}
-
-function _initTreePanZoom(svg) {
-  if (svg._panZoomInit) return;
-  svg._panZoomInit = true;
-  let lastX = 0, lastY = 0;
-
-  _attachPointerDrag(svg, {
-    onStart: e => {
-      if (e.target !== svg && e.target.id !== 'tree-viewport') return false;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      e.preventDefault();
-    },
-    onMove: e => {
-      window._treePanX += e.clientX - lastX;
-      window._treePanY += e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      _applyTreeTransform();
-    },
-    onEnd: () => {}
-  });
-
-  svg.addEventListener('wheel', e => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    const newScale = Math.min(4.0, Math.max(0.2, window._treeScale * factor));
-    const rect = svg.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    window._treePanX = mx - (mx - window._treePanX) * (newScale / window._treeScale);
-    window._treePanY = my - (my - window._treePanY) * (newScale / window._treeScale);
-    window._treeScale = newScale;
-    _applyTreeTransform();
-  }, { passive: false });
-}
 
 function countDescendants(node) {
   return (node.children || []).reduce((sum, c) => sum + 1 + countDescendants(c), 0);
@@ -392,7 +322,7 @@ async function openTree(rootUuid, rootName, entryUuid) {
   _currentTreeRootName = rootName;
   _currentTreeEntryUuid = entryUuid || null;
   window._treeCollapsed = new Set();
-  _resetTreeView();
+  _setTreeView({ scale: 1, panX: 0, panY: 0 });
   document.getElementById('tree-title').textContent = rootName;
   const svg = document.getElementById('tree-svg');
   while (svg.firstChild) svg.removeChild(svg.firstChild);
@@ -400,6 +330,7 @@ async function openTree(rootUuid, rootName, entryUuid) {
   const data = await fetch(`/image-manager/api/tree/${rootUuid}`).then(r => r.json());
   document.getElementById('tree-title').textContent = _treeTitle(data, rootName);
   renderSVGTree(data, _currentTreeEntryUuid);
+  _fitTreeToContainer(svg);
 }
 
 function closeTree() {
