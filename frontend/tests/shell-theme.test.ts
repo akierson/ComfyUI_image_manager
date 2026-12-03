@@ -3,13 +3,14 @@ import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import App from '../src/App.vue'
+import { expectNoHex } from './helpers/noHex'
 
 const app = readFileSync(resolve(process.cwd(), 'src/App.vue'), 'utf8')
 const indexHtml = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
 
 describe('shell theme tokens', () => {
   it('App.vue has no hex or rgb( value and no --im-shell- variable', () => {
-    expect(app).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expectNoHex(app)
     expect(app).not.toContain('rgb(')
     expect(app).not.toContain('--im-shell-')
   })
