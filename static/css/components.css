@@ -118,7 +118,7 @@ h1 { font-size: var(--im-font-size-base); margin-bottom: var(--im-space-6); colo
   width: 100%; background: var(--im-bg-input); border: 1px solid var(--im-border); color: var(--im-text);
   padding: var(--im-space-2) var(--im-space-3); border-radius: var(--im-radius-xs); font-size: var(--im-font-size-sm); font-family: var(--im-font-mono);
 }
-#import-drawer-path:focus { outline: none; border-color: var(--im-text-dim); }
+#import-drawer-path:focus { border-color: var(--im-text-dim); }
 #import-drawer-warning {
   background: var(--im-warning-bg); border: 1px solid var(--im-warning-border); border-radius: var(--im-radius-xs);
   padding: var(--im-space-2) var(--im-space-3); font-size: var(--im-font-size-xs); color: var(--im-warning);
@@ -170,7 +170,6 @@ h1 { font-size: var(--im-font-size-base); margin-bottom: var(--im-space-6); colo
   border-radius: var(--im-radius-xs);
   font-size: var(--im-font-size-sm);
   width: 200px;
-  outline: none;
 }
 
 .view-segment {
@@ -281,7 +280,7 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
   background: var(--im-bg-input); border: 1px solid var(--im-border); border-radius: var(--im-radius-xs);
   color: var(--im-input-text); padding: var(--im-space-2) var(--im-space-3); font-size: var(--im-font-size-sm); width: 100%;
 }
-#move-folder-input:focus { outline: none; border-color: var(--im-accent); }
+#move-folder-input:focus { border-color: var(--im-accent); }
 #move-folder-list { display: flex; flex-direction: column; gap: var(--im-space-1); max-height: 160px; overflow-y: auto; }
 .move-folder-option {
   padding: var(--im-space-1) var(--im-space-3); border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-xs); color: var(--im-text-muted);
@@ -402,7 +401,7 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
   width: 100%; background: var(--im-bg-input); border: 1px solid var(--im-border); color: var(--im-input-text);
   padding: var(--im-space-2) var(--im-space-3); border-radius: var(--im-radius-xs); font-size: var(--im-font-size-sm); margin-bottom: var(--im-space-2);
 }
-#fork-folder-input:focus { outline: none; border-color: var(--im-text-dim); }
+#fork-folder-input:focus { border-color: var(--im-text-dim); }
 #fork-dialog-error { color: var(--im-danger); font-size: var(--im-font-size-xs); min-height: 1.2em; margin-bottom: var(--im-space-3); }
 #fork-dialog-btns { display: flex; gap: var(--im-space-2); }
 #fork-dialog-btns button { flex: 1; padding: var(--im-space-2); border: none; border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-xs); font-weight: 600; }

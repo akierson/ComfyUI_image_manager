@@ -30,6 +30,7 @@
 
   /* Accent (LoRA Manager: oklch hue 256) and selection state */
   --im-accent:      oklch(68% 0.28 256);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-accent-subtle: oklch(68% 0.28 256 / 0.12);
   --im-selected-bg: var(--im-accent-subtle);
@@ -119,6 +120,7 @@
   --im-input-border:#8a8a8a;
 
   --im-accent:      oklch(68% 0.28 256);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-bg-placeholder: #ddd;
   --im-pill-bg:   #cfdcf3;
@@ -164,6 +166,7 @@
   --im-input-text: oklch(22% 0.03 260);
   --im-input-border: oklch(82% 0.03 240);
   --im-accent: oklch(62% 0.18 213);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
   --im-success: #1e7e34;
@@ -184,6 +187,7 @@
   --im-input-text: oklch(87% 0.02 240);
   --im-input-border: oklch(38% 0.03 260);
   --im-accent: oklch(68% 0.18 213);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
   --im-success: #98c379;
@@ -204,6 +208,7 @@
   --im-input-text: oklch(22% 0.03 260);
   --im-input-border: oklch(80% 0.03 255);
   --im-accent: oklch(52% 0.15 300);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #ffffff;
   --im-danger: #c0392b;
   --im-success: #1e7e34;
@@ -224,6 +229,7 @@
   --im-input-text: oklch(88% 0.02 255);
   --im-input-border: oklch(36% 0.03 260);
   --im-accent: oklch(68% 0.14 300);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
   --im-success: #98c379;
@@ -244,6 +250,7 @@
   --im-input-text: oklch(22% 0.04 290);
   --im-input-border: oklch(80% 0.04 290);
   --im-accent: oklch(68% 0.24 265);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
   --im-success: #1e7e34;
@@ -264,6 +271,7 @@
   --im-input-text: oklch(90% 0.02 290);
   --im-input-border: oklch(36% 0.04 290);
   --im-accent: oklch(72% 0.24 265);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
   --im-success: #98c379;
@@ -284,6 +292,7 @@
   --im-input-text: oklch(20% 0.02 100);
   --im-input-border: oklch(80% 0.02 80);
   --im-accent: oklch(72% 0.24 190);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
   --im-success: #1e7e34;
@@ -304,6 +313,7 @@
   --im-input-text: oklch(90% 0.02 80);
   --im-input-border: oklch(36% 0.02 100);
   --im-accent: oklch(72% 0.24 190);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
   --im-success: #98c379;
@@ -324,6 +334,7 @@
   --im-input-text: oklch(30% 0.06 200);
   --im-input-border: oklch(78% 0.04 85);
   --im-accent: oklch(55% 0.18 175);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
   --im-success: #1e7e34;
@@ -344,6 +355,7 @@
   --im-input-text: oklch(72% 0.03 85);
   --im-input-border: oklch(36% 0.04 200);
   --im-accent: oklch(60% 0.18 175);
+  --im-focus-ring: var(--im-accent);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
   --im-success: #98c379;

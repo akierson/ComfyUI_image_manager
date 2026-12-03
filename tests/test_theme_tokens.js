@@ -48,10 +48,10 @@ describe('LoRA Manager colour palette', () => {
     assert.match(m[1], /var\(--im-accent\)/);
   });
 
-  it(':focus-visible outline uses var(--im-accent)', () => {
+  it(':focus-visible outline uses var(--im-focus-ring)', () => {
     const m = css.match(/:focus-visible\s*\{([^}]*)\}/);
     assert.ok(m, ':focus-visible rule exists');
-    assert.match(m[1], /outline\s*:[^;]*var\(--im-accent\)/);
+    assert.match(m[1], /outline\s*:[^;]*var\(--im-focus-ring\)/);
   });
 
   it('green selected colours are gone', () => {
