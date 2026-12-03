@@ -116,69 +116,51 @@
   </div>
 
   <!-- Fork dialog -->
-  <div id="fork-dialog" onclick="if(event.target===this)closeForkDialog()">
-    <div id="fork-dialog-inner">
-      <h3>Fork to New Folder</h3>
+  <div id="fork-dialog" class="dialog-overlay" onclick="if(event.target===this)closeForkDialog()">
+    <div id="fork-dialog-inner" class="dialog">
+      <h3 class="dialog-title">Fork to New Folder</h3>
       <input id="fork-folder-input" type="text" placeholder="New folder name" autocomplete="off"
         onkeydown="if(event.key==='Enter')submitFork();if(event.key==='Escape')closeForkDialog()">
       <div id="fork-dialog-error"></div>
-      <div id="fork-dialog-btns">
-        <button id="fork-ok-btn" onclick="submitFork()">Fork</button>
+      <div id="fork-dialog-btns" class="dialog-footer">
         <button id="fork-cancel-btn" class="btn-text" onclick="closeForkDialog()">Cancel</button>
+        <button id="fork-ok-btn" class="btn" onclick="submitFork()">Fork</button>
       </div>
     </div>
   </div>
 
   <!-- Delete folder confirmation dialog -->
-  <div id="delete-folder-dialog" onclick="if(event.target===this)closeDeleteFolderDialog()">
-    <div id="delete-folder-dialog-inner">
-      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Delete Folder</h3>
-      <p id="delete-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button onclick="confirmDeleteFolder()"
-          style="background:var(--im-danger);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
-          Delete
-        </button>
-        <button onclick="closeDeleteFolderDialog()"
-          class="btn-text" style="padding:var(--im-space-2) 16px;">
-          Cancel
-        </button>
+  <div id="delete-folder-dialog" class="dialog-overlay" onclick="if(event.target===this)closeDeleteFolderDialog()">
+    <div id="delete-folder-dialog-inner" class="dialog">
+      <h3 class="dialog-title">Delete Folder</h3>
+      <p id="delete-folder-msg" class="dialog-body"></p>
+      <div class="dialog-footer">
+        <button class="btn-text" onclick="closeDeleteFolderDialog()">Cancel</button>
+        <button class="btn-danger" onclick="confirmDeleteFolder()">Delete</button>
       </div>
     </div>
   </div>
 
   <!-- Merge folder confirmation dialog -->
-  <div id="merge-folder-dialog" onclick="if(event.target===this)closeMergeFolderDialog()">
-    <div id="merge-folder-dialog-inner">
-      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Folder Already Exists</h3>
-      <p id="merge-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button onclick="confirmMergeFolder()"
-          style="background:var(--im-accent);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
-          Merge
-        </button>
-        <button onclick="closeMergeFolderDialog()"
-          class="btn-text" style="padding:var(--im-space-2) 16px;">
-          Cancel
-        </button>
+  <div id="merge-folder-dialog" class="dialog-overlay" onclick="if(event.target===this)closeMergeFolderDialog()">
+    <div id="merge-folder-dialog-inner" class="dialog">
+      <h3 class="dialog-title">Folder Already Exists</h3>
+      <p id="merge-folder-msg" class="dialog-body"></p>
+      <div class="dialog-footer">
+        <button class="btn-text" onclick="closeMergeFolderDialog()">Cancel</button>
+        <button class="btn" onclick="confirmMergeFolder()">Merge</button>
       </div>
     </div>
   </div>
 
   <!-- Group rename collision dialog -->
-  <div id="group-merge-dialog" onclick="if(event.target===this)closeGroupMergeDialog()">
-    <div id="group-merge-dialog-inner">
-      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Some Folders Already Exist</h3>
-      <ul id="group-merge-list"></ul>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button onclick="confirmGroupMerge()"
-          style="background:var(--im-accent);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
-          Merge
-        </button>
-        <button onclick="closeGroupMergeDialog()"
-          class="btn-text" style="padding:var(--im-space-2) 16px;">
-          Cancel
-        </button>
+  <div id="group-merge-dialog" class="dialog-overlay" onclick="if(event.target===this)closeGroupMergeDialog()">
+    <div id="group-merge-dialog-inner" class="dialog">
+      <h3 class="dialog-title">Some Folders Already Exist</h3>
+      <ul id="group-merge-list" class="dialog-body"></ul>
+      <div class="dialog-footer">
+        <button class="btn-text" onclick="closeGroupMergeDialog()">Cancel</button>
+        <button class="btn" onclick="confirmGroupMerge()">Merge</button>
       </div>
     </div>
   </div>
@@ -197,14 +179,14 @@
   </div>
 
   <!-- Move-to-folder dialog -->
-  <div id="move-dialog-backdrop" onclick="if(event.target===this)closeMoveDialog()">
-    <div id="move-dialog">
-      <h3>Move to folder</h3>
+  <div id="move-dialog-backdrop" class="dialog-overlay" onclick="if(event.target===this)closeMoveDialog()">
+    <div id="move-dialog" class="dialog">
+      <h3 class="dialog-title">Move to folder</h3>
       <input id="move-folder-input" type="text" placeholder="New or existing folder name…" oninput="filterFolderOptions(this.value)" onkeydown="if(event.key==='Enter')confirmMove()">
       <div id="move-folder-list"></div>
-      <div id="move-dialog-actions">
+      <div id="move-dialog-actions" class="dialog-footer">
         <button id="move-dialog-cancel" class="btn-text" onclick="closeMoveDialog()">Cancel</button>
-        <button id="move-dialog-confirm" onclick="confirmMove()">Move</button>
+        <button id="move-dialog-confirm" class="btn" onclick="confirmMove()">Move</button>
       </div>
     </div>
   </div>
@@ -339,11 +321,11 @@
       <div id="import-drawer-warning">
         ⚠ Files will be <strong>moved</strong> into the managed folder. The source folder will be emptied. This cannot be undone.
       </div>
-      <div id="import-drawer-log"><span style="color:var(--im-text-faint)">Import log will appear here…</span></div>
+      <div id="import-drawer-log"><span class="import-log-placeholder">Import log will appear here…</span></div>
     </div>
-    <div id="import-drawer-footer">
-      <button id="import-drawer-go" onclick="startImport()">Move &amp; Import</button>
+    <div id="import-drawer-footer" class="dialog-footer">
       <button id="import-drawer-cancel" class="btn-text" onclick="closeDrawer()">Cancel</button>
+      <button id="import-drawer-go" class="btn" onclick="startImport()">Move &amp; Import</button>
     </div>
   </div>
 
