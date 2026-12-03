@@ -3941,14 +3941,14 @@ async def test_date_filter_without_offset_uses_utc(workspace, aiohttp_client, pa
 
 def _split_chain(workspace):
     """root(alpha) -> mid(beta) -> leaf(alpha)."""
-    from lineage import move_images
+    from lineage import MoveDestination, move_images
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "alpha", {}, workspace["root"], workspace["db"])
     p1 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     mid = save_image(img, "alpha", p1, workspace["root"], workspace["db"])
     p2 = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": mid["filename"]}}}
     leaf = save_image(img, "alpha", p2, workspace["root"], workspace["db"])
-    move_images([mid["uuid"]], "beta", workspace["db"], workspace["root"])
+    move_images([mid["uuid"]], MoveDestination("beta", workspace["db"], workspace["root"]))
     return root, mid, leaf
 
 
@@ -3977,9 +3977,9 @@ async def test_roots_folder_filter_excludes_chain_with_no_image_in_folder(worksp
 
 @pytest.mark.asyncio
 async def test_roots_prefix_filter_counts_subfolders(workspace, aiohttp_client):
-    from lineage import move_images
+    from lineage import MoveDestination, move_images
     root, mid, leaf = _split_chain(workspace)
-    move_images([mid["uuid"]], "beta/sub", workspace["db"], workspace["root"])
+    move_images([mid["uuid"]], MoveDestination("beta/sub", workspace["db"], workspace["root"]))
     client = await aiohttp_client(build_app(workspace["root"], workspace["db"]))
     data = await (await client.get("/image-manager/api/roots?root_prefix=beta")).json()
     assert len(data) == 1 and data[0]["folder_count"] == 1

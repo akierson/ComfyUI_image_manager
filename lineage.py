@@ -1046,9 +1046,26 @@ def import_folder(source_path: Path, managed_root: Path, db_path: Path):
     yield ('done', f"imported: {imported}, skipped: {skipped}")
 
 
+@dataclass(frozen=True)
+class MoveDestination:
+    """Where a move-chains or move-images call sends its images: the folder, and
+    the library (database and managed root) that holds them."""
+    target_folder: str
+    db_path: Path
+    managed_root: Path
+
+
 class _ImageRef(NamedTuple):
     uuid: str
     abs_path: str
+
+
+class _ImageSelection(NamedTuple):
+    """The images one root_name update covers: the DB rows where column == value,
+    and those same rows as _ImageRefs."""
+    column: str  # only ever a fixed internal literal ("root_uuid" / "uuid")
+    value: str
+    images: list[_ImageRef]
 
 
 def _clean_target_folder(target_folder) -> str:
@@ -1058,12 +1075,12 @@ def _clean_target_folder(target_folder) -> str:
     return target_folder.strip()
 
 
-def _assign_root_name(con, match_column: str, match_value: str, images: list,
-                      target_folder: str, *, strict_sidecars: bool) -> None:
-    """Set root_name to target_folder on the DB rows where match_column == match_value
-    and on the sidecars of `images`. strict_sidecars=True lets sidecar read/write errors
-    propagate (a missing sidecar is skipped); False swallows them via _update_sidecar."""
-    for image in images:
+def _assign_root_name(con, selection: _ImageSelection, target_folder: str,
+                      *, strict_sidecars: bool) -> None:
+    """Set root_name to target_folder on the selected DB rows and their sidecars.
+    strict_sidecars=True lets sidecar read/write errors propagate (a missing sidecar
+    is skipped); False swallows them via _update_sidecar."""
+    for image in selection.images:
         if strict_sidecars:
             sidecar_path = Path(image.abs_path).with_suffix(".json")
             if sidecar_path.exists():
@@ -1075,36 +1092,35 @@ def _assign_root_name(con, match_column: str, match_value: str, images: list,
                 Path(image.abs_path),
                 lambda meta: meta.__setitem__("root_name", target_folder),
             )
-    # match_column is only ever a fixed internal literal ("root_uuid" / "uuid")
-    con.execute(f"UPDATE images SET root_name = ? WHERE {match_column} = ?",
-                (target_folder, match_value))
+    con.execute(f"UPDATE images SET root_name = ? WHERE {selection.column} = ?",
+                (target_folder, selection.value))
 
 
-def move_chains(root_uuids: list, target_folder: str, db_path: Path, managed_root: Path) -> dict:
+def move_chains(root_uuids: list, destination: MoveDestination) -> dict:
     """Reassign root_name for all images in the given chains; rewrite their sidecar JSONs."""
-    target_folder = _clean_target_folder(target_folder)
-    with _db_connection(db_path) as con:
+    target_folder = _clean_target_folder(destination.target_folder)
+    with _db_connection(destination.db_path) as con:
         moved = 0
         for root_uuid in root_uuids:
             images = [_ImageRef(*r) for r in con.execute(
                 "SELECT uuid, abs_path FROM images WHERE root_uuid = ?", (root_uuid,)
             ).fetchall()]
-            _assign_root_name(con, "root_uuid", root_uuid, images, target_folder,
-                              strict_sidecars=True)
+            _assign_root_name(con, _ImageSelection("root_uuid", root_uuid, images),
+                              target_folder, strict_sidecars=True)
             moved += len(images)
         con.commit()
     return {"moved": moved, "target_folder": target_folder}
 
 
-def move_images(uuids: list, target_folder: str, db_path: Path, managed_root: Path) -> dict:
+def move_images(uuids: list, destination: MoveDestination) -> dict:
     """Set root_name for only the given images (DB and sidecar); lineage fields are untouched.
 
     Raises ValueError (changing nothing) on an empty target, empty uuid list or unknown uuid."""
-    target_folder = _clean_target_folder(target_folder)
+    target_folder = _clean_target_folder(destination.target_folder)
     uuids = list(dict.fromkeys(uuids or []))
     if not uuids:
         raise ValueError("uuids must not be empty")
-    with _db_connection(db_path) as con:
+    with _db_connection(destination.db_path) as con:
         images = []
         for img_uuid in uuids:
             row = con.execute(
@@ -1114,8 +1130,8 @@ def move_images(uuids: list, target_folder: str, db_path: Path, managed_root: Pa
                 raise ValueError(f"unknown uuid: {img_uuid}")
             images.append(_ImageRef(*row))
         for image in images:
-            _assign_root_name(con, "uuid", image.uuid, [image], target_folder,
-                              strict_sidecars=False)
+            _assign_root_name(con, _ImageSelection("uuid", image.uuid, [image]),
+                              target_folder, strict_sidecars=False)
         con.commit()
     return {"moved": len(images), "target_folder": target_folder}
 

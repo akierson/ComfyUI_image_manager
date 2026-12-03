@@ -1294,13 +1294,39 @@ def test_scan_and_import_does_not_drop_image_tags(workspace):
 
 # --- move_chains ---
 
+def _destination(workspace, target_folder):
+    from lineage import MoveDestination
+    return MoveDestination(target_folder, workspace["db"], workspace["root"])
+
+
+@pytest.mark.parametrize("name", ["move_chains", "move_images"])
+def test_move_functions_share_target_cleaning_and_root_name_update(name):
+    import inspect
+    import re
+    import lineage
+    source = inspect.getsource(getattr(lineage, name))
+    assert "_clean_target_folder(" in source
+    assert "_assign_root_name(" in source
+    assert not re.search(r"UPDATE\b[^;]*?\broot_name\b", source, re.IGNORECASE | re.DOTALL)
+
+
+@pytest.mark.parametrize("name", ["move_chains", "move_images"])
+def test_move_functions_take_ids_and_one_destination_record(name):
+    import dataclasses
+    import inspect
+    import lineage
+    assert len(inspect.signature(getattr(lineage, name)).parameters) == 2
+    fields = [f.name for f in dataclasses.fields(lineage.MoveDestination)]
+    assert fields == ["target_folder", "db_path", "managed_root"]
+
+
 def test_move_chains_non_root_uuid_moves_nothing(workspace):
     img = torch.zeros(1, 8, 8, 3)
     root = save_image(img, "folder", {}, workspace["root"], workspace["db"])
     child_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": root["filename"]}}}
     child = save_image(img, "folder", child_prompt, workspace["root"], workspace["db"])
 
-    result = move_chains([child["uuid"]], "new_folder", workspace["db"], workspace["root"])
+    result = move_chains([child["uuid"]], _destination(workspace, "new_folder"))
 
     assert result["moved"] == 0
     with _db_connection(workspace["db"]) as con:
@@ -1316,7 +1342,7 @@ def test_move_chains_root_uuid_moves_entire_chain(workspace):
     grandchild_prompt = {"1": {"class_type": "ManagedLoadImage", "inputs": {"image": child["filename"]}}}
     grandchild = save_image(img, "old_folder", grandchild_prompt, workspace["root"], workspace["db"])
 
-    result = move_chains([root["uuid"]], "new_folder", workspace["db"], workspace["root"])
+    result = move_chains([root["uuid"]], _destination(workspace, "new_folder"))
 
     assert result["moved"] == 3
     with _db_connection(workspace["db"]) as con:
@@ -1342,7 +1368,7 @@ def test_move_images_mid_chain_leaves_chain_mates_and_lineage(workspace):
     with _db_connection(workspace["db"]) as con:
         before = con.execute("SELECT uuid, parent_uuid, root_uuid FROM images ORDER BY uuid").fetchall()
 
-    result = move_images([child["uuid"]], "good", workspace["db"], workspace["root"])
+    result = move_images([child["uuid"]], _destination(workspace, "good"))
 
     assert result["moved"] == 1
     with _db_connection(workspace["db"]) as con:
@@ -1357,7 +1383,7 @@ def test_move_images_mid_chain_leaves_chain_mates_and_lineage(workspace):
 def test_move_images_sidecar_agrees_with_db(workspace):
     from lineage import move_images
     root, child, grand = _three_chain(workspace)
-    move_images([child["uuid"], grand["uuid"]], "good", workspace["db"], workspace["root"])
+    move_images([child["uuid"], grand["uuid"]], _destination(workspace, "good"))
     with _db_connection(workspace["db"]) as con:
         rows = con.execute("SELECT uuid, abs_path, root_name FROM images").fetchall()
     for uid, abs_path, name in rows:
@@ -1370,7 +1396,7 @@ def test_move_images_unknown_uuid_raises_and_changes_nothing(workspace):
     from lineage import move_images
     root, child, grand = _three_chain(workspace)
     with pytest.raises(ValueError):
-        move_images([child["uuid"], "no-such-uuid"], "good", workspace["db"], workspace["root"])
+        move_images([child["uuid"], "no-such-uuid"], _destination(workspace, "good"))
     with _db_connection(workspace["db"]) as con:
         names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
     assert names == {"iterate"}
@@ -1381,7 +1407,7 @@ def test_move_images_empty_target_raises_and_changes_nothing(workspace, target):
     from lineage import move_images
     root, child, grand = _three_chain(workspace)
     with pytest.raises(ValueError):
-        move_images([child["uuid"]], target, workspace["db"], workspace["root"])
+        move_images([child["uuid"]], _destination(workspace, target))
     with _db_connection(workspace["db"]) as con:
         names = {r[0] for r in con.execute("SELECT root_name FROM images").fetchall()}
     assert names == {"iterate"}
@@ -1391,7 +1417,7 @@ def test_move_images_last_image_out_removes_folder(workspace):
     from lineage import move_images
     img = torch.zeros(1, 8, 8, 3)
     only = save_image(img, "solo", {}, workspace["root"], workspace["db"])
-    move_images([only["uuid"]], "elsewhere", workspace["db"], workspace["root"])
+    move_images([only["uuid"]], _destination(workspace, "elsewhere"))
     with _db_connection(workspace["db"]) as con:
         folders = {r[0] for r in con.execute("SELECT DISTINCT root_name FROM images").fetchall()}
     assert folders == {"elsewhere"}
