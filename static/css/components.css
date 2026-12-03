@@ -298,7 +298,7 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
 }
 #sidebar.collapsed { width: 0; margin-right: 0; opacity: 0; pointer-events: none; }
 #sidebar-header {
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; align-items: center; gap: var(--im-space-2);
   padding: var(--im-space-3) var(--im-space-3); border-bottom: 1px solid var(--im-border-dim);
 }
 #sidebar-header span { font-size: var(--im-font-size-xs); color: var(--im-text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -307,9 +307,10 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
   padding: 0 var(--im-space-0-5); line-height: 1;
 }
 #sidebar-collapse-btn:hover { color: var(--im-text-muted); }
+#page-header-title { display: flex; align-items: center; gap: var(--im-space-3); }
 #sidebar-expand-btn {
   display: none; background: var(--im-bg-card); border: 1px solid var(--im-border); border-radius: var(--im-radius-xs);
-  color: var(--im-text-dim); cursor: pointer; padding: var(--im-space-1) var(--im-space-2); font-size: var(--im-font-size-xs); margin-right: var(--im-space-2);
+  color: var(--im-text-dim); cursor: pointer; padding: var(--im-space-1) var(--im-space-2); font-size: var(--im-font-size-xs);
 }
 #sidebar-expand-btn.visible { display: inline-block; }
 #sidebar-expand-btn:hover { color: var(--im-text-muted); }
