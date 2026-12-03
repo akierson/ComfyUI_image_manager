@@ -4,35 +4,16 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { collect } = require('./helpers/scan_files');
 
 const ROOT = path.join(__dirname, '..');
-const SKIP = new Set(['node_modules', 'dist', '.git']);
 const themes = fs.readFileSync(path.join(ROOT, 'static/css/themes.css'), 'utf8');
 const SCALE = Object.fromEntries(
   [...themes.matchAll(/--im-font-size-(\w+)\s*:\s*(\d+)px/g)].map(m => [m[1], Number(m[2])]));
 const STEPS = Object.keys(SCALE);
 const SIZES = Object.values(SCALE);
 
-function walk(dir, out = []) {
-  if (!fs.existsSync(dir)) return out;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP.has(e.name)) continue;
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p, out);
-    else if (/\.(css|js|html|vue|ts)$/.test(e.name)) out.push(p);
-  }
-  return out;
-}
-
-const files = ['static', 'web', 'frontend/src'].flatMap(d => walk(path.join(ROOT, d)))
-  .filter(f => !/[\\/]web[\\/]js[\\/](utif|tiff-)/.test(f));
-const decls = [];
-for (const f of files) {
-  const txt = fs.readFileSync(f, 'utf8');
-  for (const m of txt.matchAll(/font-size\s*:\s*([^;}"'`]+)/g)) {
-    decls.push({ file: path.relative(ROOT, f), value: m[1].trim() });
-  }
-}
+const decls = collect(/font-size\s*:\s*([^;}"'`]+)/g);
 
 const css = fs.readFileSync(path.join(ROOT, 'static/css/components.css'), 'utf8');
 

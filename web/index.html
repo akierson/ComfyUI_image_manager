@@ -136,11 +136,11 @@
       <p id="delete-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmDeleteFolder()"
-          style="background:var(--im-danger);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
+          class="dialog-confirm dialog-confirm--danger">
           Delete
         </button>
         <button onclick="closeDeleteFolderDialog()"
-          class="btn-text" style="padding:var(--im-space-2) 16px;">
+          class="btn-text dialog-cancel">
           Cancel
         </button>
       </div>
@@ -154,11 +154,11 @@
       <p id="merge-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmMergeFolder()"
-          style="background:var(--im-accent);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
+          class="dialog-confirm dialog-confirm--info">
           Merge
         </button>
         <button onclick="closeMergeFolderDialog()"
-          class="btn-text" style="padding:var(--im-space-2) 16px;">
+          class="btn-text dialog-cancel">
           Cancel
         </button>
       </div>
@@ -172,11 +172,11 @@
       <ul id="group-merge-list"></ul>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmGroupMerge()"
-          style="background:var(--im-accent);color:var(--im-on-accent);border:none;padding:var(--im-space-2) 16px;border-radius:var(--im-radius-xs);cursor:pointer;font-weight:600;">
+          class="dialog-confirm dialog-confirm--info">
           Merge
         </button>
         <button onclick="closeGroupMergeDialog()"
-          class="btn-text" style="padding:var(--im-space-2) 16px;">
+          class="btn-text dialog-cancel">
           Cancel
         </button>
       </div>
