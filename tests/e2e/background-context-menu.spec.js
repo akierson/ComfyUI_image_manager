@@ -87,7 +87,7 @@ test('right-clicking a card still shows the per-card context menu', async ({ pag
 test('Select All selects every visible card', async ({ page }) => {
   await setup(page);
   await rightClickBackground(page);
-  await page.locator('#bg-context-menu').getByText('Select All', { exact: true }).click();
+  await page.locator('#bg-context-menu').getByText('Select all', { exact: true }).click();
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   await expect(page.locator('.card[data-uuid="img-b"]')).toHaveClass(/card-selected/);
 });
@@ -96,13 +96,13 @@ test('Select All selects every visible card', async ({ page }) => {
 
 test('Deselect All clears the selection', async ({ page }) => {
   await setup(page);
-  // Select via Select All first
+  // Select via Select all first
   await rightClickBackground(page);
-  await page.locator('#bg-context-menu').getByText('Select All', { exact: true }).click();
+  await page.locator('#bg-context-menu').getByText('Select all', { exact: true }).click();
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   // Now deselect via background context menu
   await rightClickBackground(page);
-  await page.locator('#bg-context-menu').getByText('Deselect All', { exact: true }).click();
+  await page.locator('#bg-context-menu').getByText('Deselect all', { exact: true }).click();
   await expect(page.locator('.card.card-selected')).toHaveCount(0);
 });
 
@@ -115,7 +115,7 @@ test('Collapse All closes every expanded sidebar group', async ({ page }) => {
   await expect(page.locator('.sidebar-group').first()).toHaveClass(/open/);
 
   await rightClickBackground(page);
-  await page.locator('#bg-context-menu').getByText('Collapse All').click();
+  await page.locator('#bg-context-menu').getByText('Collapse all').click();
 
   await expect(page.locator('.sidebar-group.open')).toHaveCount(0);
 });
@@ -128,7 +128,7 @@ test('Expand All opens every collapsed sidebar group', async ({ page }) => {
   await expect(page.locator('.sidebar-group.open')).toHaveCount(0);
 
   await rightClickBackground(page);
-  await page.locator('#bg-context-menu').getByText('Expand All').click();
+  await page.locator('#bg-context-menu').getByText('Expand all').click();
 
   const groupCount = await page.locator('.sidebar-group').count();
   await expect(page.locator('.sidebar-group.open')).toHaveCount(groupCount);

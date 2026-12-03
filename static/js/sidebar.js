@@ -151,7 +151,7 @@ async function loadSidebar() {
   const allActive = !_folderFilterActive(_activeFilter);
   const nodes = buildFolderTree(folders);
   treeEl.innerHTML = `
-    <div class="sidebar-all${allActive ? ' active' : ''}" onclick="clearFilter()">All Images</div>
+    <div class="sidebar-all${allActive ? ' active' : ''}" onclick="clearFilter()">All images</div>
     ${_renderSidebarNodes(nodes, 0)}
   `;
 }

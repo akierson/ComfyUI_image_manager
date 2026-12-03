@@ -21,8 +21,8 @@
           <button id="actions-dropdown-btn" class="btn-secondary" title="Actions"
             aria-label="Actions" onclick="toggleToolbarDropdown('actions-dropdown-menu')"><span data-icon-pair="download chevron-down"></span></button>
           <div id="actions-dropdown-menu" class="toolbar-dropdown-menu">
-            <div class="ctx-item" onclick="closeToolbarDropdowns();openDrawer()">Import Folder</div>
-            <div class="ctx-item" onclick="closeToolbarDropdowns();rebuildIndex()" title="Rescan all sidecar files and rebuild the index from scratch. Also repairs DB/sidecar inconsistencies caused by interrupted operations.">Rebuild Index</div>
+            <div class="ctx-item" onclick="closeToolbarDropdowns();openDrawer()">Import folder</div>
+            <div class="ctx-item" onclick="closeToolbarDropdowns();rebuildIndex()" title="Rescan all sidecar files and rebuild the index from scratch. Also repairs DB/sidecar inconsistencies caused by interrupted operations.">Rebuild index</div>
           </div>
         </div>
         <div class="toolbar-dropdown">
@@ -45,7 +45,7 @@
           <option value="name-desc">Name Z→A</option>
           <option value="gen-asc">Gen ↑</option>
           <option value="gen-desc">Gen ↓</option>
-          <option value="best-match">Best Match</option>
+          <option value="best-match">Best match</option>
         </select>
         <div style="position:relative;display:inline-flex;align-items:center;">
           <input id="search-input" class="toolbar-input" type="text" placeholder="Search…"
@@ -118,7 +118,7 @@
   <!-- Fork dialog -->
   <div id="fork-dialog" onclick="if(event.target===this)closeForkDialog()">
     <div id="fork-dialog-inner">
-      <h3>Fork to New Folder</h3>
+      <h3>Fork to new folder</h3>
       <input id="fork-folder-input" type="text" placeholder="New folder name" autocomplete="off"
         onkeydown="if(event.key==='Enter')submitFork();if(event.key==='Escape')closeForkDialog()">
       <div id="fork-dialog-error"></div>
@@ -132,7 +132,7 @@
   <!-- Delete folder confirmation dialog -->
   <div id="delete-folder-dialog" onclick="if(event.target===this)closeDeleteFolderDialog()">
     <div id="delete-folder-dialog-inner">
-      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Delete Folder</h3>
+      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Delete folder</h3>
       <p id="delete-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmDeleteFolder()"
@@ -150,7 +150,7 @@
   <!-- Merge folder confirmation dialog -->
   <div id="merge-folder-dialog" onclick="if(event.target===this)closeMergeFolderDialog()">
     <div id="merge-folder-dialog-inner">
-      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Folder Already Exists</h3>
+      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Folder already exists</h3>
       <p id="merge-folder-msg" style="margin:0 0 16px;color:var(--im-text-muted);font-size:var(--im-font-size-xs);"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmMergeFolder()"
@@ -168,7 +168,7 @@
   <!-- Group rename collision dialog -->
   <div id="group-merge-dialog" onclick="if(event.target===this)closeGroupMergeDialog()">
     <div id="group-merge-dialog-inner">
-      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Some Folders Already Exist</h3>
+      <h3 style="margin:0 0 12px;font-size:var(--im-font-size-sm);">Some folders already exist</h3>
       <ul id="group-merge-list"></ul>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button onclick="confirmGroupMerge()"
@@ -226,11 +226,11 @@
 
   <!-- Background context menu (right-click on grid background) -->
   <div id="bg-context-menu" style="display:none;position:fixed;z-index:8000;border-radius:var(--im-radius-xs);padding:4px 0;min-width:160px;box-shadow:var(--im-shadow-dropdown)">
-    <div class="ctx-item" onclick="_bgCtxSelectAll()">Select All</div>
-    <div class="ctx-item" onclick="_bgCtxDeselectAll()">Deselect All</div>
+    <div class="ctx-item" onclick="_bgCtxSelectAll()">Select all</div>
+    <div class="ctx-item" onclick="_bgCtxDeselectAll()">Deselect all</div>
     <div class="ctx-separator"></div>
-    <div class="ctx-item" id="bg-ctx-collapse" onclick="_bgCtxCollapseAll()">Collapse All</div>
-    <div class="ctx-item" id="bg-ctx-expand" onclick="_bgCtxExpandAll()">Expand All</div>
+    <div class="ctx-item" id="bg-ctx-collapse" onclick="_bgCtxCollapseAll()">Collapse all</div>
+    <div class="ctx-item" id="bg-ctx-expand" onclick="_bgCtxExpandAll()">Expand all</div>
   </div>
 
   <!-- Drawer backdrop -->
@@ -259,10 +259,10 @@
         </div>
       </div>
       <div>
-        <div class="settings-section-title">Orphan Matching</div>
+        <div class="settings-section-title">Orphan matching</div>
         <div class="settings-row">
           <label>
-            Match Threshold
+            Match threshold
             <span id="settings-match-threshold-readout">0.30</span>
           </label>
           <input type="range" id="settings-match-threshold" min="0" max="100" step="1" value="30"
@@ -270,7 +270,7 @@
           <div class="settings-range-labels">
             <span>0</span><span>1</span>
           </div>
-          <div class="settings-hint">Minimum similarity score for a Match Candidate to be shown.</div>
+          <div class="settings-hint">Minimum similarity score for a match candidate to be shown.</div>
         </div>
       </div>
       <div>
@@ -328,7 +328,7 @@
   <!-- Import Drawer -->
   <div id="import-drawer">
     <div id="import-drawer-header">
-      <h3>Import Folder</h3>
+      <h3>Import folder</h3>
       <button onclick="closeDrawer()" title="Close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div id="import-drawer-body">
@@ -342,7 +342,7 @@
       <div id="import-drawer-log"><span style="color:var(--im-text-faint)">Import log will appear here…</span></div>
     </div>
     <div id="import-drawer-footer">
-      <button id="import-drawer-go" onclick="startImport()">Move &amp; Import</button>
+      <button id="import-drawer-go" onclick="startImport()">Move &amp; import</button>
       <button id="import-drawer-cancel" class="btn-text" onclick="closeDrawer()">Cancel</button>
     </div>
   </div>
