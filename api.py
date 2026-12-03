@@ -61,6 +61,12 @@ def query_params(request):
     return request.rel_url.query
 
 
+def _folder_filter(request):
+    """The folder selected by the request's root_name / root_prefix parameters."""
+    query = query_params(request)
+    return _lineage.FolderFilter(query.get("root_name"), query.get("root_prefix"))
+
+
 def _tz_offset(request) -> int:
     """Minutes to add to UTC to get the client's local time (e.g. -300 for UTC-5).
     Missing or invalid values mean UTC (0)."""
@@ -147,20 +153,11 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         path = Path(__file__).parent / "web" / "favicon.svg"
         return web.FileResponse(path)
 
-    def _name_filter_clause(name_filter, prefix_filter, col="i.root_name"):
-        """Return (sql_fragment, params) for exact root_name or prefix filter."""
-        if name_filter:
-            return f" AND {col} = ?", [name_filter]
-        if prefix_filter:
-            return f" AND ({col} = ? OR {col} LIKE ?)", [prefix_filter, prefix_filter + "/%"]
-        return "", []
-
     @routes.get("/image-manager/api/roots")
     async def get_roots(request):
         date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = query_params(request).get("root_name")
-        prefix_filter = query_params(request).get("root_prefix")
+        folder = _folder_filter(request)
         tag_filter = query_params(request).get("tag")
 
         def _read():
@@ -170,7 +167,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                 where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
                 params.append(date_filter)
             # A chain card matches when ANY image of the chain is in the folder.
-            name_clause, name_params = _name_filter_clause(name_filter, prefix_filter, col="m.root_name")
+            name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "m.root_name")
             if name_clause:
                 where += (" AND EXISTS (SELECT 1 FROM images m WHERE m.root_uuid = i.uuid"
                           + name_clause + ")")
@@ -188,8 +185,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                     f"WHERE {where} ORDER BY tip.latest DESC",
                     tag_params + params
                 )
-                folder_clause, folder_params = _name_filter_clause(
-                    name_filter, prefix_filter, col="root_name")
+                folder_clause, folder_params = _lineage.root_name_in_folder_sql(folder, "root_name")
                 result = []
                 for r in rows:
                     chain_uuid = r["uuid"]
@@ -233,8 +229,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         from collections import Counter
         date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = query_params(request).get("root_name")
-        prefix_filter = query_params(request).get("root_prefix")
+        folder = _folder_filter(request)
         orphan_filter = query_params(request).get("orphan", "").lower() == "true"
         tag_filter = query_params(request).get("tag")
 
@@ -244,7 +239,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                     params = []
                     where = f"i.parent_uuid IS NULL AND {_sql_local_date('tip.latest', tz_offset)} = ?"
                     params.append(date_filter)
-                    name_clause, name_params = _name_filter_clause(name_filter, prefix_filter)
+                    name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
                     where += name_clause
                     params.extend(name_params)
                     rows = _named_rows(
@@ -256,8 +251,8 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                         f"WHERE {where}",
                         params,
                     )
-                elif name_filter or prefix_filter:
-                    name_clause, name_params = _name_filter_clause(name_filter, prefix_filter, col="root_name")
+                elif folder.active:
+                    name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "root_name")
                     rows = _named_rows(
                         con,
                         f"SELECT {_column_list(_IMAGE_COLUMNS)} "
@@ -313,8 +308,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
     async def get_leaf_strips(request):
         date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = query_params(request).get("root_name")
-        prefix_filter = query_params(request).get("root_prefix")
+        folder = _folder_filter(request)
         with _db_connection(db_path) as con:
             rows = _named_rows(con, f"SELECT {_column_list(_NODE_COLUMNS)} FROM images")
         by_uuid = {r["uuid"]: dict(r) for r in rows}
@@ -330,9 +324,6 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         strip_lineage = _lineage.build_lineage_maps_unlinking_dangling(rows)
         forked_roots = _lineage.compute_forked_roots(strip_lineage.parent_map, strip_lineage.root_map)
 
-        def in_folder(item):
-            return _lineage.root_name_in_folder(item["root_name"], name_filter, prefix_filter)
-
         result = []
         for leaf in leaves:
             if date_filter and _py_local_date(leaf["created_at"], tz_offset) != date_filter:
@@ -343,7 +334,8 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                 strip.append(cur)
                 cur = by_uuid.get(cur["parent_uuid"])
             # A row appears when any image of its strip is in the folder.
-            if (name_filter or prefix_filter) and not any(in_folder(i) for i in strip):
+            if folder.active and not any(
+                    _lineage.root_name_in_folder(i["root_name"], folder) for i in strip):
                 continue
             result.append({
                 "leaf_uuid": leaf["uuid"],
@@ -354,7 +346,8 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                 "images": [{"uuid": i["uuid"], "filename": i["filename"],
                              "created_at": i["created_at"],
                              "is_forked_root": forked_roots[i["uuid"]],
-                             "in_folder": in_folder(i)} for i in strip],
+                             "in_folder": _lineage.root_name_in_folder(i["root_name"], folder)}
+                            for i in strip],
             })
         result.sort(key=lambda s: s["images"][0]["created_at"], reverse=True)
         return web.json_response(result)
@@ -723,19 +716,19 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
 
         date_filter = query_params(request).get("date")
         tz_offset = _tz_offset(request)
-        name_filter = query_params(request).get("root_name")
+        # Clusters filter by exact folder name only.
+        folder = _lineage.FolderFilter(name=query_params(request).get("root_name"))
         k_scale = max(0.1, min(10.0, float(query_params(request).get("k_scale", "1.0"))))
         with _db_connection(db_path) as con:
-            if date_filter or name_filter:
-                where_clauses = []
+            if date_filter or folder.active:
+                where = "1=1"
                 params = []
                 if date_filter:
-                    where_clauses.append(f"{_sql_local_date('tip.latest', tz_offset)} = ?")
+                    where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
                     params.append(date_filter)
-                if name_filter:
-                    where_clauses.append("i.root_name = ?")
-                    params.append(name_filter)
-                where = " AND ".join(where_clauses)
+                name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
+                where += name_clause
+                params.extend(name_params)
                 rows = con.execute(
                     f"SELECT i.uuid, i.abs_path, i.embedding, i.embedding_backend, "
                     f"       i.root_uuid, i.parent_uuid, i.filename, i.created_at "
@@ -1111,8 +1104,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
     @routes.get("/image-manager/api/search")
     async def search_images(request):
         q = query_params(request).get("q", "").strip()
-        root_name = query_params(request).get("root_name")
-        root_prefix = query_params(request).get("root_prefix")
+        folder = _folder_filter(request)
         if not q:
             return web.json_response([])
 
@@ -1134,7 +1126,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
             )
             params.append(f"%{tag.lower()}%")
         where = " AND ".join(clauses)
-        name_clause, name_params = _name_filter_clause(root_name, root_prefix)
+        name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
         if name_clause:
             where += name_clause
             params.extend(name_params)
