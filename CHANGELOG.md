@@ -5,6 +5,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 ## [Unreleased]
 
 ### Changed
+- Refactor Vue shell theme Phase 1 smells (refactor-vue-shell-theme-phase1-smells, 7f52e0f, 2026-12-02)
 - Refactor px scale sweep Phase 1 smells (refactor-px-scale-sweep-phase1-smells, a55129c, 2026-12-02)
 - Refactor Lucide icons Phase 2 smells (refactor-lucide-icons-phase2-smells, f084632, 2026-12-02)
 - Refactor context-menu shell bridge smells (refactor-context-menu-shell-bridge-smells, 82beb60, 2026-12-02)
