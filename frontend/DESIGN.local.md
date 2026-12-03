@@ -43,6 +43,7 @@ The page at `/image-manager` ships two UIs side by side: plain DOM (`web/index.h
 ## Shape and elevation
 
 - Radius: `--im-radius-xs` (4px) for controls, `--im-radius-md` (8px) for containers. Retire `--im-radius-sm` and `--im-radius-lg`; remove literal 3, 5, 6, 10px.
+- `--im-radius-xl` (16px) is kept for the Lightbox chip and the dialog shell, outside the xs/md scale.
 - Cards: 1px `--im-border`, no resting shadow; hover uses `--im-shadow-hover`. Selected cards use the accent border.
 - Shadow tokens kept: `--im-shadow-hover` (card hover), `--im-shadow-dropdown` (menus and dropdowns), `--im-shadow-modal` (dialogs and toasts). Retire the rest.
 

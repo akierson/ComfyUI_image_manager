@@ -375,6 +375,12 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
   max-height: 70vh; overflow-y: auto;
   box-shadow: var(--im-shadow-modal);
 }
+.dialog-confirm { color: var(--im-on-accent); border: none; padding: var(--im-space-2) var(--im-space-4);border-radius: var(--im-radius-xs); cursor: pointer; font-weight: 600; }
+.dialog-confirm--danger { background: var(--im-danger); }
+.dialog-confirm--info { background: var(--im-accent); }
+.dialog-cancel {
+  padding: var(--im-space-2) var(--im-space-4);
+}
 #group-merge-list { list-style: none; margin: 0 0 var(--im-space-4); padding: 0; }
 #group-merge-list li { margin-bottom: var(--im-space-2); color: var(--im-text-muted); font-size: var(--im-font-size-xs); }
 #main-area { flex: 1; min-width: 0; overflow-y: auto; height: 100%; }
