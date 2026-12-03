@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 import tempfile
 from datetime import datetime, timezone
@@ -1541,16 +1542,57 @@ def test_build_lineage_maps_unlinking_dangling_maps_dangling_parent_to_none():
 
 class TestRootNameInFolder:
     def test_exact_name(self):
-        from lineage import root_name_in_folder
-        assert root_name_in_folder("a", "a", None)
-        assert not root_name_in_folder("a/b", "a", None)
+        from lineage import FolderFilter, root_name_in_folder
+        assert root_name_in_folder("a", FolderFilter(name="a"))
+        assert not root_name_in_folder("a/b", FolderFilter(name="a"))
 
     def test_prefix_includes_subfolders_not_siblings(self):
-        from lineage import root_name_in_folder
-        assert root_name_in_folder("a", None, "a")
-        assert root_name_in_folder("a/b", None, "a")
-        assert not root_name_in_folder("ab", None, "a")
+        from lineage import FolderFilter, root_name_in_folder
+        assert root_name_in_folder("a", FolderFilter(prefix="a"))
+        assert root_name_in_folder("a/b", FolderFilter(prefix="a"))
+        assert not root_name_in_folder("ab", FolderFilter(prefix="a"))
 
     def test_no_filter_matches_everything(self):
-        from lineage import root_name_in_folder
-        assert root_name_in_folder("x", None, None)
+        from lineage import FolderFilter, root_name_in_folder
+        assert root_name_in_folder("x", FolderFilter())
+        assert not FolderFilter().active
+
+
+class TestRootNameInFolderSql:
+    def test_exact_name_wins_over_prefix(self):
+        from lineage import FolderFilter, root_name_in_folder_sql
+        assert root_name_in_folder_sql(FolderFilter("a", "b"), "i.root_name") == (
+            " AND i.root_name = ?", ["a"])
+
+    def test_prefix_matches_folder_and_subfolders(self):
+        from lineage import FolderFilter, root_name_in_folder_sql
+        assert root_name_in_folder_sql(FolderFilter(prefix="a"), "root_name") == (
+            " AND (root_name = ? OR root_name LIKE ?)", ["a", "a/%"])
+
+    def test_no_filter_adds_nothing(self):
+        from lineage import FolderFilter, root_name_in_folder_sql
+        assert root_name_in_folder_sql(FolderFilter(), "root_name") == ("", [])
+
+
+class TestApiFolderMembershipSource:
+    """api.py leaves every folder-membership rule to lineage.py."""
+
+    src = (Path(__file__).parent.parent / "api.py").read_text()
+
+    def test_no_inline_comparison_or_sql_fragment(self):
+        # The only SQL test of root_name left is free-text search, not membership.
+        sql = re.findall(r"[\w.]*root_name\s*(?:=|!=|<>|LIKE\b|IN\b)\s*[?('{].*", self.src)
+        assert [s.split(" OR ")[0] for s in sql] == ["i.root_name LIKE ?"]
+        assert not re.search(r"\{col\}\s*(=|LIKE)", self.src)
+        assert not re.search(r"startswith\([^)\n]*\"/\"", self.src)
+        assert not re.search(r"root_name[\"\]]*\s*(==|!=)", self.src)
+
+    def test_no_wrapper_or_loose_name_pair_remains(self):
+        for old in ("_name_filter_clause", "def in_folder", "name_filter", "prefix_filter", "root_prefix\")\n        if"):
+            assert old not in self.src, old
+
+    def test_folder_is_one_object_created_once_and_passed_to_the_predicates(self):
+        assert self.src.count("_lineage.FolderFilter(") == 2  # request helper, exact-only clusters
+        assert len(re.findall(r"= _folder_filter\(request\)", self.src)) == 4
+        assert len(re.findall(r"_lineage\.root_name_in_folder\(\w+\[\"root_name\"\], folder\)", self.src)) == 2
+        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.src)) == 6

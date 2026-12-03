@@ -57,14 +57,37 @@ def build_lineage_maps_unlinking_dangling(rows) -> LineageMaps:
     return LineageMaps(parent_map, kept.root_map)
 
 
-def root_name_in_folder(root_name: str, name_filter: str | None, prefix_filter: str | None) -> bool:
-    """True when root_name is in the active folder: equal to name_filter, and
-    equal to prefix_filter or below it. With no filter, everything matches."""
-    if name_filter and root_name != name_filter:
+@dataclass(frozen=True)
+class FolderFilter:
+    """The selected folder (a root_name, used as a stage bucket): an exact
+    folder name and/or a folder prefix."""
+    name: str | None = None
+    prefix: str | None = None
+
+    @property
+    def active(self) -> bool:
+        return bool(self.name or self.prefix)
+
+
+def root_name_in_folder(root_name: str, folder: FolderFilter) -> bool:
+    """True when root_name is in folder: equal to folder.name, and equal to
+    folder.prefix or below it. With no filter, everything matches."""
+    if folder.name and root_name != folder.name:
         return False
-    if prefix_filter and root_name != prefix_filter and not root_name.startswith(prefix_filter + "/"):
+    if folder.prefix and root_name != folder.prefix and not root_name.startswith(folder.prefix + "/"):
         return False
     return True
+
+
+def root_name_in_folder_sql(folder: FolderFilter, column: str) -> tuple[str, list[str]]:
+    """The SQL form of the folder rule over column, as an " AND ..." fragment and
+    its params. An exact name wins over a prefix. Unlike root_name_in_folder,
+    the prefix match uses LIKE (ASCII case-insensitive, _ and % are wildcards)."""
+    if folder.name:
+        return f" AND {column} = ?", [folder.name]
+    if folder.prefix:
+        return f" AND ({column} = ? OR {column} LIKE ?)", [folder.prefix, folder.prefix + "/%"]
+    return "", []
 
 
 def compute_generations(parent_map: dict[str, str | None]) -> dict[str, int]:

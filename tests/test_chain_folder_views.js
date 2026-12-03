@@ -51,7 +51,7 @@ describe('Filmstrip marks images in the folder', () => {
 });
 
 describe('tree node folder cue', () => {
-  const { _treeNodeOutsideFilter } = load(['_folderFilterActive', '_folderNameInFilter', '_treeNodeOutsideFilter']);
+  const { _treeNodeOutsideFilter } = load(['_folderFilterActive', '_treeNodeOutsideFilter']);
   it('is never outside when no folder is active', () => {
     assert.equal(_treeNodeOutsideFilter({ root_name: 'x' }, { rootName: null, rootPrefix: null }), false);
   });
@@ -72,6 +72,42 @@ describe('tree node folder cue', () => {
     assert.match(fn, /stroke-dasharray/);
     assert.match(html, /--im-pill-bg:/);
     assert.match(html, /:root\[data-theme="light"\] \{[\s\S]*--im-pill-bg:/);
+  });
+});
+
+describe('one folder cue helper in tree.js', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'tree.js'), 'utf8');
+  const functions = src.split(/\n(?=(?:async )?function )/);
+  const named = (re) => functions.filter((f) => re.test(f)).map((f) => f.match(/function (\w+)/)[1]);
+
+  it('only _treeNodeOutsideFilter compares a folder name with the filter', () => {
+    assert.deepEqual(named(/(===|!==|startsWith\()\s*filter\.root/), ['_treeNodeOutsideFilter']);
+  });
+  it('every caller computing the cue calls it', () => {
+    assert.deepEqual(named(/(?<!function )_treeNodeOutsideFilter\(/), ['renderSVGTree']);
+    assert.doesNotMatch(html, /_folderNameInFilter/);
+  });
+});
+
+describe('folder selection is one named object', () => {
+  const { _makeFolderFilter, _folderFilterActive } = load(['_makeFolderFilter', '_folderFilterActive']);
+  const sidebar = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'sidebar.js'), 'utf8');
+
+  it('carries the exact folder name and the folder prefix', () => {
+    assert.deepEqual(_makeFolderFilter('a', null), { rootName: 'a', rootPrefix: null });
+    assert.deepEqual(_makeFolderFilter(null, 'a'), { rootName: null, rootPrefix: 'a' });
+    assert.equal(_folderFilterActive(_makeFolderFilter(null, null)), false);
+  });
+  it('is created only through the factory after startup', () => {
+    assert.doesNotMatch(sidebar, /(?<!let )_activeFilter = \{/);
+    assert.match(sidebar, /_activeFilter = _makeFolderFilter\(/);
+  });
+  it('is passed whole to the tree.js folder functions', () => {
+    const tree = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'tree.js'), 'utf8');
+    for (const sig of ['_folderFilterActive(filter)', '_treeNodeOutsideFilter(node, filter)',
+      '_chainHereLabel(img, filter)', '_filmstripThumbClass(img, index, filter)']) {
+      assert.ok(tree.includes('function ' + sig), sig);
+    }
   });
 });
 

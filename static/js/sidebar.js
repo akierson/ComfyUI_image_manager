@@ -235,8 +235,8 @@ async function confirmMergeFolder() {
   const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(oldName)}?merge=true`,
     { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newName}) });
   if (resp.ok) {
-    if (_activeFilter.rootName === oldName) _activeFilter = { rootName: newName, rootPrefix: null };
-    else if (_activeFilter.rootPrefix === oldName) _activeFilter = { rootName: null, rootPrefix: newName };
+    if (_activeFilter.rootName === oldName) _activeFilter = _makeFolderFilter(newName, null);
+    else if (_activeFilter.rootPrefix === oldName) _activeFilter = _makeFolderFilter(null, newName);
     await loadSidebar();
     await _dispatchView();
   } else {
@@ -298,7 +298,7 @@ function startGroupRename(groupPath) {
       const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(leafPath)}`,
         { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newLeafPath}) });
       if (!resp.ok) { failed = true; const body = await resp.text(); errorEl.textContent = body; break; }
-      if (_activeFilter.rootName === leafPath) _activeFilter = { rootName: newLeafPath, rootPrefix: null };
+      if (_activeFilter.rootName === leafPath) _activeFilter = _makeFolderFilter(newLeafPath, null);
     }
     if (!failed) { await loadSidebar(); await _dispatchView(); }
   };
@@ -336,7 +336,7 @@ async function confirmGroupMerge() {
     const merge = collidingOldNames.has(leafPath) ? '?merge=true' : '';
     const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(leafPath)}${merge}`,
       { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newLeafPath}) });
-    if (resp.ok && _activeFilter.rootName === leafPath) _activeFilter = { rootName: newLeafPath, rootPrefix: null };
+    if (resp.ok && _activeFilter.rootName === leafPath) _activeFilter = _makeFolderFilter(newLeafPath, null);
   }
   await loadSidebar();
   await _dispatchView();
@@ -362,7 +362,7 @@ function startFolderRename(rootName) {
     const resp = await fetch(`/image-manager/api/folders/${encodeURIComponent(rootName)}`,
       { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: newName}) });
     if (resp.ok) {
-      if (_activeFilter.rootName === rootName) _activeFilter = { rootName: newName, rootPrefix: null };
+      if (_activeFilter.rootName === rootName) _activeFilter = _makeFolderFilter(newName, null);
       await loadSidebar();
       await _dispatchView();
     } else if (resp.status === 409) {
@@ -380,7 +380,7 @@ function startFolderRename(rootName) {
 }
 
 function selectRootNameFilter(rootName) {
-  _activeFilter = { rootName, rootPrefix: null };
+  _activeFilter = _makeFolderFilter(rootName, null);
   clearSelection();
   loadSidebar();
   if (_searchQuery) enterSearchMode(_searchQuery);
@@ -388,7 +388,7 @@ function selectRootNameFilter(rootName) {
 }
 
 function selectRootPrefixFilter(rootPrefix) {
-  _activeFilter = { rootName: null, rootPrefix };
+  _activeFilter = _makeFolderFilter(null, rootPrefix);
   clearSelection();
   loadSidebar();
   if (_searchQuery) enterSearchMode(_searchQuery);
@@ -396,7 +396,7 @@ function selectRootPrefixFilter(rootPrefix) {
 }
 
 function clearFilter() {
-  _activeFilter = { rootName: null, rootPrefix: null };
+  _activeFilter = _makeFolderFilter(null, null);
   clearSelection();
   loadSidebar();
   if (_searchQuery) enterSearchMode(_searchQuery);
