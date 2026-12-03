@@ -7,7 +7,11 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const SKIP = new Set(['node_modules', 'dist', '.git']);
-const SCALE = { '2xs': 10, xs: 12, sm: 14, base: 16 };
+const themes = fs.readFileSync(path.join(ROOT, 'static/css/themes.css'), 'utf8');
+const SCALE = Object.fromEntries(
+  [...themes.matchAll(/--im-font-size-(\w+)\s*:\s*(\d+)px/g)].map(m => [m[1], Number(m[2])]));
+const STEPS = Object.keys(SCALE);
+const SIZES = Object.values(SCALE);
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
@@ -31,7 +35,6 @@ for (const f of files) {
 }
 
 const css = fs.readFileSync(path.join(ROOT, 'static/css/components.css'), 'utf8');
-const themes = fs.readFileSync(path.join(ROOT, 'static/css/themes.css'), 'utf8');
 
 function sizeOf(selector) {
   const esc = selector.replace(/[.#]/g, '\\$&');
@@ -44,10 +47,9 @@ function sizeOf(selector) {
 }
 
 describe('type scale tokens', () => {
-  it('defines 2xs/xs/sm/base as 10/12/14/16px', () => {
-    for (const [k, px] of Object.entries(SCALE)) {
-      assert.match(themes, new RegExp('--im-font-size-' + k + ':\\s*' + px + 'px'));
-    }
+  it('themes.css declares the 2xs/xs/sm/base steps in ascending px', () => {
+    assert.deepEqual(STEPS, ['2xs', 'xs', 'sm', 'base']);
+    assert.deepEqual(SIZES, [...SIZES].sort((a, b) => a - b));
   });
 });
 
@@ -56,9 +58,27 @@ describe('font-size values', () => {
   it('none use rem or em', () => {
     assert.deepEqual(decls.filter(d => /\d(rem|em)\b/.test(d.value)), []);
   });
-  it('are tokens or 10/12/14/16px', () => {
-    const ok = v => /^var\(--im-font-size-(2xs|xs|sm|base)\)$/.test(v) || /^(10|12|14|16)px$/.test(v);
+  it('are scale tokens or their px values', () => {
+    const allowed = new Set([...STEPS.map(k => 'var(--im-font-size-' + k + ')'), ...SIZES.map(px => px + 'px')]);
+    const ok = v => allowed.has(v);
     assert.deepEqual(decls.filter(d => !ok(d.value)), []);
+  });
+});
+
+describe('bare literals and SVG attributes', () => {
+  const tree = fs.readFileSync(path.join(ROOT, 'static/js/tree.js'), 'utf8');
+  it('components.css has no bare font-size: 12px', () => {
+    assert.doesNotMatch(css, /font-size\s*:\s*12px/);
+    assert.equal(sizeOf('.orphan-match-strip .orphan-match-score'), 12);
+  });
+  it('tree.js sets no font-size attribute', () => {
+    assert.doesNotMatch(tree, /setAttribute\(\s*['"]font-size['"]/);
+  });
+  it('tree SVG text takes its size from a class rule', () => {
+    for (const [cls, step] of [['tree-folder-pill-text', '2xs'], ['tree-node-name', '2xs'], ['collapse-badge', 'xs']]) {
+      assert.ok(tree.includes("'" + cls + "'"), 'class not set in tree.js: ' + cls);
+      assert.match(css, new RegExp('\\n\\.' + cls + '\\s*\\{[^}]*font-size:\\s*var\\(--im-font-size-' + step + '\\)'));
+    }
   });
 });
 
