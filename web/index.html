@@ -14,9 +14,11 @@
   <div id="toast"></div>
   <header id="page-header">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h1 style="margin:0">Image Manager</h1>
-      <div id="toolbar-controls" style="display:flex;gap:8px;align-items:center;">
+      <div id="page-header-title">
         <button id="sidebar-expand-btn" onclick="toggleSidebar()" title="Expand sidebar" aria-label="Expand sidebar"><span data-icon="chevron-right"></span></button>
+        <h1 style="margin:0">Image Manager</h1>
+      </div>
+      <div id="toolbar-controls" style="display:flex;gap:8px;align-items:center;">
         <div class="toolbar-dropdown">
           <button id="actions-dropdown-btn" class="btn-secondary" title="Actions"
             aria-label="Actions" onclick="toggleToolbarDropdown('actions-dropdown-menu')"><span data-icon-pair="download chevron-down"></span></button>
@@ -72,8 +74,8 @@
   <div id="page-body">
     <div id="sidebar">
       <div id="sidebar-header">
-        <span>Folders</span>
         <button id="sidebar-collapse-btn" onclick="toggleSidebar()" title="Collapse sidebar" aria-label="Collapse sidebar"><span data-icon="chevron-left"></span></button>
+        <span>Folders</span>
       </div>
       <div id="sidebar-tree"></div>
     </div>
