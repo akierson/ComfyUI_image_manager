@@ -1580,7 +1580,9 @@ class TestApiFolderMembershipSource:
     src = (Path(__file__).parent.parent / "api.py").read_text()
 
     def test_no_inline_comparison_or_sql_fragment(self):
-        assert not re.search(r"root_name\s*(=|==|!=|LIKE)\s*\?\"?\)?$", self.src, re.M)
+        # The only SQL test of root_name left is free-text search, not membership.
+        sql = re.findall(r"[\w.]*root_name\s*(?:=|!=|<>|LIKE\b|IN\b)\s*[?('{].*", self.src)
+        assert [s.split(" OR ")[0] for s in sql] == ["i.root_name LIKE ?"]
         assert not re.search(r"\{col\}\s*(=|LIKE)", self.src)
         assert not re.search(r"startswith\([^)\n]*\"/\"", self.src)
         assert not re.search(r"root_name[\"\]]*\s*(==|!=)", self.src)
