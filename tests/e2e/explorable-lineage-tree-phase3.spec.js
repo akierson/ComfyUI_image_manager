@@ -92,8 +92,8 @@ test('clicking a parent node collapses children and shows +N badge', async ({ pa
   const beforeCount = await page.locator('#tree-svg g.tree-node').count();
   expect(beforeCount).toBe(4); // root + 2 children + 1 grandchild
 
-  // Click below the image area (gen text zone at y~68) to trigger collapse
-  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"]').click({ position: { x: 45, y: 68 } });
+  // Click the name below the image to trigger collapse (works at any zoom)
+  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"] text.tree-node-name').click();
   await page.waitForTimeout(100);
 
   const afterCount = await page.locator('#tree-svg g.tree-node').count();
@@ -110,12 +110,12 @@ test('clicking a collapsed parent expands its children', async ({ page }) => {
   await openTreeWith(page, TREE_WITH_CHILDREN);
 
   // Collapse root
-  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"]').click({ position: { x: 45, y: 68 } });
+  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"] text.tree-node-name').click();
   await page.waitForTimeout(100);
   expect(await page.locator('#tree-svg g.tree-node').count()).toBe(1);
 
   // Expand root
-  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"]').click({ position: { x: 45, y: 68 } });
+  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"] text.tree-node-name').click();
   await page.waitForTimeout(100);
   expect(await page.locator('#tree-svg g.tree-node').count()).toBe(4);
 });
@@ -126,7 +126,7 @@ test('collapse state resets when the overlay is closed and reopened', async ({ p
   await setupPage(page);
   await openTreeWith(page, TREE_WITH_CHILDREN);
 
-  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"]').click({ position: { x: 45, y: 68 } });
+  await page.locator('#tree-svg g.tree-node[data-uuid="root-1"] text.tree-node-name').click();
   await page.waitForTimeout(100);
   expect(await page.locator('#tree-svg g.tree-node').count()).toBe(1);
 
@@ -146,7 +146,7 @@ test('collapsing a grandparent hides all descendants', async ({ page }) => {
 
   expect(await page.locator('#tree-svg g.tree-node').count()).toBe(3);
 
-  await page.locator('#tree-svg g.tree-node[data-uuid="gp-1"]').click({ position: { x: 45, y: 68 } });
+  await page.locator('#tree-svg g.tree-node[data-uuid="gp-1"] text.tree-node-name').click();
   await page.waitForTimeout(100);
 
   expect(await page.locator('#tree-svg g.tree-node').count()).toBe(1);

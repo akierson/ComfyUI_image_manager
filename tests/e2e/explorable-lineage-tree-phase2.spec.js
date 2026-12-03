@@ -50,8 +50,9 @@ test('dragging the SVG background pans the tree', async ({ page }) => {
 
   const svg = page.locator('#tree-svg');
   const box = await svg.boundingBox();
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  // The fitted tree covers the centre, so start the drag on empty background
+  const cx = box.x + 8;
+  const cy = box.y + 8;
 
   await page.mouse.move(cx, cy);
   await page.mouse.down();
@@ -111,11 +112,14 @@ test('zoom is clamped at 0.2 minimum and 4.0 maximum', async ({ page }) => {
   expect(maxScale).toBeLessThanOrEqual(4.0);
 });
 
-// ── Criterion 4: Reset view button re-centres at 1× ──────────────────────────
+// ── Criterion 4: Reset view button returns to the fitted view ────────────────
 
-test('"Reset view" button resets to 1× zoom and zero pan', async ({ page }) => {
+const treeView = page => page.evaluate(() => ({ scale: window._treeScale, x: window._treePanX, y: window._treePanY }));
+
+test('"Reset view" button returns to the fitted view', async ({ page }) => {
   await setupPage(page);
   await openTreeOverlay(page);
+  const fitted = await treeView(page);
 
   const svg = page.locator('#tree-svg');
   const box = await svg.boundingBox();
@@ -125,11 +129,7 @@ test('"Reset view" button resets to 1× zoom and zero pan', async ({ page }) => 
 
   await page.click('#tree-reset-view');
 
-  const scale = await page.evaluate(() => window._treeScale);
-  const pan = await page.evaluate(() => ({ x: window._treePanX, y: window._treePanY }));
-  expect(scale).toBe(1);
-  expect(pan.x).toBe(0);
-  expect(pan.y).toBe(0);
+  expect(await treeView(page)).toEqual(fitted);
 });
 
 // ── Criterion 5: pan/zoom state resets when new tree opened ───────────────────
@@ -137,23 +137,21 @@ test('"Reset view" button resets to 1× zoom and zero pan', async ({ page }) => 
 test('pan/zoom state resets when a new tree is opened', async ({ page }) => {
   await setupPage(page);
   await openTreeOverlay(page);
+  const fitted = await treeView(page);
 
   const svg = page.locator('#tree-svg');
   const box = await svg.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + 8, box.y + 8);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 150, box.y + box.height / 2 + 80, { steps: 5 });
+  await page.mouse.move(box.x + 158, box.y + 88, { steps: 5 });
   await page.mouse.up();
   await page.mouse.wheel(0, -300);
   await page.waitForTimeout(50);
+  expect(await treeView(page)).not.toEqual(fitted);
 
   // open a new tree
   await page.evaluate(() => openTree('root-1', 'new-tree'));
   await page.waitForSelector('#tree-overlay', { state: 'visible' });
 
-  const scale = await page.evaluate(() => window._treeScale);
-  const pan = await page.evaluate(() => ({ x: window._treePanX, y: window._treePanY }));
-  expect(scale).toBe(1);
-  expect(pan.x).toBe(0);
-  expect(pan.y).toBe(0);
+  expect(await treeView(page)).toEqual(fitted);
 });
