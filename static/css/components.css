@@ -184,6 +184,7 @@ h1 { font-size: var(--im-font-size-base); margin-bottom: var(--im-space-6); colo
   border-right: 1px solid var(--im-border);
 }
 .view-segment .btn-secondary:last-child { border-right: none; }
+.view-segment-menu { display: flex; flex-direction: column; border: none; border-radius: 0; }
 
 .toolbar-dropdown { position: relative; display: inline-block; }
 .toolbar-dropdown-menu {
@@ -205,11 +206,7 @@ h1 { font-size: var(--im-font-size-base); margin-bottom: var(--im-space-6); colo
 .tag-suggest-item { padding: var(--im-space-2) var(--im-space-3); cursor: pointer; font-size: var(--im-font-size-xs); color: var(--im-text); white-space: nowrap; }
 .tag-suggest-item:hover, .tag-suggest-item.highlighted { background: var(--im-bg-card); }
 
-#cluster-btn.active { background: color-mix(in srgb, var(--im-mode-cluster) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-cluster) 45%, var(--im-text)); border: 1px solid var(--im-mode-cluster); }
-#filmstrip-btn.active { background: color-mix(in srgb, var(--im-mode-filmstrip) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-filmstrip) 45%, var(--im-text)); border: 1px solid var(--im-mode-filmstrip); }
-#flat-btn.active { background: color-mix(in srgb, var(--im-mode-flat) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-flat) 45%, var(--im-text)); border: 1px solid var(--im-mode-flat); }
-#order-btn.active { background: color-mix(in srgb, var(--im-mode-order) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-order) 45%, var(--im-text)); border: 1px solid var(--im-mode-order); }
-#orphan-btn.active { background: color-mix(in srgb, var(--im-mode-orphan) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-orphan) 45%, var(--im-text)); border: 1px solid var(--im-mode-orphan); }
+.view-segment .active, .view-segment .active:hover { background: color-mix(in srgb, var(--im-accent) 18%, var(--im-bg)); color: var(--im-accent); box-shadow: inset 0 0 0 2px var(--im-accent); }
 .order-violation-card {
   background: var(--im-bg-card); border: 1px solid var(--im-border); border-radius: var(--im-radius-md);
   padding: var(--im-space-4); margin-bottom: var(--im-space-4); max-width: 560px;

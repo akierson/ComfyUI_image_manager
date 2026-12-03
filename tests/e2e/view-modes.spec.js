@@ -48,7 +48,7 @@ test('first visit with no localStorage opens in flat view', async ({ page }) => 
   const flatBtn = page.locator('#flat-btn');
   await expect(flatBtn).toHaveClass(/active/);
   await expect(flatBtn).toHaveText('Flat');
-  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
+  await expect(flatBtn).toHaveAttribute('aria-pressed', 'true');
   // localStorage should be set to 'flat'
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
   expect(stored).toBe('flat');
@@ -68,7 +68,7 @@ test('clicking Flat button when already flat and no other mode active has no eff
   // Still active, still flat
   await expect(flatBtn).toHaveClass(/active/);
   await expect(flatBtn).toHaveText('Flat');
-  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
+  await expect(flatBtn).toHaveAttribute('aria-pressed', 'true');
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
   expect(stored).toBe('flat');
 });
@@ -88,7 +88,8 @@ test('exiting filmstrip mode shows flat view, not roots grid', async ({ page }) 
   // Flat should be active
   await expect(flatBtn).toHaveClass(/active/);
   await expect(flatBtn).toHaveText('Flat');
-  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
+  await expect(flatBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(filmstripBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(filmstripBtn).not.toHaveClass(/active/);
   // localStorage should be 'flat', not 'grid'
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
@@ -114,8 +115,31 @@ test('exiting cluster mode shows flat view, not roots grid', async ({ page }) =>
   // Flat should be active
   await expect(flatBtn).toHaveClass(/active/);
   await expect(flatBtn).toHaveText('Flat');
-  await expect(flatBtn.locator('svg.icon')).toHaveCount(1);
+  await expect(flatBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(clusterBtn).not.toHaveClass(/active/);
   const stored = await page.evaluate(() => localStorage.getItem('imageManager.viewMode'));
   expect(stored).toBe('flat');
 });
+
+// ── Active segment uses the accent in dark and light ─────────────────────────
+
+for (const theme of ['dark', 'light']) {
+  test(`active view segment uses the accent in ${theme} theme`, async ({ page }, testInfo) => {
+    await loadPage(page, { 'imageManager.viewMode': 'flat' });
+    await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+
+    const accent = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--im-accent)';
+      document.body.appendChild(probe);
+      return getComputedStyle(probe).color;
+    });
+    const flatBtn = page.locator('#flat-btn');
+    await expect(flatBtn).toHaveCSS('color', accent);
+    await expect(flatBtn).toHaveCSS('box-shadow', /inset/);
+    await testInfo.attach(`view-segment-${theme}`, {
+      body: await page.locator('#view-switcher').screenshot(),
+      contentType: 'image/png',
+    });
+  });
+}
