@@ -636,7 +636,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
             raise web.HTTPBadRequest(reason=msg)
         return web.json_response(result)
 
-    async def _run_move(request, ids_key, move_fn):
+    async def _run_move(request, ids_key, lineage_move):
         """Shared move-* handler: validate ids and target_folder, map ValueError to 400."""
         body = await request.json()
         ids = body.get(ids_key, [])
@@ -644,7 +644,9 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         if not ids or not target_folder:
             raise web.HTTPBadRequest(reason=f"{ids_key} and target_folder required")
         try:
-            result = move_fn(ids, target_folder, db_path, managed_root)
+            result = lineage_move(
+                ids, _lineage.MoveDestination(target_folder, db_path, managed_root)
+            )
         except ValueError as e:
             raise web.HTTPBadRequest(reason=str(e))
         return web.json_response(result)
