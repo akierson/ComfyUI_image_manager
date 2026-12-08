@@ -277,11 +277,11 @@
       </div>
       <div>
         <div class="settings-section-title">Linking</div>
-        <div class="settings-row">
-          <label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+        <div class="settings-row settings-row-bool">
+          <label>
+            Enforce chronological order
             <input type="checkbox" id="settings-enforce-chronological"
                    onchange="onEnforceChronologicalChange(this.checked)">
-            Enforce chronological order
           </label>
           <div class="settings-hint">
             Block linking a parent that was created after the child.
@@ -290,28 +290,31 @@
       </div>
       <div>
         <div class="settings-section-title">Display</div>
-        <div class="settings-row" style="margin-bottom:12px">
-          <label style="flex-direction:row;justify-content:space-between;align-items:center">
+        <div class="settings-row settings-row-bool">
+          <label>
             Hide generation badges
             <input type="checkbox" id="settings-hide-gen-badges">
           </label>
           <div class="settings-hint">Hides the Gn badge in the corner of each card.</div>
         </div>
-        <div class="settings-row" style="margin-bottom:12px">
-          <label style="flex-direction:row;justify-content:space-between;align-items:center">
+        <div class="settings-row settings-row-bool">
+          <label>
             Hide chain coloring
             <input type="checkbox" id="settings-hide-chain-color">
           </label>
           <div class="settings-hint">Replaces the chain-color border with a neutral one.</div>
         </div>
-        <div class="settings-row">
-          <label style="flex-direction:row;justify-content:space-between;align-items:center">
+      </div>
+      <div>
+        <div class="settings-section-title">Appearance</div>
+        <div class="settings-row settings-row-bool">
+          <label>
             Light theme
             <input type="checkbox" id="settings-light-theme">
           </label>
           <div class="settings-hint">Switches the page to a light color palette.</div>
         </div>
-        <div class="settings-row" style="margin-top:12px">
+        <div class="settings-row">
           <label for="settings-theme-preset">Theme preset</label>
           <select id="settings-theme-preset" class="settings-select">
             <option value="">Default</option>
