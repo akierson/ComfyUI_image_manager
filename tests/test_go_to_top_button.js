@@ -89,8 +89,7 @@ describe('go-to-top button markup and styling', () => {
   });
   it('uses only --im-* variables for colour (no hard-coded colours)', () => {
     const r = rule('#go-top-btn');
-    assert.match(r, /background:\s*var\(--im-btn-bg\)/);
-    assert.match(r, /color:\s*var\(--im-btn-text\)/);
+    assert.match(html, /#go-top-btn[^{}]*\{[^}]*background:\s*var\(--im-btn-bg\)[^}]*color:\s*var\(--im-btn-text\)/);
     assert.doesNotMatch(r.replace(/box-shadow:[^;]*;/, ''), /#[0-9a-fA-F]{3,6}\b|rgba?\(/);
   });
   it('is covered while the lightbox is open (the Vue lightbox overlays the whole page)', () => {
