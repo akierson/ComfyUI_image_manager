@@ -129,6 +129,19 @@
     </div>
   </div>
 
+  <!-- Generic confirmation dialog, filled by confirmDialog() -->
+  <div id="confirm-dialog" class="dialog-overlay">
+    <div id="confirm-dialog-inner" class="dialog" role="alertdialog" aria-modal="true"
+      aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-body">
+      <h3 id="confirm-dialog-title" class="dialog-title"></h3>
+      <p id="confirm-dialog-body" class="dialog-body"></p>
+      <div class="dialog-footer">
+        <button id="confirm-dialog-cancel" class="btn-text">Cancel</button>
+        <button id="confirm-dialog-ok" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Delete folder confirmation dialog -->
   <div id="delete-folder-dialog" class="dialog-overlay" onclick="if(event.target===this)closeDeleteFolderDialog()">
     <div id="delete-folder-dialog-inner" class="dialog">
@@ -332,6 +345,7 @@
   <script src="/image-manager/js/tiff-pool.js"></script>
   <script src="/image-manager/app/js/icons.js"></script>
   <script src="/image-manager/app/js/core.js"></script>
+  <script src="/image-manager/app/js/dialog.js"></script>
   <script src="/image-manager/app/js/tree.js"></script>
   <script src="/image-manager/app/js/lightbox.js"></script>
   <script src="/image-manager/app/js/sidebar.js"></script>

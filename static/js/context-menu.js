@@ -384,12 +384,21 @@ async function _ctxUnfork() {
   }
 }
 
+function _imageCount(n) {
+  return `${n} image${n !== 1 ? 's' : ''}`;
+}
+
 async function _deleteSelected() {
   const uuids = [..._selectedUUIDs];
   if (uuids.length === 0) return;
-  const n = uuids.length;
   _hideContextMenu();
-  if (!confirm(`Delete ${n} image${n !== 1 ? 's' : ''}? This cannot be undone.`)) return;
+  const confirmed = await confirmDialog({
+    title: uuids.length === 1 ? 'Delete image' : 'Delete images',
+    body: `Delete ${_imageCount(uuids.length)}? This cannot be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!confirmed) return;
   const resp = await fetch('/image-manager/api/delete-images', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -398,7 +407,7 @@ async function _deleteSelected() {
   if (!resp.ok) { showToast('Delete failed', true); return; }
   const data = await resp.json();
   clearSelection();
-  showToast(`Deleted ${data.deleted} image${data.deleted !== 1 ? 's' : ''}`, false);
+  showToast(`Deleted ${_imageCount(data.deleted)}`, false);
   await loadSidebar();
   _dispatchView();
 }

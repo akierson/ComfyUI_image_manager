@@ -8,6 +8,7 @@ const DIALOGS = [
   ['group-merge-dialog', '#group-merge-dialog-inner'],
   ['move-dialog-backdrop', '#move-dialog'],
   ['import-drawer', '#import-drawer'],
+  ['confirm-dialog', '#confirm-dialog-inner'],
 ];
 
 for (const [id, box] of DIALOGS) {

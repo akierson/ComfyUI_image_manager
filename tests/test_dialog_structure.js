@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'web/index.html'), 'utf8');
 const DIALOGS = [
   'fork-dialog', 'delete-folder-dialog', 'merge-folder-dialog',
-  'group-merge-dialog', 'move-dialog-backdrop', 'import-drawer',
+  'group-merge-dialog', 'move-dialog-backdrop', 'import-drawer', 'confirm-dialog',
 ];
 
 // Markup of the element with this id, including all of its descendants.
