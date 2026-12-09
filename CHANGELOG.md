@@ -5,6 +5,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 ## [Unreleased]
 
 ### Changed
+- Refactor semantic tokens Phase 1 smells (refactor-semantic-tokens-phase1-smells, afaec2a, 2026-12-08)
 - Refactor move-images Phase 2 smells (follow-up) (refactor-move-images-phase2-smells-followup, 3415aed, 2026-12-03)
 - Refactor move-images Phase 1 smells (follow-up) (refactor-move-images-phase1-smells-followup, df5eaba, 2026-12-02)
 - Refactor px scale sweep Phase 2 smells (refactor-px-scale-sweep-phase2-smells-merge-fix, fa20195, 2026-12-02)
