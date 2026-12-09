@@ -7,26 +7,27 @@ const path = require('node:path');
 
 const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('web/index.html');
-const tagFor = fn => html.match(new RegExp('<button\\s+onclick="' + fn + '\\(\\)"[^>]*>'))[0];
+const tagFor = fn => html.match(new RegExp('<button\\b[^>]*onclick="' + fn + '\\(\\)"[^>]*>'))[0];
 
 describe('dialog buttons', () => {
   it('have no inline dialog padding', () => {
     assert.doesNotMatch(html, /padding:var\(--im-space-2\) 16px/);
   });
-  for (const [fn, mod] of [['confirmDeleteFolder', 'danger'], ['confirmMergeFolder', 'info'], ['confirmGroupMerge', 'info']]) {
-    it(`${fn} uses .dialog-confirm--${mod}`, () => {
-      assert.match(tagFor(fn), new RegExp(`class="dialog-confirm dialog-confirm--${mod}"`));
+  for (const [fn, cls] of [['confirmDeleteFolder', 'btn-danger'], ['confirmMergeFolder', 'btn'], ['confirmGroupMerge', 'btn']]) {
+    it(`${fn} uses .${cls}`, () => {
+      assert.match(tagFor(fn), new RegExp(`class="${cls}"`));
       assert.doesNotMatch(tagFor(fn), /style=/);
     });
   }
   for (const fn of ['closeDeleteFolderDialog', 'closeMergeFolderDialog', 'closeGroupMergeDialog']) {
     it(`${fn} uses the shared cancel class`, () => {
-      assert.match(tagFor(fn), /class="btn-text dialog-cancel"/);
+      assert.match(tagFor(fn), /class="btn-text"/);
+      assert.doesNotMatch(tagFor(fn), /style=/);
     });
   }
-  it('cancel padding is declared after .btn-text so it wins', () => {
+  it('cancel padding comes from .btn-text', () => {
     const css = read('static/css/components.css');
-    assert.ok(css.indexOf('\n.dialog-cancel {') > css.indexOf('\n.btn-text {'));
+    assert.match(css, /\n\.btn-text \{[^}]*padding: var\(--im-space-2\) var\(--im-space-4\)/);
   });
 });
 

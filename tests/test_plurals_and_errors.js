@@ -81,7 +81,7 @@ describe('counts use the helper', () => {
     const ctx = context({
       _selectedUUIDs: new Set(Array.from({ length: count }, (_, i) => `u${i}`)),
       _hideContextMenu: () => {},
-      confirm: msg => { prompts.push(msg); return false; },
+      confirmDialog: async ({ body }) => { prompts.push(body); return false; },
     }, ['context-menu.js', '_deleteSelected']);
     await ctx._deleteSelected();
     return prompts[0];
@@ -104,7 +104,7 @@ describe('counts use the helper', () => {
   });
 
   it('no hand-rolled plural is left in the delete confirm', () => {
-    assert.match(fnSource('context-menu.js', '_deleteSelected'), /confirm\(`Delete \$\{plural\(n, 'image'\)\}\?/);
+    assert.match(fnSource('context-menu.js', '_deleteSelected'), /body: `Delete \$\{plural\(uuids\.length, 'image'\)\}\?/);
   });
 });
 

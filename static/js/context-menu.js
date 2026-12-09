@@ -379,9 +379,14 @@ async function _ctxUnfork() {
 async function _deleteSelected() {
   const uuids = [..._selectedUUIDs];
   if (uuids.length === 0) return;
-  const n = uuids.length;
   _hideContextMenu();
-  if (!confirm(`Delete ${plural(n, 'image')}? This cannot be undone.`)) return;
+  const confirmed = await confirmDialog({
+    title: uuids.length === 1 ? 'Delete image' : 'Delete images',
+    body: `Delete ${plural(uuids.length, 'image')}? This cannot be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!confirmed) return;
   const resp = await fetch('/image-manager/api/delete-images', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
