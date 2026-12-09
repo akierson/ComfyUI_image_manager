@@ -37,6 +37,11 @@ describe('focus ring token', () => {
       }
       expect(src, f).not.toMatch(/outline:\s*(none|0)\b/)
     }
+    const w = mount(Button, { props: { label: 'Go' }, global: { plugins: [[PrimeVue, primeVueConfig]] } })
+    const colours = Array.from(injectedCss().matchAll(/--p-[a-z-]*focus-ring-color:\s*([^;]+);/g)).map((m) => m[1].trim())
+    expect(colours.length).toBeGreaterThan(0)
+    for (const c of colours) expect(c).toBe('var(--im-focus-ring)')
+    w.unmount()
   })
 })
 
@@ -59,6 +64,9 @@ describe('button variant hover and disabled states', () => {
     const w = mount(Button, { props: { label: 'Go', disabled: true }, global: { plugins: [[PrimeVue, primeVueConfig]] } })
     const css = injectedCss()
     expect(cssVar(css, 'disabled-opacity')).toBe('0.5')
+    for (const variant of ['primary', 'secondary', 'danger']) {
+      expect(cssVar(css, `button-${variant}-focus-ring-color`), variant).toBe('var(--im-focus-ring)')
+    }
     expect(css).not.toMatch(/\.p-button:disabled[^{]*\{[^}]*(#[0-9a-f]{3,8}|rgb)/i)
     w.unmount()
   })
