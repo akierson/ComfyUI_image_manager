@@ -139,9 +139,9 @@ async function _doSetParentsBatch(parentUuid) {
   cancelPickParentPhase();
   clearSelection();
   if (data.errors && data.errors.length > 0) {
-    showToast(`Linked ${data.results.length} image(s); ${data.errors.length} failed`, true);
+    showToast(`Could not link ${plural(data.errors.length, 'image')} (linked ${data.results.length}). Select and link again`, true);
   } else {
-    showToast(`Linked ${data.results.length} image(s)`, false);
+    showToast(`Linked ${plural(data.results.length, 'image')}`, false);
   }
   _dispatchView();
 }

@@ -69,7 +69,7 @@ Open **Image Manager** from the ComfyUI toolbar (or navigate to `/image-manager`
 - **Cluster** — toggle from the toolbar to group images by visual similarity.
 - **Link** — select two images to assign a manual parent-child relationship.
 - **Import** — drag-and-drop images or paste a folder path to bulk-import external images.
-- **Rebuild Index** — rescans the managed folder and rebuilds the SQLite database from sidecar files. Use if the database gets out of sync.
+- **Rebuild index** — rescans the managed folder and rebuilds the SQLite database from sidecar files. Use if the database gets out of sync.
 
 ## Configuration
 

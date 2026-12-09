@@ -371,7 +371,8 @@ test('cycle error from backend shows error toast and cancels drag', async ({ pag
   await page.mouse.up();
 
   await page.waitForSelector('#tree-toast', { state: 'visible' });
-  await expect(page.locator('#tree-toast')).toContainText('error');
+  await expect(page.locator('#tree-toast')).toHaveClass('error');
+  await expect(page.locator('#tree-toast')).toContainText('Could not reassign the parent');
 });
 
 // ── Criterion 14: child port drop shows confirmation dialog ───────────────────

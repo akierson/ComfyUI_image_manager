@@ -207,14 +207,13 @@ async function promoteOrderViolation(v) {
       body: JSON.stringify({parent_uuid: v.parent_uuid, promoted_uuid: v.suggested_uuid}),
     });
     if (!resp.ok) {
-      const err = await resp.json().catch(() => ({}));
-      showToast(err.reason || 'Promote failed', 'error');
+      showToast('Could not promote the image. Reload the page and try again', 'error');
       return;
     }
     await renderOrderChecker();
     window.scrollTo(0, scrollY);
   } catch (e) {
-    showToast('Promote failed: ' + e, 'error');
+    showToast('Could not promote the image. Reload the page and try again', 'error');
   }
 }
 

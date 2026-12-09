@@ -4,6 +4,11 @@ if (localStorage.getItem('imageManager.hideGenBadges') === 'true')
 if (localStorage.getItem('imageManager.hideChainColor') === 'true')
   document.body.classList.add('hide-chain-color');
 
+// "1 image", "3 images". Regular plurals only.
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
 let _toastTimer = null;
 function showToast(msg, isError = false) {
   const t = document.getElementById('toast');
@@ -23,7 +28,7 @@ function sendToComfy(uuid, btn) {
       showToast('Loaded in ComfyUI ✓');
     })
     .catch(() => {
-      showToast('Failed to load workflow', true);
+      showToast('Could not load the workflow. Check that the image has one and try again', true);
     })
     .finally(() => {
       if (btn) { btn.disabled = false; btn.textContent = 'Send to Comfy'; }
