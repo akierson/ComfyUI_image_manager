@@ -325,13 +325,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 [data-theme='light'] {
   --im-lb-backdrop: color-mix(in srgb, var(--im-badge-base) 70%, transparent);
-  --im-lb-panel-bg: var(--im-bg-card);
-  --im-lb-text: var(--p-text-color);
-  --im-lb-muted: var(--p-text-muted-color);
-  --im-lb-border: var(--p-content-border-color);
-  --im-lb-subtle: var(--im-bg-subtle);
-  --im-lb-nav-bg: color-mix(in srgb, var(--im-badge-base) 45%, transparent);
-  --im-lb-nav-text: var(--im-badge-text);
 }
 .im-lb { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: var(--im-lb-backdrop); }
 .im-lb-inner { display: flex; gap: 24px; max-height: 90vh; max-width: 95vw; align-items: flex-start; }

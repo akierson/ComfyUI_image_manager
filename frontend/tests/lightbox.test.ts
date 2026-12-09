@@ -293,11 +293,10 @@ describe('Lightbox close X (top-left)', () => {
     expect(css('.im-lb-nav')).toMatch(/z-index:\s*10/)
   })
 
-  it('takes its background from a theme variable defined for dark and light', () => {
+  it('takes its background from a theme variable defined once for both themes', () => {
     expect(css('.im-lb-close')).toMatch(/background:\s*var\(--im-lb-nav-bg\)/)
     const src = readFileSync('src/components/Lightbox.vue', 'utf8')
-    expect(src).toMatch(/\[data-theme='dark'\][^}]*--im-lb-nav-bg:/)
-    expect(src).toMatch(/\[data-theme='light'\][^}]*--im-lb-nav-bg:/)
+    expect(src).toMatch(/:root,\s*\[data-theme='dark'\][^}]*--im-lb-nav-bg:/)
   })
 })
 

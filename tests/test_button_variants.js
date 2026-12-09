@@ -3,6 +3,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { readPageHtml } = require('./page_source');
 
 const ROOT = path.join(__dirname, '..');
@@ -20,9 +21,12 @@ function walk(dir, out = []) {
 }
 
 function rule(selector) {
-  const esc = selector.replace(/[.\-]/g, '\\$&');
-  const m = css.match(new RegExp('(?:^|\\n)' + esc + '\\s*\\{([^}]*)\\}'));
-  return m ? m[1] : null;
+  // Finds the rule whose selector list contains `selector`.
+  const re = /(?:^|\n)([^{}\n@][^{}]*)\{([^}]*)\}/g;
+  for (const m of css.matchAll(re)) {
+    if (m[1].split(',').map((s) => s.trim()).includes(selector)) return m[2];
+  }
+  return null;
 }
 
 describe('retired button classes', () => {
@@ -47,12 +51,59 @@ describe('button variant classes', () => {
       assert.match(hover, /var\(--im-/);
     });
   }
-  it('.btn uses the control radius and 14px default type', () => {
-    assert.match(rule('.btn'), /border-radius:\s*var\(--im-radius-xs\)/);
-    assert.match(rule('.btn'), /font-size:\s*var\(--im-font-size-sm\)/);
+  for (const [cls, prop, token] of [
+    ['.btn', 'border-radius', 'var(--im-radius-xs)'],
+    ['.btn', 'font-size', 'var(--im-font-size-sm)'],
+    ['.btn-sm', 'font-size', 'var(--im-font-size-xs)'],
+  ]) {
+    it(`${cls} sets ${prop} to ${token}`, () => {
+      assert.ok(rule(cls).includes(prop + ': ' + token));
+    });
+  }
+});
+
+describe('shared secondary-button colours', () => {
+  it('background and text declarations appear once in components.css', () => {
+    const count = (re) => (css.match(re) || []).length;
+    assert.equal(count(/background:\s*var\(--im-btn-bg\)/g), 1);
+    assert.equal(count(/(?<![-\w])color:\s*var\(--im-btn-text\)/g), 1);
   });
-  it('.btn-sm is 12px type', () => {
-    assert.match(rule('.btn-sm'), /font-size:\s*var\(--im-font-size-xs\)/);
+});
+
+describe('mode-button hue rule', () => {
+  const modes = ['cluster', 'filmstrip', 'flat', 'order', 'orphan'];
+  it('is one .active rule reading a per-mode custom property', () => {
+    for (const m of modes) {
+      assert.doesNotMatch(css, new RegExp('#' + m + '-btn\\.active\\s*\\{'), m + ' still has its own .active rule');
+      assert.match(css, new RegExp('#' + m + '-btn\\s*\\{[^}]*--im-mode-hue:\\s*var\\(--im-mode-' + m + '\\)'));
+    }
+    const hits = css.match(/color-mix\(in srgb, var\(--im-mode-hue\) 25%/g) || [];
+    assert.equal(hits.length, 1);
+  });
+});
+
+describe('Lightbox theme blocks', () => {
+  const vue = fs.readFileSync(path.join(ROOT, 'frontend/src/components/Lightbox.vue'), 'utf8');
+  it('light block declares only the backdrop override', () => {
+    const m = vue.match(/\[data-theme='light'\]\s*\{([^}]*)\}/);
+    assert.ok(m);
+    const props = [...m[1].matchAll(/(--[\w-]+)\s*:/g)].map((x) => x[1]);
+    assert.deepEqual(props, ['--im-lb-backdrop']);
+  });
+});
+
+describe('card action buttons helper', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'static/js/views.js'), 'utf8');
+  it('builds the Send to Comfy and Lineage pair', () => {
+    const ctx = { document: { getElementById: () => ({}) } };
+    vm.createContext(ctx);
+    vm.runInContext(src, ctx);
+    const html = ctx.cardActionButtonsHtml('u1', 'r1', 'Root');
+    assert.match(html, /sendToComfy\('u1',this\)"\s*class="btn-secondary btn-sm btn-flex">\s*Send to Comfy\s*<\/button>/);
+    assert.match(html, /openTree\('r1','Root','u1'\)"\s*class="btn-text btn-sm btn-flex">\s*Lineage\s*<\/button>/);
+  });
+  it('views.js has no inline copy of the button markup', () => {
+    assert.equal((src.match(/sendToComfy\('/g) || []).length, 1);
   });
 });
 

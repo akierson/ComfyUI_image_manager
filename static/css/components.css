@@ -158,7 +158,8 @@ input[type=range]::-moz-range-thumb {
 
 .btn { background: var(--im-accent); color: var(--im-on-accent); border: none; padding: var(--im-space-2) var(--im-space-4); border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-sm); }
 .btn:hover { background: color-mix(in srgb, var(--im-accent) 85%, var(--im-text)); }
-.btn-secondary { background: var(--im-btn-bg); color: var(--im-btn-text); border: none; padding: var(--im-space-2) var(--im-space-4); border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-sm); }
+.btn-secondary, #go-top-btn, #tree-toast-undo { background: var(--im-btn-bg); color: var(--im-btn-text); }
+.btn-secondary { border: none; padding: var(--im-space-2) var(--im-space-4); border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-sm); }
 .btn-secondary:hover { background: color-mix(in srgb, var(--im-btn-bg) 85%, var(--im-text)); }
 .btn-text { background: var(--im-bg-elevated); color: var(--im-text-muted); border: none; padding: var(--im-space-2) var(--im-space-4); border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-sm); }
 .btn-text:hover { background: color-mix(in srgb, var(--im-bg-elevated) 85%, var(--im-text)); }
@@ -219,11 +220,12 @@ select, .toolbar-select, .toolbar-input, #import-drawer-path, #move-folder-input
 .tag-suggest-item { padding: var(--im-space-2) var(--im-space-3); cursor: pointer; font-size: var(--im-font-size-xs); color: var(--im-text); white-space: nowrap; }
 .tag-suggest-item:hover, .tag-suggest-item.highlighted { background: var(--im-bg-card); }
 
-#cluster-btn.active { background: color-mix(in srgb, var(--im-mode-cluster) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-cluster) 45%, var(--im-text)); border: 1px solid var(--im-mode-cluster); }
-#filmstrip-btn.active { background: color-mix(in srgb, var(--im-mode-filmstrip) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-filmstrip) 45%, var(--im-text)); border: 1px solid var(--im-mode-filmstrip); }
-#flat-btn.active { background: color-mix(in srgb, var(--im-mode-flat) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-flat) 45%, var(--im-text)); border: 1px solid var(--im-mode-flat); }
-#order-btn.active { background: color-mix(in srgb, var(--im-mode-order) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-order) 45%, var(--im-text)); border: 1px solid var(--im-mode-order); }
-#orphan-btn.active { background: color-mix(in srgb, var(--im-mode-orphan) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-orphan) 45%, var(--im-text)); border: 1px solid var(--im-mode-orphan); }
+#cluster-btn { --im-mode-hue: var(--im-mode-cluster); }
+#filmstrip-btn { --im-mode-hue: var(--im-mode-filmstrip); }
+#flat-btn { --im-mode-hue: var(--im-mode-flat); }
+#order-btn { --im-mode-hue: var(--im-mode-order); }
+#orphan-btn { --im-mode-hue: var(--im-mode-orphan); }
+:is(#cluster-btn, #filmstrip-btn, #flat-btn, #order-btn, #orphan-btn).active { background: color-mix(in srgb, var(--im-mode-hue) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-hue) 45%, var(--im-text)); border: 1px solid var(--im-mode-hue); }
 .order-violation-card {
   background: var(--im-bg-card); border: 1px solid var(--im-border); border-radius: var(--im-radius-md);
   padding: var(--im-space-4); margin-bottom: var(--im-space-4); max-width: 560px;
@@ -403,7 +405,7 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
   display: none; position: fixed; right: 20px; bottom: 20px; z-index: 150;
   width: 44px; height: 44px; border-radius: 50%; border: none;
   align-items: center; justify-content: center; font-size: var(--im-font-size-base); line-height: 1;
-  background: var(--im-btn-bg); color: var(--im-btn-text); cursor: pointer;
+  cursor: pointer;
   box-shadow: var(--im-shadow-dropdown);
 }
 #go-top-btn.visible { display: flex; }
@@ -465,7 +467,7 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
   white-space: nowrap; box-shadow: var(--im-shadow-modal);
 }
 #tree-toast.error { border-color: color-mix(in srgb, var(--im-danger) 50%, var(--im-bg)); color: var(--im-danger); }
-#tree-toast-undo { background: var(--im-btn-bg); border: none; color: var(--im-btn-text); padding: var(--im-space-1) var(--im-space-3); border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-xs); }
+#tree-toast-undo { border: none; padding: var(--im-space-1) var(--im-space-3); border-radius: var(--im-radius-xs); cursor: pointer; font-size: var(--im-font-size-xs); }
 #tree-toast-undo:hover { filter: brightness(1.15); }
 #tree-reparent-confirm {
   display: none; position: absolute; inset: 0; background: var(--im-overlay);

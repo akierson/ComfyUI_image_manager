@@ -45,11 +45,11 @@ describe('Phase 1 — :root CSS variable palette', () => {
 
 describe('Phase 2 — toolbar CSS classes', () => {
   it('.btn-secondary class defined using --im-btn-bg', () => {
-    assert.match(html, /\.btn-secondary\s*\{[^}]*var\(--im-btn-bg\)/);
+    assert.match(html, /\.btn-secondary\b[^{}]*\{[^}]*var\(--im-btn-bg\)/);
   });
 
   it('.btn-secondary class defined using --im-btn-text', () => {
-    assert.match(html, /\.btn-secondary\s*\{[^}]*var\(--im-btn-text\)/);
+    assert.match(html, /\.btn-secondary\b[^{}]*\{[^}]*var\(--im-btn-text\)/);
   });
 
   it('.toolbar-select class defined using --im-bg-input', () => {
