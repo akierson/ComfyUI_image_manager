@@ -60,11 +60,10 @@ test('right-clicking a card and clicking Delete shows a confirmation dialog', as
   }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
   await expect(page.locator('#context-menu')).toBeVisible();
 
-  let dialogMessage = '';
-  page.once('dialog', d => { dialogMessage = d.message(); d.dismiss(); });
   await page.locator('#context-menu .ctx-item-danger').click();
-  await page.waitForTimeout(200);
-  expect(dialogMessage).toContain('Delete');
+  await expect(page.locator('#confirm-dialog')).toBeVisible();
+  await expect(page.locator('#confirm-dialog-body')).toContainText('Delete 1 image?');
+  await expect(page.locator('#confirm-dialog-cancel')).toBeFocused();
 });
 
 // ── Criterion 2: selected card context menu Delete shows confirmation dialog ───────────────
@@ -75,11 +74,9 @@ test('clicking Delete in the context menu of a selected card shows a confirmatio
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   await openContextMenu(page, 'img-a');
 
-  let dialogMessage = '';
-  page.once('dialog', d => { dialogMessage = d.message(); d.dismiss(); });
   await page.locator('#context-menu .ctx-item-danger').click();
-  await page.waitForTimeout(200);
-  expect(dialogMessage).toContain('Delete');
+  await expect(page.locator('#confirm-dialog')).toBeVisible();
+  await expect(page.locator('#confirm-dialog-body')).toContainText('Delete 1 image?');
 });
 
 // ── Criterion 3: confirming delete clears selection and shows toast ───────────
@@ -90,8 +87,8 @@ test('confirming delete clears selection and shows a toast with the count', asyn
 
   // Opening the context menu on an unselected card selects it
   await openContextMenu(page, 'img-a');
-  page.once('dialog', d => d.accept());
   await page.locator('#context-menu .ctx-item-danger').click();
+  await page.locator('#confirm-dialog-ok').click();
 
   await expect(page.locator('.card[data-uuid="img-a"]')).not.toHaveClass(/card-selected/);
   await expect(page.locator('#toast')).toContainText('Deleted 1 image');
@@ -106,9 +103,27 @@ test('cancelling the confirmation dialog leaves selection intact and makes no AP
 
   // Opening the context menu on an unselected card selects it
   await openContextMenu(page, 'img-a');
-  page.once('dialog', d => d.dismiss());
   await page.locator('#context-menu .ctx-item-danger').click();
+  await page.locator('#confirm-dialog-cancel').click();
+  await expect(page.locator('#confirm-dialog')).toBeHidden();
 
+  await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
+  expect(deleteCalled).toBe(false);
+});
+
+// ── Escape cancels without clearing the selection ─────────────────────────────
+
+test('Escape closes the confirmation dialog, keeps the selection and makes no API call', async ({ page }) => {
+  await setupFlatView(page);
+  let deleteCalled = false;
+  await page.route('**/image-manager/api/delete-images', r => { deleteCalled = true; r.fulfill({ json: { deleted: 0 } }); });
+
+  await openContextMenu(page, 'img-a');
+  await page.locator('#context-menu .ctx-item-danger').click();
+  await expect(page.locator('#confirm-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await expect(page.locator('#confirm-dialog')).toBeHidden();
   await expect(page.locator('.card[data-uuid="img-a"]')).toHaveClass(/card-selected/);
   expect(deleteCalled).toBe(false);
 });
@@ -125,4 +140,5 @@ test('clicking _deleteSelected with nothing selected does nothing', async ({ pag
   // Small wait to confirm no dialog appeared
   await page.waitForTimeout(300);
   expect(dialogFired).toBe(false);
+  await expect(page.locator('#confirm-dialog')).toBeHidden();
 });
