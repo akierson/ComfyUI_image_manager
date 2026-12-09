@@ -9,7 +9,7 @@ const both = <T>(tokens: T) => ({ light: tokens, dark: tokens })
 export const imPreset = definePreset({
   semantic: {
     transitionDuration: '0.15s',
-    focusRing: { width: v('border-width'), style: 'solid', color: v('accent'), offset: v('border-width'), shadow: 'none' },
+    focusRing: { width: v('border-width'), style: 'solid', color: v('focus-ring'), offset: v('border-width'), shadow: 'none' },
     disabledOpacity: '0.5',
     iconSize: v('font-size-base'),
     anchorGutter: v('space-0-5'),
@@ -20,7 +20,7 @@ export const imPreset = definePreset({
       sm: { fontSize: v('font-size-xs'), paddingX: v('space-2'), paddingY: v('space-0-5') },
       lg: { fontSize: v('font-size-base'), paddingX: v('space-4'), paddingY: v('space-2') },
       borderRadius: v('radius-xs'),
-      focusRing: { width: '0', style: 'none', color: 'transparent', offset: '0', shadow: 'none' },
+      focusRing: { width: v('border-width'), style: 'solid', color: v('focus-ring'), offset: v('border-width'), shadow: 'none' },
       transitionDuration: '0.15s',
     },
     list: {
@@ -144,7 +144,7 @@ export const imPreset = definePreset({
             color: v('on-accent'),
             hoverColor: v('on-accent'),
             activeColor: v('on-accent'),
-            focusRing: { color: v('accent'), shadow: 'none' },
+            focusRing: { color: v('focus-ring'), shadow: 'none' },
           },
           secondary: {
             background: v('btn-bg'),
@@ -156,7 +156,7 @@ export const imPreset = definePreset({
             color: v('btn-text'),
             hoverColor: v('btn-text'),
             activeColor: v('btn-text'),
-            focusRing: { color: v('accent'), shadow: 'none' },
+            focusRing: { color: v('focus-ring'), shadow: 'none' },
           },
           danger: {
             background: v('danger'),
@@ -168,7 +168,7 @@ export const imPreset = definePreset({
             color: v('on-accent'),
             hoverColor: v('on-accent'),
             activeColor: v('on-accent'),
-            focusRing: { color: v('danger'), shadow: 'none' },
+            focusRing: { color: v('focus-ring'), shadow: 'none' },
           },
         },
         text: {
