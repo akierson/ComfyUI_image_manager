@@ -31,11 +31,13 @@
           <button id="diagnostics-dropdown-btn" class="btn-secondary" title="Diagnostics"
             aria-label="Diagnostics" onclick="toggleToolbarDropdown('diagnostics-dropdown-menu')"><span data-icon-pair="stethoscope"></span></button>
           <div id="diagnostics-dropdown-menu" class="toolbar-dropdown-menu">
-            <button id="orphan-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrphanMode()">Orphans</button>
-            <button id="order-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrderMode()">Order</button>
+            <div class="view-segment view-segment-menu">
+              <button id="orphan-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrphanMode()">Orphans</button>
+              <button id="order-btn" class="ctx-item toolbar-dropdown-item-btn" onclick="closeToolbarDropdowns();toggleOrderMode()">Order</button>
+            </div>
           </div>
         </div>
-        <div class="view-segment">
+        <div id="view-switcher" class="view-segment">
           <button id="flat-btn" class="btn-secondary">Flat</button>
           <button id="filmstrip-btn" class="btn-secondary">Filmstrip</button>
           <button id="cluster-btn" class="btn-secondary" onclick="toggleClusterMode()">Cluster</button>

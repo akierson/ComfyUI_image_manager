@@ -21,6 +21,7 @@ function showToast(msg, isError = false) {
 }
 
 function sendToComfy(uuid, btn) {
+  const idleLabel = btn ? btn.textContent.trim() : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
   fetch(`/image-manager/api/send-to-comfy/${uuid}`, { method: 'POST' })
     .then(r => { if (!r.ok) throw new Error('fetch failed'); return r.json(); })
@@ -31,6 +32,6 @@ function sendToComfy(uuid, btn) {
       showToast('Could not load the workflow. Check that the image has one and try again', true);
     })
     .finally(() => {
-      if (btn) { btn.disabled = false; btn.textContent = 'Send to Comfy'; }
+      if (btn) { btn.disabled = false; btn.textContent = idleLabel || 'Send to Comfy'; }
     });
 }

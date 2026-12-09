@@ -13,7 +13,6 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const svg = (size, body) => '<svg class="icon" xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size +
   '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
   ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
-const CHECK = svg(14, '<path d="M20 6 9 17l-5-5"/>');
 const CHEVRON = svg(14, '<path d="m6 9 6 6 6-6"/>');
 const ARROW_UP = svg(14, '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>');
 const DOWNLOAD = svg(16, '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>');
@@ -24,7 +23,7 @@ const pair = (name, body) => '<span data-icon="' + name + '">' + body + '</span>
 // Loads one app script against a fake DOM and fake fetch.
 function load(file, { json = [], extra = {} } = {}) {
   const els = {};
-  const el = () => ({ innerHTML: '', textContent: '', style: {}, classList: { add() {}, remove() {} } });
+  const el = () => ({ innerHTML: '', textContent: '', style: {}, attrs: {}, classList: { add() {}, remove() {} }, setAttribute(k, v) { this.attrs[k] = v; } });
   const noop = () => {};
   const ctx = {
     ...icons,
@@ -43,7 +42,7 @@ function load(file, { json = [], extra = {} } = {}) {
   return { ctx, els };
 }
 
-describe('view buttons render as before', () => {
+describe('view buttons mark the active view', () => {
   for (const [file, enter, id, label] of [
     ['views.js', 'enterFlatMode', 'flat-btn', 'Flat'],
     ['views.js', 'enterFilmstripMode', 'filmstrip-btn', 'Filmstrip'],
@@ -61,7 +60,8 @@ describe('view buttons render as before', () => {
         },
       });
       await ctx[enter]();
-      assert.equal(els[id].innerHTML, label + ' ' + CHECK);
+      assert.equal(els[id].attrs['aria-pressed'], 'true');
+      assert.equal(els[id].textContent, label);
     });
   }
 });
@@ -94,8 +94,8 @@ describe('other converted markup renders as before', () => {
 });
 
 describe('helpers', () => {
-  it('setViewLabel writes plain text when inactive', () => {
-    const btn = { innerHTML: '', textContent: '' };
+  it('setViewLabel restores the plain label', () => {
+    const btn = { innerHTML: '', textContent: '', setAttribute() {} };
     icons.setViewLabel(btn, 'Flat', false);
     assert.equal(btn.textContent, 'Flat');
     assert.equal(btn.innerHTML, '');

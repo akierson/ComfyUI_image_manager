@@ -14,7 +14,7 @@ function _registerView(view) {
     btn.id = view.id + '-btn';
     btn.className = 'btn-secondary';
     setViewLabel(btn, view.label, false);
-    document.querySelector('.view-segment').appendChild(btn);
+    document.getElementById('view-switcher').appendChild(btn);
   }
   btn.onclick = view.toggle;
 }
