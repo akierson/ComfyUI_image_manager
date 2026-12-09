@@ -35,10 +35,11 @@
   // The size of an icon that sits beside text.
   var ICON_SIZE_SM = 14;
 
-  // View-button label, followed by a check icon when the view is active.
+  // View-button state is carried by aria-pressed; the label is the same in both states and is
+  // rewritten only to fill a new button or replace a progress text.
   function setViewLabel(btn, label, active) {
-    if (active) btn.innerHTML = label + ' ' + icon(ICON_NAMES.check, { size: ICON_SIZE_SM });
-    else btn.textContent = label;
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.setAttribute('aria-pressed', String(active));
   }
 
   // Dropdown trigger markup: a main icon followed by a small trailing chevron.

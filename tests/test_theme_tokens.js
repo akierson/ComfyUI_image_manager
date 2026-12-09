@@ -188,7 +188,8 @@ describe('font and shadow tokens', () => {
 
   it('no component box-shadow is a literal drop shadow', () => {
     const offenders = declarations(cssOutsideTokens, 'box-shadow')
-      .filter(d => !/^var\(--im-shadow-/.test(d.value) && !/^0 0 0 /.test(d.value));
+      // Zero-offset, zero-blur rings (inset or not) are border cues, not drop shadows.
+      .filter(d => !/^var\(--im-shadow-/.test(d.value) && !/^(inset )?0 0 0 /.test(d.value));
     assert.deepEqual(offenders, []);
   });
 });

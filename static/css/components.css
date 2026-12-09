@@ -160,6 +160,8 @@ input[type=range]::-moz-range-thumb {
 .btn:disabled, .btn-secondary:disabled, .btn-text:disabled, .btn-danger:disabled { opacity: 0.5; cursor: default; }
 .btn-sm { font-size: var(--im-font-size-xs); padding: var(--im-space-0-5) var(--im-space-2); }
 .btn-flex { flex: 1; }
+.card-actions { display: flex; flex-wrap: nowrap; align-items: stretch; gap: var(--im-space-2); margin-top: var(--im-space-1); }
+.card-actions .btn-flex { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toolbar-select {
   background: var(--im-bg-input);
   border: 1px solid var(--im-input-border);
@@ -191,6 +193,7 @@ select, .toolbar-select, .toolbar-input, #import-drawer-path, #move-folder-input
   border-right: 1px solid var(--im-border);
 }
 .view-segment .btn-secondary:last-child { border-right: none; }
+.view-segment-menu { display: flex; flex-direction: column; border: none; border-radius: 0; }
 
 .toolbar-dropdown { position: relative; display: inline-block; }
 .toolbar-dropdown-menu {
@@ -218,6 +221,7 @@ select, .toolbar-select, .toolbar-input, #import-drawer-path, #move-folder-input
 #order-btn { --im-mode-hue: var(--im-mode-order); }
 #orphan-btn { --im-mode-hue: var(--im-mode-orphan); }
 :is(#cluster-btn, #filmstrip-btn, #flat-btn, #order-btn, #orphan-btn).active { background: color-mix(in srgb, var(--im-mode-hue) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-hue) 45%, var(--im-text)); border: 1px solid var(--im-mode-hue); }
+.view-segment .active, .view-segment .active:hover { background: color-mix(in srgb, var(--im-accent) 18%, var(--im-bg)); color: var(--im-accent); box-shadow: inset 0 0 0 2px var(--im-accent); }
 .order-violation-card {
   background: var(--im-bg-card); border: 1px solid var(--im-border); border-radius: var(--im-radius-md);
   padding: var(--im-space-4); margin-bottom: var(--im-space-4); max-width: 560px;

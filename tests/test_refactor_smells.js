@@ -10,11 +10,12 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 describe('setViewLabel', () => {
   const { setViewLabel, ICON_NAMES } = require('../static/js/icons.js');
-  it('writes the label followed by a 14px icon', () => {
-    const btn = { innerHTML: '' };
+  it('marks the active view without adding an icon', () => {
+    const attrs = {};
+    const btn = { textContent: 'Flat', setAttribute: (k, v) => { attrs[k] = v; } };
     setViewLabel(btn, 'Flat', true);
-    assert.match(btn.innerHTML, /^Flat <svg/);
-    assert.match(btn.innerHTML, /width="14"/);
+    assert.equal(attrs['aria-pressed'], 'true');
+    assert.equal(btn.innerHTML, undefined);
   });
   it('ICON_NAMES is frozen', () => {
     assert.ok(Object.isFrozen(ICON_NAMES));
