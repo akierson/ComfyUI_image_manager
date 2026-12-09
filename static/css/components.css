@@ -154,6 +154,8 @@ h1 { font-size: var(--im-font-size-base); margin-bottom: var(--im-space-6); colo
 .btn:disabled, .btn-secondary:disabled, .btn-text:disabled, .btn-danger:disabled { opacity: 0.5; cursor: default; }
 .btn-sm { font-size: var(--im-font-size-xs); padding: var(--im-space-0-5) var(--im-space-2); }
 .btn-flex { flex: 1; }
+.card-actions { display: flex; flex-wrap: nowrap; align-items: stretch; gap: var(--im-space-2); margin-top: var(--im-space-1); }
+.card-actions .btn-flex { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toolbar-select {
   background: var(--im-bg-input);
   border: 1px solid var(--im-input-border);

@@ -69,8 +69,8 @@ async function renderFlat() {
           <div class="orphan-card-info">
             <div class="card-name">${stem}</div>
             <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted)">${img.root_name}</div>
-            <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
-              <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="btn-secondary btn-sm btn-flex">Send to Comfy</button>
+            <div class="card-actions">
+              <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)" class="btn-secondary btn-sm btn-flex" title="Send to Comfy">Send</button>
               <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')" class="btn-text btn-sm btn-flex">Lineage</button>
             </div>
           </div>
@@ -85,11 +85,9 @@ async function renderFlat() {
         <div class="card-body">
           <div class="card-name">${stem}</div>
           <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted);margin-bottom:2px">${img.root_name}</div>
-          <div style="display:flex;gap:var(--im-space-2);margin-top:4px;">
+          <div class="card-actions">
             <button onclick="event.stopPropagation();sendToComfy('${img.uuid}',this)"
-              class="btn-secondary btn-sm btn-flex">
-              Send to Comfy
-            </button>
+              class="btn-secondary btn-sm btn-flex" title="Send to Comfy">Send</button>
             <button onclick="event.stopPropagation();openTree('${img.root_uuid}','${img.root_name}','${img.uuid}')"
               class="btn-text btn-sm btn-flex">
               Lineage
