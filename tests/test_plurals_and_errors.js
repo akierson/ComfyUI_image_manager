@@ -108,9 +108,9 @@ describe('counts use the helper', () => {
   });
 });
 
-// Argument text of every showToast(...) call, skipping the declaration.
-function toastCalls(src) {
-  return [...src.matchAll(/(?<!function )\bshowToast\(/g)].map(m => {
+// Argument text of every call to the named toast function, skipping the declaration.
+function toastCalls(src, name) {
+  return [...src.matchAll(new RegExp(`(?<!function )\\b${name}\\(`, 'g'))].map(m => {
     const start = m.index + m[0].length;
     let depth = 1, i = start;
     for (; depth > 0 && i < src.length; i++) {
@@ -122,14 +122,21 @@ function toastCalls(src) {
 }
 
 describe('error toasts', () => {
-  // showToast styles any truthy second argument as an error; 'success' call sites are not errors.
-  const errors = jsFiles.flatMap(f => toastCalls(read('static', 'js', f))
-    .map(args => args.match(/^([\s\S]*),\s*(?:true|'error'|'warn')$/))
+  // Both functions style a truthy second argument as an error; 'success' call sites are not errors.
+  // _showTreeToast takes a third argument (the undo callback) after the flag.
+  const ERROR_ARGS = {
+    showToast: /^([\s\S]*),\s*(?:true|'error'|'warn')$/,
+    _showTreeToast: /^([\s\S]*),\s*true,\s*\w+$/,
+  };
+  const errorsFrom = name => jsFiles.flatMap(f => toastCalls(read('static', 'js', f), name)
+    .map(args => args.match(ERROR_ARGS[name]))
     .filter(Boolean)
     .map(m => ({ file: f, message: m[1] })));
+  const errors = Object.keys(ERROR_ARGS).flatMap(errorsFrom);
 
   it('finds the call sites', () => {
-    assert.ok(errors.length >= 10, `only ${errors.length} error toasts found`);
+    assert.ok(errorsFrom('showToast').length >= 10, 'showToast error calls not found');
+    assert.ok(errorsFrom('_showTreeToast').length >= 3, '_showTreeToast error calls not found');
   });
 
   it('are one literal line: what failed, then what to do', () => {

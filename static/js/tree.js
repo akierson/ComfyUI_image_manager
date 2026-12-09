@@ -468,8 +468,7 @@ async function _commitParentDrop(childUuid, parentUuid, origParentUuid) {
       body: JSON.stringify({ child_uuid: childUuid, parent_uuid: parentUuid })
     });
     if (!resp.ok) {
-      const err = await resp.json().catch(() => ({}));
-      _showTreeToast(`reassign error: ${err.error || resp.statusText}`, true, null);
+      _showTreeToast('Could not reassign the parent. Choose a different parent and try again', true, null);
       return;
     }
     const data = await fetch(`/image-manager/api/tree/${_currentTreeRootUuid}`).then(r => r.json());
@@ -486,8 +485,8 @@ async function _commitParentDrop(childUuid, parentUuid, origParentUuid) {
       renderSVGTree(d2, _currentTreeEntryUuid);
     };
     _showTreeToast('Parent reassigned', false, undoFn);
-  } catch (err) {
-    _showTreeToast(`error: ${err.message}`, true, null);
+  } catch {
+    _showTreeToast('Could not reassign the parent. Reload the page and try again', true, null);
   }
 }
 
@@ -507,8 +506,8 @@ function _confirmChildDrop(childUuids, targetUuid) {
       const data = await fetch(`/image-manager/api/tree/${_currentTreeRootUuid}`).then(r => r.json());
       renderSVGTree(data, _currentTreeEntryUuid);
       _showTreeToast(`Moved ${childUuids.length} child${childUuids.length !== 1 ? 'ren' : ''}`, false, null);
-    } catch (err) {
-      _showTreeToast(`error: ${err.message}`, true, null);
+    } catch {
+      _showTreeToast('Could not move the child images. Reload the page and try again', true, null);
     }
   };
   _treeConfirmNo = () => { confirm.style.display = 'none'; };
