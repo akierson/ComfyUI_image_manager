@@ -19,6 +19,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ### Added
+- Design-language dialog and drawer consistency (design-language-dialogs-and-drawers-merge-fix, c88b2f2, 2026-12-08)
 - Design-language copy sweep (sentence case and real plurals) (design-language-copy-sweep, c6b91b3, 2026-12-08)
 - Move sidebar toggle to the left (move-sidebar-toggle-to-left, 843701d, 2026-12-03)
 - Lineage view zoom to fit (lineage-view-zoom-to-fit, 6b5f1dc, 2026-12-03)
