@@ -135,10 +135,10 @@ describe('unlink from the tree', () => {
   it('does not reopen the tree when the request fails', async () => {
     const { fns, calls } = makeEnv({
       treeNodeMap: nodes(), ctxUuid: 'kid',
-      fetchResponse: { ok: false, headers: { get: () => 'text/plain' }, text: async () => 'nope' },
+      fetchResponse: { ok: false },
     });
     await fns._ctxUnlinkParent();
     assert.equal(calls.openTree.length, 0);
-    assert.deepEqual(calls.toasts[0], ['nope', true]);
+    assert.deepEqual(calls.toasts[0], ['Could not unlink the parent. Reload the page and try again', true]);
   });
 });

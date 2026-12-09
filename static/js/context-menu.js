@@ -290,12 +290,10 @@ async function revealInFileManager(uuid) {
   try {
     const resp = await fetch(`/image-manager/api/reveal/${uuid}`, { method: 'POST' });
     if (!resp.ok) {
-      let msg = '';
-      try { msg = (await resp.json()).message; } catch (_) {}
-      showToast(msg || 'Could not open the file manager', true);
+      showToast('Could not open the file manager. Check that one is installed and try again', true);
     }
   } catch (_) {
-    showToast('Could not open the file manager', true);
+    showToast('Could not open the file manager. Check that one is installed and try again', true);
   }
 }
 
@@ -346,10 +344,7 @@ async function _ctxUnlinkParent() {
       body: JSON.stringify({child_uuid: uuid}),
     });
     if (!resp.ok) {
-      const msg = resp.headers.get('content-type')?.includes('json')
-        ? (await resp.json()).message || 'Unlink failed'
-        : await resp.text();
-      showToast(msg || 'Unlink failed', true);
+      showToast('Could not unlink the parent. Reload the page and try again', true);
       return;
     }
     showToast('Unlinked', false);
@@ -357,7 +352,7 @@ async function _ctxUnlinkParent() {
     _dispatchView();
     if (inTree) await _refreshTreeAfterUnlink(uuid, nodeName);
   } catch (e) {
-    showToast('Unlink failed', true);
+    showToast('Could not unlink the parent. Reload the page and try again', true);
   }
 }
 
@@ -369,10 +364,7 @@ async function _ctxUnfork() {
       method: 'POST',
     });
     if (!resp.ok) {
-      const msg = resp.headers.get('content-type')?.includes('json')
-        ? (await resp.json()).message || 'Unfork failed'
-        : await resp.text();
-      showToast(msg || 'Unfork failed', true);
+      showToast('Could not rejoin the chain. Reload the page and try again', true);
       return;
     }
     const data = await resp.json();
@@ -380,7 +372,7 @@ async function _ctxUnfork() {
     loadSidebar();
     _dispatchView();
   } catch (e) {
-    showToast('Unfork failed', true);
+    showToast('Could not rejoin the chain. Reload the page and try again', true);
   }
 }
 
@@ -389,16 +381,16 @@ async function _deleteSelected() {
   if (uuids.length === 0) return;
   const n = uuids.length;
   _hideContextMenu();
-  if (!confirm(`Delete ${n} image${n !== 1 ? 's' : ''}? This cannot be undone.`)) return;
+  if (!confirm(`Delete ${plural(n, 'image')}? This cannot be undone.`)) return;
   const resp = await fetch('/image-manager/api/delete-images', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({uuids}),
   });
-  if (!resp.ok) { showToast('Delete failed', true); return; }
+  if (!resp.ok) { showToast('Could not delete the images. Reload the page and try again', true); return; }
   const data = await resp.json();
   clearSelection();
-  showToast(`Deleted ${data.deleted} image${data.deleted !== 1 ? 's' : ''}`, false);
+  showToast(`Deleted ${plural(data.deleted, 'image')}`, false);
   await loadSidebar();
   _dispatchView();
 }
@@ -500,7 +492,7 @@ function _moveRequests(target) {
 
 async function confirmMove() {
   const target = document.getElementById('move-folder-input').value.trim();
-  if (!target) { showToast('Enter a folder name', 'error'); return; }
+  if (!target) { showToast('No folder name. Enter one to move the images', 'error'); return; }
   let movedTotal = 0;
   for (const req of _moveRequests(target)) {
     const resp = await fetch(req.url, {
@@ -508,13 +500,13 @@ async function confirmMove() {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(req.body),
     });
-    if (!resp.ok) { showToast('Move failed', 'error'); return; }
+    if (!resp.ok) { showToast('Could not move the images. Check the folder name and try again', 'error'); return; }
     movedTotal += (await resp.json()).moved;
   }
   const result = {moved: movedTotal};
   closeMoveDialog();
   clearSelection();
-  if (result.moved === 0) { showToast('Nothing moved', 'warn'); return; }
+  if (result.moved === 0) { showToast('Nothing moved. Choose a different folder', 'warn'); return; }
   showToast(`Moved to "${target}"`, 'success');
   await loadSidebar();
   _dispatchView();
