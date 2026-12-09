@@ -1,3 +1,7 @@
+/* Theme tokens. Every theme block declares its colour groups in this order:
+   bg, text, border, input, accent (status and other tokens follow).
+   A token that mirrors another is derived with var() in one place, not repeated per block:
+   input bg and text in the default block, preset borders in the shared preset rule. */
 :root,
 :root[data-theme="dark"] {
   /* Backgrounds */
@@ -24,8 +28,8 @@
   --im-btn-text: #ddd;
 
   /* Inputs */
-  --im-input-bg:     #2d2d2d;
-  --im-input-text:   #e0e0e0;
+  --im-input-bg:     var(--im-bg-input);
+  --im-input-text:   var(--im-text);
   --im-input-border: #6b6b6b;
 
   /* Accent (LoRA Manager: oklch hue 256) and selection state */
@@ -114,8 +118,6 @@
   --im-border-faint:#e0e0e0;
   --im-btn-bg:      #ddd;
   --im-btn-text:    #333;
-  --im-input-bg:    #ffffff;
-  --im-input-text:  #333333;
   --im-input-border:#8a8a8a;
 
   --im-accent:      oklch(68% 0.28 256);
@@ -148,6 +150,13 @@
   --im-badge-text: #ffffff;
 }
 
+/* Under any preset the sub border and input border follow --im-border.
+   Must follow the default blocks, which give them their own values. */
+:root[data-theme-preset] {
+  --im-border-sub: var(--im-border);
+  --im-input-border: var(--im-border);
+}
+
 /* Preset palettes: values from the LoRA Manager (static/css/tokens/colors.css) presets.
    Must follow the default blocks so equal-specificity light overrides win. */
 :root[data-theme-preset="nord"] {
@@ -159,10 +168,6 @@
   --im-text: oklch(22% 0.03 260);
   --im-text-muted: oklch(48% 0.03 260);
   --im-border: oklch(82% 0.03 240);
-  --im-border-sub: oklch(82% 0.03 240);
-  --im-input-bg: oklch(97% 0.01 240);
-  --im-input-text: oklch(22% 0.03 260);
-  --im-input-border: oklch(82% 0.03 240);
   --im-accent: oklch(62% 0.18 213);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
@@ -179,10 +184,6 @@
   --im-text: oklch(87% 0.02 240);
   --im-text-muted: oklch(68% 0.02 240);
   --im-border: oklch(38% 0.03 260);
-  --im-border-sub: oklch(38% 0.03 260);
-  --im-input-bg: oklch(26% 0.03 260);
-  --im-input-text: oklch(87% 0.02 240);
-  --im-input-border: oklch(38% 0.03 260);
   --im-accent: oklch(68% 0.18 213);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
@@ -199,10 +200,6 @@
   --im-text: oklch(22% 0.03 260);
   --im-text-muted: oklch(48% 0.03 260);
   --im-border: oklch(80% 0.03 255);
-  --im-border-sub: oklch(80% 0.03 255);
-  --im-input-bg: oklch(97% 0.01 255);
-  --im-input-text: oklch(22% 0.03 260);
-  --im-input-border: oklch(80% 0.03 255);
   --im-accent: oklch(52% 0.15 300);
   --im-on-accent: #ffffff;
   --im-danger: #c0392b;
@@ -219,10 +216,6 @@
   --im-text: oklch(88% 0.02 255);
   --im-text-muted: oklch(68% 0.02 255);
   --im-border: oklch(36% 0.03 260);
-  --im-border-sub: oklch(36% 0.03 260);
-  --im-input-bg: oklch(24% 0.03 260);
-  --im-input-text: oklch(88% 0.02 255);
-  --im-input-border: oklch(36% 0.03 260);
   --im-accent: oklch(68% 0.14 300);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
@@ -239,10 +232,6 @@
   --im-text: oklch(22% 0.04 290);
   --im-text-muted: oklch(48% 0.04 290);
   --im-border: oklch(80% 0.04 290);
-  --im-border-sub: oklch(80% 0.04 290);
-  --im-input-bg: oklch(97% 0.01 290);
-  --im-input-text: oklch(22% 0.04 290);
-  --im-input-border: oklch(80% 0.04 290);
   --im-accent: oklch(68% 0.24 265);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
@@ -259,10 +248,6 @@
   --im-text: oklch(90% 0.02 290);
   --im-text-muted: oklch(70% 0.03 290);
   --im-border: oklch(36% 0.04 290);
-  --im-border-sub: oklch(36% 0.04 290);
-  --im-input-bg: oklch(24% 0.04 290);
-  --im-input-text: oklch(90% 0.02 290);
-  --im-input-border: oklch(36% 0.04 290);
   --im-accent: oklch(72% 0.24 265);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
@@ -279,10 +264,6 @@
   --im-text: oklch(20% 0.02 100);
   --im-text-muted: oklch(45% 0.02 100);
   --im-border: oklch(80% 0.02 80);
-  --im-border-sub: oklch(80% 0.02 80);
-  --im-input-bg: oklch(97% 0.008 80);
-  --im-input-text: oklch(20% 0.02 100);
-  --im-input-border: oklch(80% 0.02 80);
   --im-accent: oklch(72% 0.24 190);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
@@ -299,10 +280,6 @@
   --im-text: oklch(90% 0.02 80);
   --im-text-muted: oklch(70% 0.02 80);
   --im-border: oklch(36% 0.02 100);
-  --im-border-sub: oklch(36% 0.02 100);
-  --im-input-bg: oklch(24% 0.02 100);
-  --im-input-text: oklch(90% 0.02 80);
-  --im-input-border: oklch(36% 0.02 100);
   --im-accent: oklch(72% 0.24 190);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
@@ -319,10 +296,6 @@
   --im-text: oklch(30% 0.06 200);
   --im-text-muted: oklch(50% 0.04 200);
   --im-border: oklch(78% 0.04 85);
-  --im-border-sub: oklch(78% 0.04 85);
-  --im-input-bg: oklch(96% 0.025 85);
-  --im-input-text: oklch(30% 0.06 200);
-  --im-input-border: oklch(78% 0.04 85);
   --im-accent: oklch(55% 0.18 175);
   --im-on-accent: #111111;
   --im-danger: #c0392b;
@@ -339,10 +312,6 @@
   --im-text: oklch(72% 0.03 85);
   --im-text-muted: oklch(63% 0.03 85); /* adjusted from LoRA Manager 62%: 4.41:1 -> >=4.5:1 on --im-bg-card */
   --im-border: oklch(36% 0.04 200);
-  --im-border-sub: oklch(36% 0.04 200);
-  --im-input-bg: oklch(24% 0.05 200);
-  --im-input-text: oklch(72% 0.03 85);
-  --im-input-border: oklch(36% 0.04 200);
   --im-accent: oklch(60% 0.18 175);
   --im-on-accent: #111111;
   --im-danger: #e06c75;
