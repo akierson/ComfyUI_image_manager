@@ -76,7 +76,7 @@ async function renderFlat() {
     // shown large, side-by-side with the orphan image.
     if (_orphanMode && img.orphan) {
       return `
-        <div class="card orphan-card" data-uuid="${img.uuid}" style="${borderStyle}">
+        <div class="card orphan-card" tabindex="0" data-uuid="${img.uuid}" style="${borderStyle}">
           <img class="orphan-card-img" data-im-uuid="${img.uuid}" loading="lazy" alt="${stem}">
           <div class="orphan-card-info">
             <div class="card-name">${stem}</div>
@@ -88,7 +88,7 @@ async function renderFlat() {
         </div>`;
     }
     return `
-      <div class="card" data-uuid="${img.uuid}" style="${borderStyle}">
+      <div class="card" tabindex="0" data-uuid="${img.uuid}" style="${borderStyle}">
         <div style="position:relative">
           <img data-im-uuid="${img.uuid}" loading="lazy" alt="${stem}">
           ${genBadge}
@@ -330,7 +330,7 @@ async function enterClusterMode() {
           const shortName = item.filename ? item.filename.split('/').pop().replace(/\.[^.]+$/, '') : item.uuid.slice(0, 8);
           _cardData[item.uuid] = {lbUuid: item.uuid, name: rootName, lbRoot: item.root_uuid, chainRoot: item.root_uuid, hasParent: !!item.parent_uuid};
           return `
-            <div class="card" data-uuid="${item.uuid}" style="${borderStyle}">
+            <div class="card" tabindex="0" data-uuid="${item.uuid}" style="${borderStyle}">
               ${badge}
               <img data-im-uuid="${item.uuid}" loading="lazy" alt="${escHtml(rootName)}">
               <div class="card-body">

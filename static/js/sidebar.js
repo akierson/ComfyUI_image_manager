@@ -424,7 +424,7 @@ async function load() {
         _cardData[img.uuid] = {lbUuid: img.latest_uuid, name: img.root_name, lbRoot: img.uuid, chainRoot: img.uuid, gridChain: true, hasParent: !!img.parent_uuid};
     const hereLabel = _chainHereLabel(img, _activeFilter);
     return `
-            <div class="card" data-uuid="${img.uuid}">
+            <div class="card" tabindex="0" data-uuid="${img.uuid}">
               <img data-im-uuid="${img.latest_uuid}" loading="lazy" alt="${escHtml(img.root_name)}">
               <div class="card-body">
                 <div class="card-name">${img.root_name}</div>
