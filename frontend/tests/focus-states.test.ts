@@ -67,6 +67,19 @@ describe('button variant hover and disabled states', () => {
     for (const variant of ['primary', 'secondary', 'danger']) {
       expect(cssVar(css, `button-${variant}-focus-ring-color`), variant).toBe('var(--im-focus-ring)')
     }
+    // A disabled button keeps its variant's base colours (dimmed by the opacity token), so every
+    // colour of all four variants must be an --im-* token, with no literal colour anywhere.
+    for (const variant of ['primary', 'secondary', 'danger']) {
+      for (const prop of ['background', 'border-color', 'color']) {
+        expect(cssVar(css, `button-${variant}-${prop}`), `${variant} ${prop}`).toMatch(/^var\(--im-/)
+      }
+    }
+    for (const variant of ['primary', 'secondary']) {
+      expect(cssVar(css, `button-text-${variant}-color`), `text ${variant}`).toMatch(/^var\(--im-/)
+    }
+    const buttonVars = Array.from(css.matchAll(/--p-button-[a-z-]*(?:background|color):\s*([^;]+);/g)).map((m) => m[1].trim())
+    expect(buttonVars.length).toBeGreaterThan(0)
+    for (const v of buttonVars) expect(v).toMatch(/^var\(--im-/)
     expect(css).not.toMatch(/\.p-button:disabled[^{]*\{[^}]*(#[0-9a-f]{3,8}|rgb)/i)
     w.unmount()
   })
