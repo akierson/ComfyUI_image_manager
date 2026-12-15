@@ -20,6 +20,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ### Added
+- Design-language visible focus and interaction states (design-language-focus-and-states, 5b12e6a, 2026-12-15)
 - Design-language view-mode toggle and card action layout (design-language-view-mode-and-card-actions-merge-fix, 4f62699, 2026-12-09)
 - Design-language dialog and drawer consistency (design-language-dialogs-and-drawers-merge-fix, c88b2f2, 2026-12-08)
 - Design-language copy sweep (sentence case and real plurals) (design-language-copy-sweep, c6b91b3, 2026-12-08)
