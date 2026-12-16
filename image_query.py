@@ -22,11 +22,25 @@ def parse_search(q: str):
     return _TAG_TOKEN.sub("", q).strip(), tags
 
 
-def _local_date(col: str, offset_minutes: int) -> str:
+def sql_local_date(col: str, offset_minutes: int) -> str:
     """SQL expression for the local date of an ISO timestamp column."""
     if not offset_minutes:
         return f"date({col})"
     return f"date({col}, '{int(offset_minutes):+d} minutes')"
+
+
+def py_local_date(iso: str, offset_minutes: int) -> str:
+    """YYYY-MM-DD of a created_at string shifted by offset_minutes from UTC."""
+    if not offset_minutes:
+        return iso[:10]
+    from datetime import datetime, timedelta, timezone
+    try:
+        dt = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso[:10]
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return (dt.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%d")
 
 
 def build_filter(folder=None, date=None, tz_offset_minutes=0, tags=(), text=None,
@@ -53,7 +67,7 @@ def build_filter(folder=None, date=None, tz_offset_minutes=0, tags=(), text=None
             clauses.append(frag[len(" AND "):])
         params.extend(p)
     if date:
-        clauses.append(f"{_local_date('tip.latest', tz_offset_minutes)} = ?")
+        clauses.append(f"{sql_local_date('tip.latest', tz_offset_minutes)} = ?")
         params.append(date)
     for tag in tags or ():
         clauses.append(

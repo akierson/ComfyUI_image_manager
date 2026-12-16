@@ -116,3 +116,35 @@ def test_rows_prefix_excludes_sibling_with_shared_start():
 
 def test_rows_text_matches_loras():
     assert _uuids(_db(), text="lora1") == ["3"]
+
+
+def test_py_local_date_utc_and_offsets():
+    assert q.py_local_date("2026-01-01T23:30:00+00:00", 0) == "2026-01-01"
+    assert q.py_local_date("2026-01-01T23:30:00+00:00", 60) == "2026-01-02"
+    assert q.py_local_date("2026-01-01T00:30:00", -60) == "2025-12-31"
+    assert q.py_local_date("2026-01-01T10:00:00", 0) == "2026-01-01"
+    assert q.py_local_date("garbage-date", 60) == "garbage-da"
+
+
+def test_sql_local_date_forms():
+    assert q.sql_local_date("c", 0) == "date(c)"
+    assert q.sql_local_date("c", 90) == "date(c, '+90 minutes')"
+    assert q.sql_local_date("c", -60) == "date(c, '-60 minutes')"
+
+
+def _route_source(src, name):
+    start = src.index("    async def %s(" % name)
+    nxt = src.find("    @routes.", start)
+    return src[start:nxt]
+
+
+def test_filtered_routes_have_no_inline_filter_sql():
+    import inspect
+    import api
+    src = inspect.getsource(api)
+    for name in ("get_roots", "get_leaf_strips", "search_images", "cluster_images"):
+        body = _route_source(src, name)
+        assert "root_name_in_folder_sql" not in body, name
+        assert "_sql_local_date" not in body, name
+        assert "_py_local_date" not in body, name
+        assert "LIKE" not in body, name

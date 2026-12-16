@@ -78,27 +78,6 @@ def _tz_offset(request) -> int:
         return 0
 
 
-def _sql_local_date(col: str, offset_minutes: int) -> str:
-    """SQL expression for the local date of an ISO timestamp column."""
-    if not offset_minutes:
-        return f"date({col})"
-    return f"date({col}, '{offset_minutes:+d} minutes')"
-
-
-def _py_local_date(iso: str, offset_minutes: int) -> str:
-    """YYYY-MM-DD of a created_at string shifted by offset_minutes from UTC."""
-    if not offset_minutes:
-        return iso[:10]
-    from datetime import datetime, timedelta, timezone
-    try:
-        dt = datetime.fromisoformat(iso)
-    except ValueError:
-        return iso[:10]
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return (dt.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%d")
-
-
 def route_path_from_pattern(pattern: str) -> str:
     """Turn a resource's regex pattern back into an aiohttp route path (unescape literals, restore {name:regex})."""
     path = re.sub(r"\\(.)", r"\1", pattern)
@@ -180,7 +159,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                     f"WHERE {where} ORDER BY tip.latest DESC",
                     tag_params + params
                 )
-                folder_clause, folder_params = _lineage.root_name_in_folder_sql(folder, "root_name")
+                count_filter, count_params = _image_query.build_filter(folder=folder)
                 result = []
                 for r in rows:
                     chain_uuid = r["uuid"]
@@ -196,8 +175,8 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
                     )[0]
                     tip_stem = tip["filename"].split("/")[-1].rsplit(".", 1)[0] if tip["filename"] else None
                     folder_count = con.execute(
-                        f"SELECT COUNT(*) FROM images WHERE root_uuid = ?{folder_clause}",
-                        [chain_uuid] + folder_params,
+                        f"SELECT COUNT(*) FROM images i WHERE i.root_uuid = ? AND {count_filter}",
+                        [chain_uuid] + count_params,
                     ).fetchone()[0]
                     result.append({
                         "folder_count": folder_count,
@@ -232,7 +211,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
             with _db_connection(db_path) as con:
                 if date_filter:
                     params = []
-                    where = f"i.parent_uuid IS NULL AND {_sql_local_date('tip.latest', tz_offset)} = ?"
+                    where = f"i.parent_uuid IS NULL AND {_image_query.sql_local_date('tip.latest', tz_offset)} = ?"
                     params.append(date_filter)
                     name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
                     where += name_clause
@@ -321,7 +300,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
 
         result = []
         for leaf in leaves:
-            if date_filter and _py_local_date(leaf["created_at"], tz_offset) != date_filter:
+            if date_filter and _image_query.py_local_date(leaf["created_at"], tz_offset) != date_filter:
                 continue
             strip = [leaf]
             cur = by_uuid.get(leaf["parent_uuid"])
