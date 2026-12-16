@@ -40,6 +40,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Log a failed sidecar rollback in rename_folder (log-rename-folder-rollback-failure, 921c249, 2026-11-26)
 
 ### Fixed
+- Deduplicate API error mapping and split api.py routes (api-route-error-mapping-and-split, 2a808b8, 2026-12-16)
 - Fix settings drawer control consistency (fix-settings-drawer-control-consistency, 8ebe3ba, 2026-12-08)
 - Refactor lucide icons merge fix sidebar and settings smells (refactor-lucide-icons-merge-fix-sidebar-settings-smells, 40f3a8d, 2026-12-02)
 - Refactor lucide icons merge fix theme and api smells (refactor-lucide-icons-merge-fix-theme-api-smells, c413a34, 2026-12-02)
