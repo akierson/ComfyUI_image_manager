@@ -49,12 +49,13 @@ def test_png_without_workflow_raises(tmp_path):
 
 def test_route_handlers_contain_no_pil_or_json_loads(tmp_path):
     import api
-    src = inspect.getsource(api.build_app)
+    from routes import comfy
+    src = inspect.getsource(comfy)
     start = src.index("async def get_workflow")
-    end = src.index('@routes.post("/image-manager/api/import")')
+    end = src.index("@routes.post(\"/image-manager/api/send-to-comfy")
     get_wf = src[start:end]
     start = src.index("async def send_to_comfy")
-    end = src.index('@routes.post("/image-manager/api/rebuild")')
+    end = len(src)
     send = src[start:end]
     for body in (get_wf, send):
         assert "PilImage" not in body
