@@ -8,6 +8,7 @@ from aiohttp import web
 
 try:
     from . import lineage as _lineage
+    from . import image_query as _image_query
     from . import workflow_parser as _workflow_parser
     from . import embeddings as _embeddings
     from . import tags as _tags
@@ -17,6 +18,7 @@ except ImportError:
     import tags as _tags
     import file_manager as _file_manager
     import lineage as _lineage
+    import image_query as _image_query
     import workflow_parser as _workflow_parser
     import embeddings as _embeddings
     from workflow_export import build_send_workflow, NoWorkflowMetadata
@@ -161,17 +163,10 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         tag_filter = query_params(request).get("tag")
 
         def _read():
-            where = "i.parent_uuid IS NULL"
-            params = []
-            if date_filter:
-                where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
-                params.append(date_filter)
             # A chain card matches when ANY image of the chain is in the folder.
-            name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "m.root_name")
-            if name_clause:
-                where += (" AND EXISTS (SELECT 1 FROM images m WHERE m.root_uuid = i.uuid"
-                          + name_clause + ")")
-                params.extend(name_params)
+            filter_sql, params = _image_query.build_filter(
+                folder=folder, date=date_filter, tz_offset_minutes=tz_offset, chain_folder=True)
+            where = f"i.parent_uuid IS NULL AND {filter_sql}"
             tag_join = "JOIN image_tags t ON t.image_uuid = i.uuid AND t.tag = ?" if tag_filter else ""
             with _db_connection(db_path) as con:
                 tag_params = [tag_filter] if tag_filter else []
@@ -721,14 +716,8 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         k_scale = max(0.1, min(10.0, float(query_params(request).get("k_scale", "1.0"))))
         with _db_connection(db_path) as con:
             if date_filter or folder.active:
-                where = "1=1"
-                params = []
-                if date_filter:
-                    where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
-                    params.append(date_filter)
-                name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
-                where += name_clause
-                params.extend(name_params)
+                where, params = _image_query.build_filter(
+                    folder=folder, date=date_filter, tz_offset_minutes=tz_offset)
                 rows = con.execute(
                     f"SELECT i.uuid, i.abs_path, i.embedding, i.embedding_backend, "
                     f"       i.root_uuid, i.parent_uuid, i.filename, i.created_at "
@@ -1108,28 +1097,12 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         if not q:
             return web.json_response([])
 
-        tags = re.findall(r"#(\S+)", q)
-        free_text = re.sub(r"#(\S+)", "", q).strip()
+        free_text, tags = _image_query.parse_search(q)
 
         if not free_text and not tags:
             return web.json_response([])
 
-        clauses = []
-        params = []
-        if free_text:
-            pattern = f"%{free_text}%"
-            clauses.append("(i.root_name LIKE ? OR i.filename LIKE ? OR i.positive_prompt LIKE ? OR i.loras LIKE ?)")
-            params.extend([pattern, pattern, pattern, pattern])
-        for tag in tags:
-            clauses.append(
-                "EXISTS (SELECT 1 FROM image_tags t WHERE t.image_uuid = i.uuid AND t.tag LIKE ?)"
-            )
-            params.append(f"%{tag.lower()}%")
-        where = " AND ".join(clauses)
-        name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
-        if name_clause:
-            where += name_clause
-            params.extend(name_params)
+        where, params = _image_query.build_filter(folder=folder, tags=tags, text=free_text)
 
         def _read():
             with _db_connection(db_path) as con:
