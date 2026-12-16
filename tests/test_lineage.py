@@ -1580,9 +1580,9 @@ class TestApiFolderMembershipSource:
     src = (Path(__file__).parent.parent / "api.py").read_text()
 
     def test_no_inline_comparison_or_sql_fragment(self):
-        # The only SQL test of root_name left is free-text search, not membership.
+        # Free-text search moved to image_query.py; no root_name SQL is left inline.
         sql = re.findall(r"[\w.]*root_name\s*(?:=|!=|<>|LIKE\b|IN\b)\s*[?('{].*", self.src)
-        assert [s.split(" OR ")[0] for s in sql] == ["i.root_name LIKE ?"]
+        assert sql == []
         assert not re.search(r"\{col\}\s*(=|LIKE)", self.src)
         assert not re.search(r"startswith\([^)\n]*\"/\"", self.src)
         assert not re.search(r"root_name[\"\]]*\s*(==|!=)", self.src)
@@ -1595,4 +1595,7 @@ class TestApiFolderMembershipSource:
         assert self.src.count("_lineage.FolderFilter(") == 2  # request helper, exact-only clusters
         assert len(re.findall(r"= _folder_filter\(request\)", self.src)) == 4
         assert len(re.findall(r"_lineage\.root_name_in_folder\(\w+\[\"root_name\"\], folder\)", self.src)) == 2
-        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.src)) == 6
+        # get_all_images keeps its two branches until Phase 2; the rest live in image_query.py
+        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.src)) == 2
+        iq = (Path(__file__).parent.parent / "image_query.py").read_text()
+        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", iq)) == 2
