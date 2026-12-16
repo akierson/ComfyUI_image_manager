@@ -84,7 +84,7 @@ def test_tags_persist_after_scan_and_import_rebuilds_images(tmp_path, db_path):
 
 
 def test_api_has_no_direct_image_tags_sql_outside_filters():
-    src = (Path(__file__).parent.parent / "api.py").read_text().splitlines()
+    src = "\n".join(p.read_text() for p in [Path(__file__).parent.parent / "api.py", *sorted((Path(__file__).parent.parent / "routes").glob("*.py"))]).splitlines()
     offenders = [
         line for line in src
         if "image_tags" in line

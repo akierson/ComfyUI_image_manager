@@ -1577,7 +1577,7 @@ class TestRootNameInFolderSql:
 class TestApiFolderMembershipSource:
     """api.py leaves every folder-membership rule to lineage.py."""
 
-    src = (Path(__file__).parent.parent / "api.py").read_text()
+    src = "\n".join(p.read_text() for p in [Path(__file__).parent.parent / "api.py", *sorted((Path(__file__).parent.parent / "routes").glob("*.py"))])
 
     def test_no_inline_comparison_or_sql_fragment(self):
         # The only SQL test of root_name left is free-text search, not membership.
