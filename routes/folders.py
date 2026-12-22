@@ -4,14 +4,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-try:
-    from .. import lineage as _lineage
-    from ._common import lineage_call, query_params
-except ImportError:
-    import lineage as _lineage
-    from routes._common import lineage_call, query_params
-
-_db_connection = _lineage._db_connection
+from ._common import ErrorMap, _db_connection, _lineage, lineage_call, query_params
 
 
 def register(routes, ctx):
@@ -74,7 +67,7 @@ def register(routes, ctx):
             raise web.HTTPBadRequest(reason="name must not be empty")
         result = await lineage_call(
             _lineage.rename_folder, old_name, new_name, db_path, managed_root,
-            merge=merge, conflict_marker="already exists",
+            merge=merge, errors=ErrorMap(conflict_marker="already exists"),
         )
         return web.json_response(result)
 

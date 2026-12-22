@@ -1,7 +1,7 @@
 import pytest
 from aiohttp import web
 
-from routes._common import lineage_call
+from routes._common import ErrorMap, lineage_call, lineage_call_400
 
 
 @pytest.mark.asyncio
@@ -37,8 +37,9 @@ async def test_not_found_can_be_kept_as_400_for_legacy_routes():
     def fn():
         raise ValueError("uuid 'x' not found")
 
-    with pytest.raises(web.HTTPBadRequest):
-        await lineage_call(fn, not_found_status=400)
+    with pytest.raises(web.HTTPBadRequest) as exc:
+        await lineage_call_400(fn)
+    assert exc.value.reason == "uuid 'x' not found"
 
 
 @pytest.mark.asyncio
@@ -46,5 +47,6 @@ async def test_conflict_marker_maps_to_409():
     def fn():
         raise ValueError("folder 'b' already exists")
 
-    with pytest.raises(web.HTTPConflict):
-        await lineage_call(fn, conflict_marker="already exists")
+    with pytest.raises(web.HTTPConflict) as exc:
+        await lineage_call(fn, errors=ErrorMap(conflict_marker="already exists"))
+    assert exc.value.reason == "folder 'b' already exists"

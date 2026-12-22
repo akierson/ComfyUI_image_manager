@@ -4,19 +4,15 @@ import json
 from aiohttp import web
 
 try:
-    from .. import lineage as _lineage
     from .. import embeddings as _embeddings
     from ._common import (
-        _link_rows, _tz_offset, _sql_local_date, query_params,
+        _db_connection, _lineage, _link_rows, _tz_offset, _sql_local_date, query_params,
     )
 except ImportError:
-    import lineage as _lineage
     import embeddings as _embeddings
     from routes._common import (
-        _link_rows, _tz_offset, _sql_local_date, query_params,
+        _db_connection, _lineage, _link_rows, _tz_offset, _sql_local_date, query_params,
     )
-
-_db_connection = _lineage._db_connection
 
 
 def register(routes, ctx):
@@ -94,10 +90,8 @@ def register(routes, ctx):
             await emit({"status": "done", "clusters": {}})
             return response
 
-        # Compute generation depth via in-memory parent walk
-        _, generations = ctx.maps_and_generations(all_link_rows, _lineage.build_lineage_maps)
+        _, generations = ctx.lineage_maps_with_generations(all_link_rows, _lineage.build_lineage_maps)
 
-        # Determine orphans: root_uuid that appears exactly once in the filtered set
         from collections import Counter
         root_uuid_counts = Counter(r[4] for r in rows)
 
@@ -106,7 +100,6 @@ def register(routes, ctx):
 
         cached = await _ensure_embeddings_cached(rows, backend, emit)
 
-        # Build enriched records
         row_meta = {
             r[0]: {"root_uuid": r[4], "parent_uuid": r[5], "filename": r[6], "created_at": r[7]}
             for r in rows
