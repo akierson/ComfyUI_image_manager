@@ -4,19 +4,15 @@ from pathlib import Path
 from aiohttp import web
 
 try:
-    from .. import lineage as _lineage
     from .. import workflow_parser as _workflow_parser
     from .. import tags as _tags
     from .. import file_manager as _file_manager
-    from ._common import _named_rows, _column_list, _LINK_COLUMNS
+    from ._common import _db_connection, _lineage, _named_rows, _column_list, _LINK_COLUMNS
 except ImportError:
-    import lineage as _lineage
     import workflow_parser as _workflow_parser
     import tags as _tags
     import file_manager as _file_manager
-    from routes._common import _named_rows, _column_list, _LINK_COLUMNS
-
-_db_connection = _lineage._db_connection
+    from routes._common import _db_connection, _lineage, _named_rows, _column_list, _LINK_COLUMNS
 
 
 def register(routes, ctx):
@@ -69,7 +65,7 @@ def register(routes, ctx):
                         break
                     ancestor_rows_by_uuid[current] = matching_rows[0]
                     current = matching_rows[0]["parent_uuid"]
-                _, generations = ctx.maps_and_generations(
+                _, generations = ctx.lineage_maps_with_generations(
                     ancestor_rows_by_uuid.values(), _lineage.build_lineage_maps_unlinking_dangling)
                 generation = generations[img_uuid]
                 tags = _tags.tags_for(con, img_uuid)
@@ -84,7 +80,6 @@ def register(routes, ctx):
         file_path = Path(abs_path)
         file_size = file_path.stat().st_size if file_path.exists() else 0
 
-        # Parse workflow metadata from PNG "prompt" chunk
         workflow_data = {"has_workflow": False}
         if file_path.exists():
             from PIL import Image as _PilImage
@@ -98,7 +93,6 @@ def register(routes, ctx):
                 except Exception:
                     pass
 
-        # Width and height from actual PNG dimensions
         width, height = None, None
         if file_path.exists():
             from PIL import Image as _PilImage2

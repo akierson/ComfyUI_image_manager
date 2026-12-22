@@ -3,22 +3,11 @@ import re
 
 from aiohttp import web
 
-try:
-    from .. import lineage as _lineage
-    from ._common import (
-        _named_rows, _column_list, _link_rows, _folder_filter, _tz_offset,
-        _sql_local_date, _py_local_date, query_params,
-        _ROOT_CARD_COLUMNS, _NODE_COLUMNS, _IMAGE_COLUMNS,
-    )
-except ImportError:
-    import lineage as _lineage
-    from routes._common import (
-        _named_rows, _column_list, _link_rows, _folder_filter, _tz_offset,
-        _sql_local_date, _py_local_date, query_params,
-        _ROOT_CARD_COLUMNS, _NODE_COLUMNS, _IMAGE_COLUMNS,
-    )
-
-_db_connection = _lineage._db_connection
+from ._common import (
+    _db_connection, _lineage, _named_rows, _column_list, _link_rows, _folder_filter,
+    _tz_offset, _sql_local_date, _py_local_date, query_params,
+    _ROOT_CARD_COLUMNS, _NODE_COLUMNS, _IMAGE_COLUMNS,
+)
 
 
 def register(routes, ctx):
@@ -147,7 +136,7 @@ def register(routes, ctx):
 
         global_root_counts = Counter(r["root_uuid"] for r in all_rows)
 
-        all_lineage, generations = ctx.maps_and_generations(all_rows, _lineage.build_lineage_maps)
+        all_lineage, generations = ctx.lineage_maps_with_generations(all_rows, _lineage.build_lineage_maps)
         forked_roots = _lineage.compute_forked_roots(all_lineage.parent_map, all_lineage.root_map)
 
         result = [
@@ -171,7 +160,6 @@ def register(routes, ctx):
         with _db_connection(db_path) as con:
             rows = _named_rows(con, f"SELECT {_column_list(_NODE_COLUMNS)} FROM images")
         by_uuid = {r["uuid"]: dict(r) for r in rows}
-        # Build same-chain children map
         children = {}  # parent_uuid -> [child_uuid, ...]
         for r in by_uuid.values():
             p = r["parent_uuid"]
@@ -252,7 +240,7 @@ def register(routes, ctx):
             for r in stub_rows:
                 stubs_of.setdefault(r["parent_uuid"], []).append(r)
             # Parents outside the chain count as "no parent" so depth is chain-relative.
-            _, gens = ctx.maps_and_generations(
+            _, gens = ctx.lineage_maps_with_generations(
                 chain_rows.values(), _lineage.build_lineage_maps_unlinking_dangling)
 
             def build_node(img_uuid, offset, visited):

@@ -6,17 +6,20 @@ from aiohttp import web
 try:
     from . import lineage as _lineage
     from .routes._common import (
-        RouteContext, _maps_and_generations, query_params,  # noqa: F401 (query_params re-exported)
+        RouteContext, _lineage_maps_with_generations,
+        query_params,  # noqa: F401 (query_params re-exported)
     )
     from .routes import static, images, image_detail, chains, folders, tags, clustering, comfy
 except ImportError:
     import lineage as _lineage
     from routes._common import (
-        RouteContext, _maps_and_generations, query_params,  # noqa: F401 (query_params re-exported)
+        RouteContext, _lineage_maps_with_generations,
+        query_params,  # noqa: F401 (query_params re-exported)
     )
     from routes import static, images, image_detail, chains, folders, tags, clustering, comfy
 
 _db_connection = _lineage._db_connection
+_maps_and_generations = _lineage_maps_with_generations
 
 _ROUTE_MODULES = (static, images, image_detail, chains, folders, tags, clustering, comfy)
 
@@ -57,7 +60,7 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         pkg_dir=pkg_dir,
         dist_dir=Path(dist_dir) if dist_dir is not None else pkg_dir / "dist",
         # Looked up at call time so tests can patch api._maps_and_generations.
-        maps_and_generations=lambda rows, build_maps: _maps_and_generations(rows, build_maps),
+        lineage_maps_with_generations=lambda rows, build_maps: _maps_and_generations(rows, build_maps),
     )
     for module in _ROUTE_MODULES:
         module.register(routes, ctx)

@@ -3,13 +3,11 @@ from pathlib import Path
 from aiohttp import web
 
 try:
-    from .. import lineage as _lineage
     from ..workflow_export import build_send_workflow, NoWorkflowMetadata
+    from ._common import _db_connection
 except ImportError:
-    import lineage as _lineage
     from workflow_export import build_send_workflow, NoWorkflowMetadata
-
-_db_connection = _lineage._db_connection
+    from routes._common import _db_connection
 
 
 def register(routes, ctx):

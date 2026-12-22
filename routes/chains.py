@@ -3,14 +3,7 @@ import json
 
 from aiohttp import web
 
-try:
-    from .. import lineage as _lineage
-    from ._common import lineage_call
-except ImportError:
-    import lineage as _lineage
-    from routes._common import lineage_call
-
-_db_connection = _lineage._db_connection
+from ._common import _db_connection, _lineage, lineage_call, lineage_call_400
 
 
 def register(routes, ctx):
@@ -23,9 +16,7 @@ def register(routes, ctx):
         child_uuid = body.get("child_uuid")
         if not child_uuid:
             raise web.HTTPBadRequest(reason="child_uuid required")
-        result = await lineage_call(
-            _lineage.unlink_parent, child_uuid, db_path, managed_root, not_found_status=400
-        )
+        result = await lineage_call_400(_lineage.unlink_parent, child_uuid, db_path, managed_root)
         return web.json_response(result)
 
     @routes.post("/image-manager/api/set-parent")
@@ -35,7 +26,6 @@ def register(routes, ctx):
         parent_uuid = body.get("parent_uuid")
         if not child_uuid or not parent_uuid:
             raise web.HTTPBadRequest(reason="child_uuid and parent_uuid required")
-        # Detect direct-child-swap case before general cycle check
         with _db_connection(db_path) as con:
             proposed_parent_row = con.execute(
                 "SELECT parent_uuid, filename FROM images WHERE uuid = ?", (parent_uuid,)
@@ -61,9 +51,8 @@ def register(routes, ctx):
             by_uuid = {r[0]: r[1] for r in row}
             if by_uuid.get(parent_uuid, "") > by_uuid.get(child_uuid, ""):
                 raise web.HTTPUnprocessableEntity(reason="Parent must be older than child")
-        result = await lineage_call(
-            _lineage.set_parent, child_uuid, parent_uuid, db_path, managed_root,
-            not_found_status=400,
+        result = await lineage_call_400(
+            _lineage.set_parent, child_uuid, parent_uuid, db_path, managed_root
         )
         return web.json_response(result)
 
@@ -100,9 +89,7 @@ def register(routes, ctx):
         uuid_b = body.get("uuid_b")
         if not uuid_a or not uuid_b:
             raise web.HTTPBadRequest(reason="uuid_a and uuid_b required")
-        await lineage_call(
-            _lineage.swap_adjacent, uuid_a, uuid_b, db_path, managed_root, not_found_status=400
-        )
+        await lineage_call_400(_lineage.swap_adjacent, uuid_a, uuid_b, db_path, managed_root)
         return web.json_response({"status": "swapped"})
 
     @routes.post("/image-manager/api/fork/{uuid}")
@@ -124,15 +111,13 @@ def register(routes, ctx):
         return web.json_response(result)
 
     async def _run_move(request, ids_key, lineage_move):
-        """Shared move-* handler: validate ids and target_folder, map ValueError to 400."""
         body = await request.json()
         ids = body.get(ids_key, [])
         target_folder = (body.get("target_folder") or "").strip()
         if not ids or not target_folder:
             raise web.HTTPBadRequest(reason=f"{ids_key} and target_folder required")
-        result = await lineage_call(
-            lineage_move, ids, _lineage.MoveDestination(target_folder, db_path, managed_root),
-            not_found_status=400,
+        result = await lineage_call_400(
+            lineage_move, ids, _lineage.MoveDestination(target_folder, db_path, managed_root)
         )
         return web.json_response(result)
 
@@ -162,7 +147,6 @@ def register(routes, ctx):
             for r in rows:
                 parent_uuid, parent_filename, parent_created_at, \
                     child_uuid, child_filename, child_created_at, _ = r
-                # suggested: earliest created_at among siblings (same parent) + child itself
                 candidates = con.execute(
                     """
                     SELECT uuid, filename, created_at FROM images
@@ -195,9 +179,8 @@ def register(routes, ctx):
         if not parent_uuid or not promoted_uuid:
             raise web.HTTPBadRequest(reason="parent_uuid and promoted_uuid required")
         try:
-            result = await lineage_call(
-                _lineage.promote_child, parent_uuid, promoted_uuid, db_path, managed_root,
-                not_found_status=400,
+            result = await lineage_call_400(
+                _lineage.promote_child, parent_uuid, promoted_uuid, db_path, managed_root
             )
         except web.HTTPBadRequest as e:
             # This route reports errors as a JSON body rather than an HTTP reason.

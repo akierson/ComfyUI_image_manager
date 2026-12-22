@@ -2,10 +2,10 @@ from aiohttp import web
 
 try:
     from .. import tags as _tags
-    from ._common import lineage_call
+    from ._common import lineage_call_400
 except ImportError:
     import tags as _tags
-    from routes._common import lineage_call
+    from routes._common import lineage_call_400
 
 
 def register(routes, ctx):
@@ -20,15 +20,13 @@ def register(routes, ctx):
     async def add_tag(request):
         img_uuid = request.match_info["uuid"]
         body = await request.json()
-        tags = await lineage_call(
-            _tags.add_tag, db_path, img_uuid, body.get("tag", ""), not_found_status=400
-        )
+        tags = await lineage_call_400(_tags.add_tag, db_path, img_uuid, body.get("tag", ""))
         return web.json_response({"tags": tags})
 
     @routes.delete("/image-manager/api/tags/{uuid}/{tag}")
     async def remove_tag(request):
         img_uuid = request.match_info["uuid"]
-        tags = await lineage_call(
-            _tags.remove_tag, db_path, img_uuid, request.match_info["tag"], not_found_status=400
+        tags = await lineage_call_400(
+            _tags.remove_tag, db_path, img_uuid, request.match_info["tag"]
         )
         return web.json_response({"tags": tags})
