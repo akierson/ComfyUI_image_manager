@@ -1,11 +1,8 @@
 const { test, expect } = require('@playwright/test');
+const { openSettingsDrawer } = require('./helpers/settings-drawer');
 
 test('every boolean row checkbox shares the same x position', async ({ page }) => {
-  await page.route('**/image-manager/api/**', route => route.fulfill({ json: [] }));
-  await page.route('**/favicon.svg', route => route.fulfill({ status: 204, body: '' }));
-  await page.goto('/web/index.html');
-  await page.click('#settings-btn');
-  await expect(page.locator('#settings-drawer')).toHaveClass(/open/);
+  await openSettingsDrawer(page);
 
   const xs = await page.locator('.settings-row-bool input[type=checkbox]')
     .evaluateAll(els => els.map(e => e.getBoundingClientRect().x));

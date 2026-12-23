@@ -123,7 +123,7 @@
   <div id="fork-dialog" class="dialog-overlay" onclick="if(event.target===this)closeForkDialog()">
     <div id="fork-dialog-inner" class="dialog">
       <h3 class="dialog-title">Fork to new folder</h3>
-      <input id="fork-folder-input" type="text" placeholder="New folder name" autocomplete="off"
+      <input id="fork-folder-input" class="im-control" type="text" placeholder="New folder name" autocomplete="off"
         onkeydown="if(event.key==='Enter')submitFork();if(event.key==='Escape')closeForkDialog()">
       <div id="fork-dialog-error"></div>
       <div id="fork-dialog-btns" class="dialog-footer">
@@ -199,7 +199,7 @@
   <div id="move-dialog-backdrop" class="dialog-overlay" onclick="if(event.target===this)closeMoveDialog()">
     <div id="move-dialog" class="dialog">
       <h3 class="dialog-title">Move to folder</h3>
-      <input id="move-folder-input" type="text" placeholder="New or existing folder name…" oninput="filterFolderOptions(this.value)" onkeydown="if(event.key==='Enter')confirmMove()">
+      <input id="move-folder-input" class="im-control" type="text" placeholder="New or existing folder name…" oninput="filterFolderOptions(this.value)" onkeydown="if(event.key==='Enter')confirmMove()">
       <div id="move-folder-list"></div>
       <div id="move-dialog-actions" class="dialog-footer">
         <button id="move-dialog-cancel" class="btn-text" onclick="closeMoveDialog()">Cancel</button>
@@ -336,7 +336,7 @@
     <div id="import-drawer-body">
       <div>
         <label>Source folder path</label>
-        <input id="import-drawer-path" type="text" placeholder="/path/to/images" />
+        <input id="import-drawer-path" class="im-control" type="text" placeholder="/path/to/images" />
       </div>
       <div id="import-drawer-warning">
         ⚠ Files will be <strong>moved</strong> into the managed folder. The source folder will be emptied. This cannot be undone.
