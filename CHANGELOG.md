@@ -24,6 +24,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 - Refactor api.py parent/root map building and positional rows (refactor-api-generation-smells, 41ac13f, 2026-11-26)
 
 ### Added
+- Split lineage.py by responsibility and unify sidecar mutation (split-lineage-module, 21cd6d0, 2026-12-23)
 - Rebuild index imports bare images in managed folders (rebuild-index-imports-bare-images, 87bbe84, 2026-12-23)
 - Design-language visible focus and interaction states (design-language-focus-and-states, 5b12e6a, 2026-12-15)
 - Design-language view-mode toggle and card action layout (design-language-view-mode-and-card-actions-merge-fix, 4f62699, 2026-12-09)
