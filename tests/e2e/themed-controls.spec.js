@@ -1,16 +1,8 @@
 const { test, expect } = require('@playwright/test');
-
-async function openDrawer(page, theme = 'dark') {
-  await page.route('**/image-manager/api/**', route => route.fulfill({ json: [] }));
-  await page.route('**/favicon.svg', route => route.fulfill({ status: 204, body: '' }));
-  await page.goto('/web/index.html');
-  await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-  await page.click('#settings-btn');
-  await expect(page.locator('#settings-drawer')).toHaveCSS('right', '0px');
-}
+const { openSettingsDrawer } = require('./helpers/settings-drawer');
 
 test('selects and text inputs are 28px high', async ({ page }) => {
-  await openDrawer(page);
+  await openSettingsDrawer(page);
   // The sort select is hidden until a view that sorts is active.
   await page.locator('#sort-select').evaluate(el => { el.style.display = ''; });
 
@@ -19,6 +11,17 @@ test('selects and text inputs are 28px high', async ({ page }) => {
     const height = await page.locator(id).evaluate(el => getComputedStyle(el).height);
     expect(height, id).toBe('28px');
   }
+});
+
+test('a new input with the im-control class is 28px high', async ({ page }) => {
+  await openSettingsDrawer(page);
+  const height = await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.className = 'im-control';
+    document.body.append(input);
+    return getComputedStyle(input).height;
+  });
+  expect(height).toBe('28px');
 });
 
 // RGB of one pixel of a PNG, decoded by the browser.
@@ -48,7 +51,7 @@ function tokenRgb(page, token) {
 
 for (const theme of ['dark', 'light']) {
   test(`${theme}: unfilled slider track is painted in the neutral border token`, async ({ page }, testInfo) => {
-    await openDrawer(page, theme);
+    await openSettingsDrawer(page, { theme });
     await testInfo.attach(`settings-drawer-${theme}`, {
       body: await page.locator('#settings-drawer').screenshot(), contentType: 'image/png',
     });
