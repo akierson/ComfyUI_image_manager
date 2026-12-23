@@ -21,3 +21,14 @@ def _update_sidecar(abs_path: Path, mutate_fn, log_prefix: str | None = None) ->
         if log_prefix:
             print(f"[image_manager] {log_prefix}: could not rewrite sidecar {sidecar_path}: {e}")
         return False
+
+
+def apply_sidecar_updates(rows, mutate_factory, log_prefix: str | None = None) -> int:
+    """Rewrite the sidecar of every row (anything with an abs_path attribute).
+    mutate_factory(row) returns that row's mutate_fn for _update_sidecar. A row
+    that fails is logged under log_prefix and the rest are still rewritten.
+    Returns the number of sidecars rewritten. Call before the DB commit (ADR 0010)."""
+    return sum(
+        _update_sidecar(Path(row.abs_path), mutate_factory(row), log_prefix=log_prefix)
+        for row in rows
+    )

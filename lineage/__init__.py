@@ -59,4 +59,4 @@ from .ingest import (
     save_image,
     scan_and_import,
 )
-from .sidecar import _update_sidecar
+from .sidecar import _update_sidecar, apply_sidecar_updates

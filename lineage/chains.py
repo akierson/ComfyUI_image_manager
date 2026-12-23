@@ -1,9 +1,53 @@
 """Chain-graph mutation: parent links, promote, swap, fork, unfork, unlink and delete."""
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 from .db import _db_connection
-from .sidecar import _update_sidecar
+from .sidecar import apply_sidecar_updates
+
+
+class _SidecarRow(NamedTuple):
+    """The columns a sidecar rewrite needs."""
+    uuid: str
+    parent_uuid: str | None
+    root_uuid: str
+    root_name: str
+    abs_path: str
+
+
+def _sidecar_rows(con, uuids) -> list[_SidecarRow]:
+    """Current (possibly uncommitted) state of each known uuid, in the given order."""
+    rows = []
+    for uid in uuids:
+        row = con.execute(
+            "SELECT uuid, parent_uuid, root_uuid, root_name, abs_path FROM images WHERE uuid = ?",
+            (uid,)
+        ).fetchone()
+        if row:
+            rows.append(_SidecarRow(*row))
+    return rows
+
+
+def _copy_lineage(row: _SidecarRow):
+    """Mutator factory: copy the row's lineage fields into its sidecar."""
+    def _mutate(meta):
+        meta["parent_uuid"] = row.parent_uuid
+        meta["root_uuid"] = row.root_uuid
+        meta["root_name"] = row.root_name
+    return _mutate
+
+
+def _detach_mutator(new_root_uuid: str):
+    """Mutator factory for a subtree cut loose: its top image (new_root_uuid) loses
+    its parent, and every image in it takes new_root_uuid as root."""
+    def _factory(row: _SidecarRow):
+        def _mutate(meta):
+            if row.uuid == new_root_uuid:
+                meta["parent_uuid"] = None
+            meta["root_uuid"] = new_root_uuid
+        return _mutate
+    return _factory
 
 
 def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: Path) -> dict:
@@ -67,18 +111,15 @@ def set_parent(child_uuid: str, parent_uuid: str, db_path: Path, managed_root: P
                 )
 
             # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
-            for uid in to_update:
-                row = _get(uid)
-                if not row:
-                    continue
-
-                def _mutate(meta, uid=uid):
-                    if uid == child_uuid:
+            def _mutator(row):
+                def _mutate(meta):
+                    if row.uuid == child_uuid:
                         meta["parent_uuid"] = parent_uuid
                     meta["root_uuid"] = new_root_uuid
-                    meta["root_name"] = row[3]
+                    meta["root_name"] = row.root_name
+                return _mutate
 
-                _update_sidecar(Path(row[5]), _mutate, log_prefix="set_parent")
+            apply_sidecar_updates(_sidecar_rows(con, to_update), _mutator, log_prefix="set_parent")
 
             con.commit()
             existed = child_row[1] is not None
@@ -176,20 +217,9 @@ def promote_child(parent_uuid: str, promoted_uuid: str, db_path: Path, managed_r
         if chain_root_changed:
             affected = list(visited)
 
-        images_updated = 0
-        for uid in affected:
-            row = _get(uid)
-            if not row:
-                continue
-
-            def _mutate(meta, uid=uid):
-                fresh = _get(uid)
-                meta["parent_uuid"] = fresh[1]
-                meta["root_uuid"] = fresh[2]
-                meta["root_name"] = fresh[3]
-
-            if _update_sidecar(Path(row[5]), _mutate, log_prefix="promote_child"):
-                images_updated += 1
+        images_updated = apply_sidecar_updates(
+            _sidecar_rows(con, affected), _copy_lineage, log_prefix="promote_child"
+        )
 
         con.commit()
     return {
@@ -249,17 +279,7 @@ def swap_adjacent(uuid_a: str, uuid_b: str, db_path: Path, managed_root: Path) -
             to_rewrite = [uuid_a, uuid_b]
 
         # Write all sidecars before the single commit
-        for uid in to_rewrite:
-            row = _get(uid)
-            if not row:
-                continue
-
-            def _mutate(meta, row=row):
-                meta["parent_uuid"] = row[1]
-                meta["root_uuid"] = row[2]
-                meta["root_name"] = row[3]
-
-            _update_sidecar(Path(row[5]), _mutate, log_prefix="swap_adjacent")
+        apply_sidecar_updates(_sidecar_rows(con, to_rewrite), _copy_lineage, log_prefix="swap_adjacent")
 
         con.commit()
 
@@ -311,16 +331,11 @@ def fork_chain(img_uuid: str, target_root_name: str, db_path: Path, managed_root
             )
 
         # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
-        for uid in to_update:
-            r = _get(uid)
-            if not r:
-                continue
+        def _mutate(meta):
+            meta["root_uuid"] = new_root_uuid
+            meta["root_name"] = target_root_name
 
-            def _mutate(meta):
-                meta["root_uuid"] = new_root_uuid
-                meta["root_name"] = target_root_name
-
-            _update_sidecar(Path(r[5]), _mutate, log_prefix="fork_chain")
+        apply_sidecar_updates(_sidecar_rows(con, to_update), lambda _row: _mutate, log_prefix="fork_chain")
 
         con.commit()
     return {
@@ -379,15 +394,10 @@ def unfork_chain(img_uuid: str, db_path: Path, managed_root: Path) -> dict:
             )
 
         # Rewrite sidecars before committing — if we crash here, scan_and_import restores correct state
-        for uid in to_update:
-            r = _get(uid)
-            if not r:
-                continue
+        def _mutate(meta):
+            meta["root_uuid"] = target_root_uuid
 
-            def _mutate(meta):
-                meta["root_uuid"] = target_root_uuid
-
-            _update_sidecar(Path(r[5]), _mutate, log_prefix="unfork_chain")
+        apply_sidecar_updates(_sidecar_rows(con, to_update), lambda _row: _mutate, log_prefix="unfork_chain")
 
         con.commit()
     return {
@@ -423,17 +433,7 @@ def _reroot_children(con, img_uuid: str) -> None:
                 "UPDATE images SET root_uuid = ? WHERE uuid = ?",
                 (child_uuid, desc_uuid)
             )
-        for uid in to_update:
-            r = con.execute("SELECT abs_path FROM images WHERE uuid = ?", (uid,)).fetchone()
-            if not r:
-                continue
-
-            def _mutate(meta, uid=uid, child_uuid=child_uuid):
-                if uid == child_uuid:
-                    meta["parent_uuid"] = None
-                meta["root_uuid"] = child_uuid
-
-            _update_sidecar(Path(r[0]), _mutate)
+        apply_sidecar_updates(_sidecar_rows(con, to_update), _detach_mutator(child_uuid))
 
 
 def delete_images(uuids: list, db_path: Path) -> dict:
@@ -500,19 +500,9 @@ def unlink_parent(child_uuid: str, db_path: Path, managed_root: Path) -> dict:
             )
 
         # Rewrite sidecars before committing
-        for uid in to_update:
-            r = con.execute(
-                "SELECT abs_path FROM images WHERE uuid = ?", (uid,)
-            ).fetchone()
-            if not r:
-                continue
-
-            def _mutate(meta, uid=uid):
-                if uid == child_uuid:
-                    meta["parent_uuid"] = None
-                meta["root_uuid"] = new_root_uuid
-
-            _update_sidecar(Path(r[0]), _mutate, log_prefix="unlink_parent")
+        apply_sidecar_updates(
+            _sidecar_rows(con, to_update), _detach_mutator(new_root_uuid), log_prefix="unlink_parent"
+        )
 
         con.commit()
 
