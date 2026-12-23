@@ -83,5 +83,6 @@ def register(routes, ctx):
 
     @routes.post("/image-manager/api/rebuild")
     async def rebuild_index(request):
+        _lineage._create_missing_sidecars(managed_root)
         count = _lineage.scan_and_import(managed_root, db_path)
         return web.json_response({"imported": count})
