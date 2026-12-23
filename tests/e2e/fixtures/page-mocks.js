@@ -15,4 +15,13 @@ async function mockStaticAndAuxRoutes(page) {
   await page.route('**/image-manager/api/tags', r => r.fulfill({ json: [] }));
 }
 
-module.exports = { mockStaticAndAuxRoutes };
+async function mockEmptyLibraryRoutes(page) {
+  await page.route('**/image-manager/api/all-images**', r => r.fulfill({ json: [] }));
+  await page.route('**/image-manager/api/chains**', r => r.fulfill({ json: [] }));
+  await page.route('**/image-manager/api/folders**', r => r.fulfill({ json: [] }));
+  await page.route('**/image-manager/api/clusters**', r => r.fulfill({ status: 200, json: { groups: [] } }));
+  await page.route('**/image-manager/api/image/**', r => r.fulfill({ status: 204, body: '' }));
+  await page.route('**/favicon.svg', r => r.fulfill({ status: 204, body: '' }));
+}
+
+module.exports = { mockStaticAndAuxRoutes, mockEmptyLibraryRoutes };
