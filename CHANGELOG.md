@@ -5,6 +5,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 ## [Unreleased]
 
 ### Changed
+- Deepen an image-query filter module shared by list endpoints (image-query-filter-module-merge-fix, b0ddb50, 2026-12-23)
 - Refactor view-mode toggle and card-actions smells (refactor-view-mode-and-card-actions-smells, fd758fe, 2026-12-22)
 - Refactor settings drawer control consistency smells (refactor-settings-drawer-control-consistency-smells, c9d372d, 2026-12-22)
 - Refactor move-images Phase 2 smells (second follow-up) (refactor-move-images-phase2-smells-followup-2, d3bfb1c, 2026-12-22)
