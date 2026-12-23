@@ -118,6 +118,20 @@ def test_rows_text_matches_loras():
     assert _uuids(_db(), text="lora1") == ["3"]
 
 
+def test_rows_exact_tag_is_not_fuzzy():
+    assert _uuids(_db(), exact_tag="wip") == ["1", "2"]
+    assert _uuids(_db(), exact_tag="wi") == []
+    assert _uuids(_db(), exact_tag="") == ["1", "2", "3", "4"]
+
+
+def test_get_all_images_fetches_image_rows_with_one_query():
+    import inspect
+    import api
+    body = _route_source(inspect.getsource(api), "get_all_images")
+    assert body.count("_named_rows(") == 1
+    assert "image_tags" not in body
+
+
 def test_py_local_date_utc_and_offsets():
     assert q.py_local_date("2026-01-01T23:30:00+00:00", 0) == "2026-01-01"
     assert q.py_local_date("2026-01-01T23:30:00+00:00", 60) == "2026-01-02"
@@ -142,7 +156,7 @@ def test_filtered_routes_have_no_inline_filter_sql():
     import inspect
     import api
     src = inspect.getsource(api)
-    for name in ("get_roots", "get_leaf_strips", "search_images", "cluster_images"):
+    for name in ("get_roots", "get_all_images", "get_leaf_strips", "search_images", "cluster_images"):
         body = _route_source(src, name)
         assert "root_name_in_folder_sql" not in body, name
         assert "_sql_local_date" not in body, name

@@ -44,7 +44,7 @@ def py_local_date(iso: str, offset_minutes: int) -> str:
 
 
 def build_filter(folder=None, date=None, tz_offset_minutes=0, tags=(), text=None,
-                 chain_folder=False):
+                 chain_folder=False, exact_tag=None):
     """Return (sql_fragment, params) over ``images i``; the fragment is "1=1"
     when nothing filters, so callers can always write ``WHERE <fragment>``.
 
@@ -55,6 +55,7 @@ def build_filter(folder=None, date=None, tz_offset_minutes=0, tags=(), text=None
         tz_offset_minutes.
     tags: all must match (fuzzy LIKE). text: fuzzy LIKE across root_name,
         filename, positive_prompt and loras.
+    exact_tag: the legacy ``?tag=`` parameter (ADR 0021), matched with ``=``.
     """
     clauses = []
     params = []
@@ -74,6 +75,11 @@ def build_filter(folder=None, date=None, tz_offset_minutes=0, tags=(), text=None
             "EXISTS (SELECT 1 FROM image_tags t WHERE t.image_uuid = i.uuid AND t.tag LIKE ?)"
         )
         params.append(f"%{tag.lower()}%")
+    if exact_tag:
+        # The unary + stops SQLite driving the query from the tag list, which
+        # would change the row order of unordered selects.
+        clauses.append("+i.uuid IN (SELECT image_uuid FROM image_tags WHERE tag = ?)")
+        params.append(exact_tag)
     if text:
         clauses.append(
             "(i.root_name LIKE ? OR i.filename LIKE ? OR i.positive_prompt LIKE ? OR i.loras LIKE ?)"

@@ -1595,7 +1595,7 @@ class TestApiFolderMembershipSource:
         assert self.src.count("_lineage.FolderFilter(") == 2  # request helper, exact-only clusters
         assert len(re.findall(r"= _folder_filter\(request\)", self.src)) == 4
         assert len(re.findall(r"_lineage\.root_name_in_folder\(\w+\[\"root_name\"\], folder\)", self.src)) == 2
-        # get_all_images keeps its two branches until Phase 2; the rest live in image_query.py
-        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.src)) == 2
+        # The folder SQL is built in image_query.py only
+        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.src)) == 0
         iq = (Path(__file__).parent.parent / "image_query.py").read_text()
         assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", iq)) == 2

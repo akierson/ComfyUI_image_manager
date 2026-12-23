@@ -208,40 +208,23 @@ def build_app(managed_root: Path, db_path: Path, ws_send=None, dist_dir: Path | 
         tag_filter = query_params(request).get("tag")
 
         def _read():
+            where, params = _image_query.build_filter(
+                folder=folder, date=date_filter, tz_offset_minutes=tz_offset, exact_tag=tag_filter)
+            tip_join = order_by = ""
+            if date_filter:
+                # The date selects chain roots only, by the date of their chain tip.
+                where = f"i.parent_uuid IS NULL AND {where}"
+                tip_join = ("JOIN (SELECT root_uuid, MAX(created_at) as latest FROM images GROUP BY root_uuid) tip "
+                            "ON tip.root_uuid = i.uuid ")
+            elif folder.active:
+                order_by = " ORDER BY i.created_at DESC"
             with _db_connection(db_path) as con:
-                if date_filter:
-                    params = []
-                    where = f"i.parent_uuid IS NULL AND {_image_query.sql_local_date('tip.latest', tz_offset)} = ?"
-                    params.append(date_filter)
-                    name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
-                    where += name_clause
-                    params.extend(name_params)
-                    rows = _named_rows(
-                        con,
-                        f"SELECT {_column_list(_IMAGE_COLUMNS, 'i')} "
-                        f"FROM images i "
-                        f"JOIN (SELECT root_uuid, MAX(created_at) as latest FROM images GROUP BY root_uuid) tip "
-                        f"  ON tip.root_uuid = i.uuid "
-                        f"WHERE {where}",
-                        params,
-                    )
-                elif folder.active:
-                    name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "root_name")
-                    rows = _named_rows(
-                        con,
-                        f"SELECT {_column_list(_IMAGE_COLUMNS)} "
-                        f"FROM images WHERE 1=1{name_clause} ORDER BY created_at DESC",
-                        name_params,
-                    )
-                else:
-                    rows = _named_rows(con, f"SELECT {_column_list(_IMAGE_COLUMNS)} FROM images")
-                if tag_filter:
-                    tagged_uuids = {
-                        r[0] for r in con.execute(
-                            "SELECT image_uuid FROM image_tags WHERE tag = ?", (tag_filter,)
-                        )
-                    }
-                    rows = [r for r in rows if r["uuid"] in tagged_uuids]
+                rows = _named_rows(
+                    con,
+                    f"SELECT {_column_list(_IMAGE_COLUMNS, 'i')} "
+                    f"FROM images i {tip_join}WHERE {where}{order_by}",
+                    params,
+                )
                 all_rows = _link_rows(con)
             return rows, all_rows
 
