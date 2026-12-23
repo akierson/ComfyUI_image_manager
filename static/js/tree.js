@@ -61,7 +61,6 @@ function _makeFolderFilter(rootName, rootPrefix) {
   return { rootName, rootPrefix };
 }
 
-// True when a folder (exact or prefix) filter is active.
 function _folderFilterActive(filter) {
   return Boolean(filter.rootName || filter.rootPrefix);
 }
@@ -232,7 +231,6 @@ function renderSVGTree(data, entryUuid) {
       g.appendChild(badge);
     }
 
-    // Parent port: non-root, non-cross-chain nodes (top-center)
     if (!node.cross_chain && node.generation > 0) {
       const pp = document.createElementNS(SVG_NS, 'circle');
       pp.setAttribute('class', 'port-parent');
@@ -243,7 +241,6 @@ function renderSVGTree(data, entryUuid) {
       _attachPortDrag(pp, 'parent', node.uuid, node.parent_uuid, node.children);
     }
 
-    // Child port: non-cross-chain nodes that have same-chain children (bottom-center)
     const sameChainKids = (node.children || []).filter(c => !c.cross_chain);
     if (!node.cross_chain && sameChainKids.length > 0) {
       const cp = document.createElementNS(SVG_NS, 'circle');
@@ -258,7 +255,6 @@ function renderSVGTree(data, entryUuid) {
     vp.appendChild(g);
   }
 
-  // Ghost edge for cross-chain root (forked chain whose root has a cross-chain parent)
   if (data.parent_uuid && nodes.length > 0) {
     const rootPos = nodes[0];
     const GHOST_H = 70;
@@ -322,7 +318,7 @@ async function openTree(rootUuid, rootName, entryUuid) {
   _currentTreeRootName = rootName;
   _currentTreeEntryUuid = entryUuid || null;
   window._treeCollapsed = new Set();
-  _setTreeView({ scale: 1, panX: 0, panY: 0 });
+  _setTreeView(TREE_IDENTITY_VIEW);
   document.getElementById('tree-title').textContent = rootName;
   const svg = document.getElementById('tree-svg');
   while (svg.firstChild) svg.removeChild(svg.firstChild);
@@ -339,8 +335,6 @@ function closeTree() {
   _currentTreeRootName = null;
   _currentTreeEntryUuid = null;
 }
-
-// ── Tree port drag helpers ────────────────────────────────────────────────
 
 function _clientToViewport(svg, clientX, clientY) {
   const rect = svg.getBoundingClientRect();

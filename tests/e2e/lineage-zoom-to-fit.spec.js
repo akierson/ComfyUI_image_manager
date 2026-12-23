@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { mockStaticAndAuxRoutes } = require('./fixtures/page-mocks');
+const { mockStaticAndAuxRoutes, mockEmptyLibraryRoutes } =require('./fixtures/page-mocks');
 
 const node = (uuid, generation, parent, children = []) => ({
   uuid,
@@ -22,12 +22,7 @@ const WIDE_TREE = node('root-1', 0, null,
 
 async function openTreeWith(page, treeData) {
   await mockStaticAndAuxRoutes(page);
-  await page.route('**/image-manager/api/all-images**', route => route.fulfill({ json: [] }));
-  await page.route('**/image-manager/api/chains**', route => route.fulfill({ json: [] }));
-  await page.route('**/image-manager/api/folders**', route => route.fulfill({ json: [] }));
-  await page.route('**/image-manager/api/clusters**', route => route.fulfill({ status: 200, json: { groups: [] } }));
-  await page.route('**/image-manager/api/image/**', route => route.fulfill({ status: 204, body: '' }));
-  await page.route('**/favicon.svg', route => route.fulfill({ status: 204, body: '' }));
+  await mockEmptyLibraryRoutes(page);
   await page.route('**/image-manager/api/tree/**', route => route.fulfill({ json: treeData }));
   await page.route('**/image-manager/api/set-parent', route => route.fulfill({ json: { ok: true } }));
   await page.goto('/web/index.html');

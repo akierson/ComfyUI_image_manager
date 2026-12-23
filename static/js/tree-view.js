@@ -1,5 +1,5 @@
-// Pan, zoom and zoom-to-fit for the lineage view's #tree-viewport group.
 const TREE_MIN_SCALE = 0.2, TREE_MAX_SCALE = 4.0;
+const TREE_IDENTITY_VIEW = Object.freeze({ scale: 1, panX: 0, panY: 0 });
 
 window._treePanX = 0;
 window._treePanY = 0;
@@ -36,12 +36,21 @@ function _clampTreeScale(scale) {
 // Scale and pan that centre `bbox` (viewport coordinates) in a width x height
 // container, leaving `margin` px on every side where the scale limits allow.
 function _computeTreeFit(bbox, width, height, margin) {
-  if (!width || !height || !bbox.width || !bbox.height) return { scale: 1, panX: 0, panY: 0 };
+  if (!width || !height || !bbox.width || !bbox.height) return TREE_IDENTITY_VIEW;
   const scale = _clampTreeScale(Math.min((width - 2 * margin) / bbox.width, (height - 2 * margin) / bbox.height));
   return {
     scale,
     panX: (width - bbox.width * scale) / 2 - bbox.x * scale,
     panY: (height - bbox.height * scale) / 2 - bbox.y * scale
+  };
+}
+
+function _zoomTreeAbout(view, newScale, mx, my) {
+  const ratio = newScale / view.scale;
+  return {
+    scale: newScale,
+    panX: mx - (mx - view.panX) * ratio,
+    panY: my - (my - view.panY) * ratio
   };
 }
 
@@ -93,9 +102,7 @@ function _initTreePanZoom(svg) {
     const rect = svg.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    window._treePanX = mx - (mx - window._treePanX) * (newScale / window._treeScale);
-    window._treePanY = my - (my - window._treePanY) * (newScale / window._treeScale);
-    window._treeScale = newScale;
-    _applyTreeTransform();
+    const view = { scale: window._treeScale, panX: window._treePanX, panY: window._treePanY };
+    _setTreeView(_zoomTreeAbout(view, newScale, mx, my));
   }, { passive: false });
 }
