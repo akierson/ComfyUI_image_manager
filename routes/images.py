@@ -1,11 +1,10 @@
 import asyncio
-import re
 
 from aiohttp import web
 
 from ._common import (
-    _db_connection, _lineage, _named_rows, _column_list, _link_rows, _folder_filter,
-    _tz_offset, _sql_local_date, _py_local_date, query_params,
+    _db_connection, _image_query, _lineage, _named_rows, _column_list, _link_rows, _folder_filter,
+    _tz_offset, query_params,
     _ROOT_CARD_COLUMNS, _NODE_COLUMNS, _IMAGE_COLUMNS,
 )
 
@@ -21,17 +20,10 @@ def register(routes, ctx):
         tag_filter = query_params(request).get("tag")
 
         def _read():
-            where = "i.parent_uuid IS NULL"
-            params = []
-            if date_filter:
-                where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
-                params.append(date_filter)
             # A chain card matches when ANY image of the chain is in the folder.
-            name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "m.root_name")
-            if name_clause:
-                where += (" AND EXISTS (SELECT 1 FROM images m WHERE m.root_uuid = i.uuid"
-                          + name_clause + ")")
-                params.extend(name_params)
+            filter_sql, params = _image_query.build_filter(
+                folder=folder, date=date_filter, tz_offset_minutes=tz_offset, chain_folder=True)
+            where = f"i.parent_uuid IS NULL AND {filter_sql}"
             tag_join = "JOIN image_tags t ON t.image_uuid = i.uuid AND t.tag = ?" if tag_filter else ""
             with _db_connection(db_path) as con:
                 tag_params = [tag_filter] if tag_filter else []
@@ -45,7 +37,7 @@ def register(routes, ctx):
                     f"WHERE {where} ORDER BY tip.latest DESC",
                     tag_params + params
                 )
-                folder_clause, folder_params = _lineage.root_name_in_folder_sql(folder, "root_name")
+                count_filter, count_params = _image_query.build_filter(folder=folder)
                 result = []
                 for r in rows:
                     chain_uuid = r["uuid"]
@@ -61,8 +53,8 @@ def register(routes, ctx):
                     )[0]
                     tip_stem = tip["filename"].split("/")[-1].rsplit(".", 1)[0] if tip["filename"] else None
                     folder_count = con.execute(
-                        f"SELECT COUNT(*) FROM images WHERE root_uuid = ?{folder_clause}",
-                        [chain_uuid] + folder_params,
+                        f"SELECT COUNT(*) FROM images i WHERE i.root_uuid = ? AND {count_filter}",
+                        [chain_uuid] + count_params,
                     ).fetchone()[0]
                     result.append({
                         "folder_count": folder_count,
@@ -94,40 +86,23 @@ def register(routes, ctx):
         tag_filter = query_params(request).get("tag")
 
         def _read():
+            where, params = _image_query.build_filter(
+                folder=folder, date=date_filter, tz_offset_minutes=tz_offset, exact_tag=tag_filter)
+            tip_join = order_by = ""
+            if date_filter:
+                # The date selects chain roots only, by the date of their chain tip.
+                where = f"i.parent_uuid IS NULL AND {where}"
+                tip_join = ("JOIN (SELECT root_uuid, MAX(created_at) as latest FROM images GROUP BY root_uuid) tip "
+                            "ON tip.root_uuid = i.uuid ")
+            elif folder.active:
+                order_by = " ORDER BY i.created_at DESC"
             with _db_connection(db_path) as con:
-                if date_filter:
-                    params = []
-                    where = f"i.parent_uuid IS NULL AND {_sql_local_date('tip.latest', tz_offset)} = ?"
-                    params.append(date_filter)
-                    name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
-                    where += name_clause
-                    params.extend(name_params)
-                    rows = _named_rows(
-                        con,
-                        f"SELECT {_column_list(_IMAGE_COLUMNS, 'i')} "
-                        f"FROM images i "
-                        f"JOIN (SELECT root_uuid, MAX(created_at) as latest FROM images GROUP BY root_uuid) tip "
-                        f"  ON tip.root_uuid = i.uuid "
-                        f"WHERE {where}",
-                        params,
-                    )
-                elif folder.active:
-                    name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "root_name")
-                    rows = _named_rows(
-                        con,
-                        f"SELECT {_column_list(_IMAGE_COLUMNS)} "
-                        f"FROM images WHERE 1=1{name_clause} ORDER BY created_at DESC",
-                        name_params,
-                    )
-                else:
-                    rows = _named_rows(con, f"SELECT {_column_list(_IMAGE_COLUMNS)} FROM images")
-                if tag_filter:
-                    tagged_uuids = {
-                        r[0] for r in con.execute(
-                            "SELECT image_uuid FROM image_tags WHERE tag = ?", (tag_filter,)
-                        )
-                    }
-                    rows = [r for r in rows if r["uuid"] in tagged_uuids]
+                rows = _named_rows(
+                    con,
+                    f"SELECT {_column_list(_IMAGE_COLUMNS, 'i')} "
+                    f"FROM images i {tip_join}WHERE {where}{order_by}",
+                    params,
+                )
                 all_rows = _link_rows(con)
             return rows, all_rows
 
@@ -173,7 +148,7 @@ def register(routes, ctx):
 
         result = []
         for leaf in leaves:
-            if date_filter and _py_local_date(leaf["created_at"], tz_offset) != date_filter:
+            if date_filter and _image_query.py_local_date(leaf["created_at"], tz_offset) != date_filter:
                 continue
             strip = [leaf]
             cur = by_uuid.get(leaf["parent_uuid"])
@@ -325,28 +300,12 @@ def register(routes, ctx):
         if not q:
             return web.json_response([])
 
-        tags = re.findall(r"#(\S+)", q)
-        free_text = re.sub(r"#(\S+)", "", q).strip()
+        free_text, tags = _image_query.parse_search(q)
 
         if not free_text and not tags:
             return web.json_response([])
 
-        clauses = []
-        params = []
-        if free_text:
-            pattern = f"%{free_text}%"
-            clauses.append("(i.root_name LIKE ? OR i.filename LIKE ? OR i.positive_prompt LIKE ? OR i.loras LIKE ?)")
-            params.extend([pattern, pattern, pattern, pattern])
-        for tag in tags:
-            clauses.append(
-                "EXISTS (SELECT 1 FROM image_tags t WHERE t.image_uuid = i.uuid AND t.tag LIKE ?)"
-            )
-            params.append(f"%{tag.lower()}%")
-        where = " AND ".join(clauses)
-        name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
-        if name_clause:
-            where += name_clause
-            params.extend(name_params)
+        where, params = _image_query.build_filter(folder=folder, tags=tags, text=free_text)
 
         def _read():
             with _db_connection(db_path) as con:

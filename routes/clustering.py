@@ -6,12 +6,12 @@ from aiohttp import web
 try:
     from .. import embeddings as _embeddings
     from ._common import (
-        _db_connection, _lineage, _link_rows, _tz_offset, _sql_local_date, query_params,
+        _db_connection, _image_query, _lineage, _link_rows, _tz_offset, query_params,
     )
 except ImportError:
     import embeddings as _embeddings
     from routes._common import (
-        _db_connection, _lineage, _link_rows, _tz_offset, _sql_local_date, query_params,
+        _db_connection, _image_query, _lineage, _link_rows, _tz_offset, query_params,
     )
 
 
@@ -61,14 +61,8 @@ def register(routes, ctx):
         k_scale = max(0.1, min(10.0, float(query_params(request).get("k_scale", "1.0"))))
         with _db_connection(db_path) as con:
             if date_filter or folder.active:
-                where = "1=1"
-                params = []
-                if date_filter:
-                    where += f" AND {_sql_local_date('tip.latest', tz_offset)} = ?"
-                    params.append(date_filter)
-                name_clause, name_params = _lineage.root_name_in_folder_sql(folder, "i.root_name")
-                where += name_clause
-                params.extend(name_params)
+                where, params = _image_query.build_filter(
+                    folder=folder, date=date_filter, tz_offset_minutes=tz_offset)
                 rows = con.execute(
                     f"SELECT i.uuid, i.abs_path, i.embedding, i.embedding_backend, "
                     f"       i.root_uuid, i.parent_uuid, i.filename, i.created_at "
