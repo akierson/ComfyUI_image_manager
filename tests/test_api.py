@@ -320,6 +320,72 @@ async def test_rebuild_repopulates_from_sidecars(workspace, aiohttp_client):
     assert row is not None
 
 
+def _put_bare_png(root, rel_path):
+    """A PNG dropped into the managed root by hand: no sidecar, no DB row."""
+    path = root / rel_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    PilImage.new("RGB", (8, 8)).save(path, format="PNG")
+    return path
+
+
+def _image_rows(db_path):
+    con = sqlite3.connect(db_path)
+    rows = con.execute("SELECT filename, root_name, uuid FROM images").fetchall()
+    con.close()
+    return rows
+
+
+@pytest.mark.asyncio
+async def test_rebuild_imports_bare_image_without_sidecar(workspace, aiohttp_client):
+    path = _put_bare_png(workspace["root"], "shots/bare.png")
+
+    app = build_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.post("/image-manager/api/rebuild")
+    assert resp.status == 200
+
+    assert [row[0] for row in _image_rows(workspace["db"])] == ["shots/bare.png"]
+    assert path.with_suffix(".json").exists()
+
+
+@pytest.mark.asyncio
+async def test_rebuild_count_includes_bare_image(workspace, aiohttp_client):
+    save_image(torch.zeros(1, 8, 8, 3), "saved", {}, workspace["root"], workspace["db"])
+    _put_bare_png(workspace["root"], "shots/bare.png")
+
+    app = build_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    resp = await client.post("/image-manager/api/rebuild")
+
+    assert await resp.json() == {"imported": 2}
+
+
+@pytest.mark.asyncio
+async def test_rebuild_names_nested_bare_image_after_its_folder(workspace, aiohttp_client):
+    _put_bare_png(workspace["root"], "shots/night/bare.png")
+
+    app = build_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    await client.post("/image-manager/api/rebuild")
+
+    assert [row[1] for row in _image_rows(workspace["db"])] == ["shots/night"]
+
+
+@pytest.mark.asyncio
+async def test_rebuild_twice_keeps_one_sidecar_and_row_per_bare_image(workspace, aiohttp_client):
+    path = _put_bare_png(workspace["root"], "shots/bare.png")
+
+    app = build_app(workspace["root"], workspace["db"])
+    client = await aiohttp_client(app)
+    await client.post("/image-manager/api/rebuild")
+    first_rows = _image_rows(workspace["db"])
+    await client.post("/image-manager/api/rebuild")
+
+    assert _image_rows(workspace["db"]) == first_rows
+    assert len(first_rows) == 1
+    assert list(path.parent.glob("*.json")) == [path.with_suffix(".json")]
+
+
 # --- folders ---
 
 @pytest.mark.asyncio
