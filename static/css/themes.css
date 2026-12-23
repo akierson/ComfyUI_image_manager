@@ -90,12 +90,9 @@
   /* Notice panel */
   --im-warning-bg: #3a2a1a;
   --im-warning-border: #6a4a2a;
-  /* Mode button hues (active state), lineage ports */
+  /* Mode accents, lineage ports */
   --im-mode-cluster: #5a8fbf;
   --im-mode-filmstrip: #8f5abf;
-  --im-mode-flat: #5abf80;
-  --im-mode-order: #bf8f3a;
-  --im-mode-orphan: #bf5a5a;
   --im-port-parent: #5a8fbf;
   --im-port-child: #bf8f3a;
   /* Generation badge: chain colour mixed into this base keeps text legible */
@@ -143,9 +140,6 @@
   --im-warning-border: #d9b27a;
   --im-mode-cluster: #2f6fa8;
   --im-mode-filmstrip: #7a3fb0;
-  --im-mode-flat: #2a8a55;
-  --im-mode-order: #a8741a;
-  --im-mode-orphan: #b53c3c;
   --im-port-parent: #2f6fa8;
   --im-port-child: #a8741a;
   --im-badge-base: #000000;

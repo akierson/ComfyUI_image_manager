@@ -43,7 +43,7 @@ const PRESETS = ['nord', 'midnight', 'dracula', 'monokai', 'solarized'];
 const NEW_TOKENS = [
   '--im-overlay', '--im-overlay-text', '--im-overlay-border',
   '--im-warning-bg', '--im-warning-border',
-  '--im-mode-cluster', '--im-mode-filmstrip', '--im-mode-flat', '--im-mode-order', '--im-mode-orphan',
+  '--im-mode-cluster', '--im-mode-filmstrip',
   '--im-port-parent', '--im-port-child',
   '--im-badge-base', '--im-badge-text',
 ];

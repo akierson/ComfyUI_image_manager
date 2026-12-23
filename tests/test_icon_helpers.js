@@ -94,9 +94,9 @@ describe('other converted markup renders as before', () => {
 });
 
 describe('helpers', () => {
-  it('setViewLabel restores the plain label', () => {
+  it('setViewButton restores the plain label', () => {
     const btn = { innerHTML: '', textContent: '', setAttribute() {} };
-    icons.setViewLabel(btn, 'Flat', false);
+    icons.setViewButton(btn, 'Flat', false);
     assert.equal(btn.textContent, 'Flat');
     assert.equal(btn.innerHTML, '');
   });

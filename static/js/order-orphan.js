@@ -1,6 +1,4 @@
 
-// ── Order Checker Mode ───────────────────────────────────────────
-
 function toggleOrderMode() {
   _orderMode ? exitOrderMode() : enterOrderMode();
 }
@@ -8,7 +6,7 @@ function toggleOrderMode() {
 function exitOrderMode() {
   _orderMode = false;
   document.getElementById('order-btn').classList.remove('active');
-  setViewLabel(document.getElementById('order-btn'), 'Order', false);
+  setViewButton(document.getElementById('order-btn'), 'Order', false);
   enterFlatMode();
 }
 
@@ -18,22 +16,20 @@ function enterOrderMode() {
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
+    setViewButton(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   if (_flatMode) {
     _flatMode = false;
     document.getElementById('flat-btn').classList.remove('active');
-    setViewLabel(document.getElementById('flat-btn'), 'Flat', false);
+    setViewButton(document.getElementById('flat-btn'), 'Flat', false);
     _hideSortSelect();
   }
   _orderMode = true;
   const btn = document.getElementById('order-btn');
   btn.classList.add('active');
-  setViewLabel(btn, 'Order', true);
+  setViewButton(btn, 'Order', true);
   renderOrderChecker();
 }
-
-// ── Orphan Filter Mode ───────────────────────────────────────────
 
 function toggleOrphanMode() {
   _orphanMode ? exitOrphanMode() : enterOrphanMode();
@@ -42,7 +38,7 @@ function toggleOrphanMode() {
 function exitOrphanMode() {
   _orphanMode = false;
   document.getElementById('orphan-btn').classList.remove('active');
-  setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
+  setViewButton(document.getElementById('orphan-btn'), 'Orphans', false);
   _dispatchView();
 }
 
@@ -51,27 +47,27 @@ async function enterOrphanMode() {
   if (_filmstripMode) {
     _filmstripMode = false;
     document.getElementById('filmstrip-btn').classList.remove('active');
-    setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
+    setViewButton(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
   }
   if (_clusterMode) {
     _clusterMode = false;
     document.getElementById('cluster-btn').classList.remove('active');
-    setViewLabel(document.getElementById('cluster-btn'), 'Cluster', false);
+    setViewButton(document.getElementById('cluster-btn'), 'Cluster', false);
     document.getElementById('cluster-progress').style.display = 'none';
   }
   if (_orderMode) {
     _orderMode = false;
     document.getElementById('order-btn').classList.remove('active');
-    setViewLabel(document.getElementById('order-btn'), 'Order', false);
+    setViewButton(document.getElementById('order-btn'), 'Order', false);
   }
   _flatMode = true;
   _orphanMode = true;
   _orphanMatchesFetched = false;
   document.getElementById('flat-btn').classList.add('active');
-  setViewLabel(document.getElementById('flat-btn'), 'Flat', true);
+  setViewButton(document.getElementById('flat-btn'), 'Flat', true);
   _showSortSelect();
   document.getElementById('orphan-btn').classList.add('active');
-  setViewLabel(document.getElementById('orphan-btn'), 'Orphans', true);
+  setViewButton(document.getElementById('orphan-btn'), 'Orphans', true);
   if (!_userPickedSort) _sortSelect.value = 'best-match';
   await _loadOrphanMatches(); // fetches scores so renderFlat can sort by best-match
   await renderFlat();

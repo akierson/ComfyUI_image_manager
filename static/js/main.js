@@ -13,7 +13,7 @@ function _registerView(view) {
     btn = document.createElement('button');
     btn.id = view.id + '-btn';
     btn.className = 'btn-secondary';
-    setViewLabel(btn, view.label, false);
+    setViewButton(btn, view.label, false);
     document.getElementById('view-switcher').appendChild(btn);
   }
   btn.onclick = view.toggle;
@@ -22,7 +22,7 @@ function _registerView(view) {
 function _restoreView(view) {
   const btn = document.getElementById(view.id + '-btn');
   btn.classList.add('active');
-  setViewLabel(btn, view.label, true);
+  setViewButton(btn, view.label, true);
   view.restore();
 }
 

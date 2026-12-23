@@ -32,12 +32,11 @@
       ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS[name] + '</svg>';
   }
 
-  // The size of an icon that sits beside text.
   var ICON_SIZE_SM = 14;
 
   // View-button state is carried by aria-pressed; the label is the same in both states and is
   // rewritten only to fill a new button or replace a progress text.
-  function setViewLabel(btn, label, active) {
+  function setViewButton(btn, label, active) {
     if (btn.textContent !== label) btn.textContent = label;
     btn.setAttribute('aria-pressed', String(active));
   }
@@ -74,10 +73,10 @@
     window.icon = icon;
     window.ICON_NAMES = ICON_NAMES;
     window.ICON_SIZE_SM = ICON_SIZE_SM;
-    window.setViewLabel = setViewLabel;
+    window.setViewButton = setViewButton;
     window.dropdownIcons = dropdownIcons;
     window.iconButton = iconButton;
     if (typeof document !== 'undefined') hydrateIcons(document);
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons, setViewLabel: setViewLabel, dropdownIcons: dropdownIcons, ICON_SIZE_SM: ICON_SIZE_SM, iconButton: iconButton, ICON_NAMES: ICON_NAMES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { icon: icon, hydrateIcons: hydrateIcons, setViewButton: setViewButton, dropdownIcons: dropdownIcons, ICON_SIZE_SM: ICON_SIZE_SM, iconButton: iconButton, ICON_NAMES: ICON_NAMES };
 })();

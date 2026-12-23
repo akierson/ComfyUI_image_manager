@@ -1,17 +1,16 @@
 
-// The "Send to Comfy" and "Lineage" buttons shared by every card layout.
-function cardActionButtonsHtml(uuid, rootUuid, rootName) {
-  return `<button onclick="event.stopPropagation();sendToComfy('${uuid}',this)"
-              class="btn-secondary btn-sm btn-flex">
-              Send to Comfy
+function cardActionsHtml(uuid, rootUuid, rootName) {
+  return `<div class="card-actions">
+            <button onclick="event.stopPropagation();sendToComfy('${uuid}',this)"
+              class="btn-secondary btn-sm btn-flex" title="Send to Comfy">
+              Send
             </button>
             <button onclick="event.stopPropagation();openTree('${rootUuid}','${rootName}','${uuid}')"
               class="btn-text btn-sm btn-flex">
               Lineage
-            </button>`;
+            </button>
+          </div>`;
 }
-
-// ── Flat mode ────────────────────────────────────────────────────
 
 function toggleFlatMode() {
   if (_orphanMode) { exitOrphanMode(); return; }
@@ -19,37 +18,35 @@ function toggleFlatMode() {
   enterFlatMode();
 }
 
-function exitFlatMode() {
-  // no-op: flat is the permanent base state
-}
+function exitFlatMode() {}
 
 async function enterFlatMode() {
   clearSelection();
   if (_clusterMode) {
     _clusterMode = false;
     document.getElementById('cluster-btn').classList.remove('active');
-    setViewLabel(document.getElementById('cluster-btn'), 'Cluster', false);
+    setViewButton(document.getElementById('cluster-btn'), 'Cluster', false);
     document.getElementById('cluster-progress').style.display = 'none';
   }
   if (_orderMode) {
     _orderMode = false;
     document.getElementById('order-btn').classList.remove('active');
-    setViewLabel(document.getElementById('order-btn'), 'Order', false);
+    setViewButton(document.getElementById('order-btn'), 'Order', false);
   }
   if (_filmstripMode) {
     _filmstripMode = false;
     document.getElementById('filmstrip-btn').classList.remove('active');
-    setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
+    setViewButton(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
   }
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
+    setViewButton(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   _flatMode = true;
   localStorage.setItem('imageManager.viewMode', 'flat');
   document.getElementById('flat-btn').classList.add('active');
-  setViewLabel(document.getElementById('flat-btn'), 'Flat', true);
+  setViewButton(document.getElementById('flat-btn'), 'Flat', true);
   _showSortSelect();
   await renderFlat();
 }
@@ -72,8 +69,6 @@ async function renderFlat() {
     _cardData[img.uuid] = {lbUuid: img.uuid, name: img.root_name, lbRoot: img.root_uuid, chainRoot: img.root_uuid, hasParent: !!img.parent_uuid, generation: img.generation, orphan: img.orphan, is_forked_root: !!img.is_forked_root};
     const borderStyle = img.orphan ? '' : `border: 3px solid ${chainColor(img.root_uuid)};`;
     const genBadge = img.orphan ? '' : `<span class="gen-badge" style="--chain-color:${chainColor(img.root_uuid)}">G${img.generation}</span>`;
-    // Orphans get a wide horizontal card so candidate match thumbnails can be
-    // shown large, side-by-side with the orphan image.
     if (_orphanMode && img.orphan) {
       return `
         <div class="card orphan-card" tabindex="0" data-uuid="${img.uuid}" style="${borderStyle}">
@@ -81,9 +76,7 @@ async function renderFlat() {
           <div class="orphan-card-info">
             <div class="card-name">${stem}</div>
             <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted)">${img.root_name}</div>
-            <div class="card-actions">
-              ${cardActionButtonsHtml(img.uuid, img.root_uuid, img.root_name)}
-            </div>
+            ${cardActionsHtml(img.uuid, img.root_uuid, img.root_name)}
           </div>
         </div>`;
     }
@@ -96,9 +89,7 @@ async function renderFlat() {
         <div class="card-body">
           <div class="card-name">${stem}</div>
           <div class="card-root-name" style="font-size:var(--im-font-size-xs);color:var(--im-text-muted);margin-bottom:2px">${img.root_name}</div>
-          <div class="card-actions">
-            ${cardActionButtonsHtml(img.uuid, img.root_uuid, img.root_name)}
-          </div>
+          ${cardActionsHtml(img.uuid, img.root_uuid, img.root_name)}
         </div>
       </div>`;
   };
@@ -128,22 +119,16 @@ async function renderFlat() {
   observeLazyImages(content);
 }
 
-// ── Filmstrip mode ───────────────────────────────────────────────
-
 function toggleFilmstripMode() {
   _filmstripMode ? exitFilmstripMode() : enterFilmstripMode();
 }
 
-// Clears filmstrip mode's flag/UI without triggering a re-render — used when
-// switching directly into another mode, where the caller is about to render
-// its own content. Calling exitFilmstripMode() there would fire a redundant
-// _dispatchView() that races the new mode's render and can win, leaving the
-// grid showing the wrong view while the toolbar shows the right one active.
+// No re-render here: a _dispatchView() would race the render of the mode being switched to.
 function _clearFilmstripModeUI() {
   if (!_filmstripMode) return;
   _filmstripMode = false;
   document.getElementById('filmstrip-btn').classList.remove('active');
-  setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
+  setViewButton(document.getElementById('filmstrip-btn'), 'Filmstrip', false);
 }
 
 function exitFilmstripMode() {
@@ -157,18 +142,18 @@ async function enterFilmstripMode() {
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
+    setViewButton(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   if (_flatMode) {
     _flatMode = false;
     document.getElementById('flat-btn').classList.remove('active');
-    setViewLabel(document.getElementById('flat-btn'), 'Flat', false);
+    setViewButton(document.getElementById('flat-btn'), 'Flat', false);
     _hideSortSelect();
   }
   _filmstripMode = true;
   localStorage.setItem('imageManager.viewMode', 'filmstrip');
   document.getElementById('filmstrip-btn').classList.add('active');
-  setViewLabel(document.getElementById('filmstrip-btn'), 'Filmstrip', true);
+  setViewButton(document.getElementById('filmstrip-btn'), 'Filmstrip', true);
   await renderFilmstrip();
 }
 
@@ -217,8 +202,6 @@ async function renderFilmstrip() {
   observeLazyImages(content);
 }
 
-// ── Cluster mode ────────────────────────────────────────────────
-
 const _chainColorCache = new Map();
 function chainColor(rootUuid) {
   if (_chainColorCache.has(rootUuid)) return _chainColorCache.get(rootUuid);
@@ -237,12 +220,11 @@ function toggleClusterGroup(i) {
   document.getElementById('cluster-group-' + i).classList.toggle('collapsed');
 }
 
-// See _clearFilmstripModeUI() for why this exists separately from exitClusterMode().
 function _clearClusterModeUI() {
   if (!_clusterMode) return;
   _clusterMode = false;
   document.getElementById('cluster-btn').classList.remove('active');
-  setViewLabel(document.getElementById('cluster-btn'), 'Cluster', false);
+  setViewButton(document.getElementById('cluster-btn'), 'Cluster', false);
   document.getElementById('cluster-progress').style.display = 'none';
 }
 
@@ -257,12 +239,12 @@ async function enterClusterMode() {
   if (_orphanMode) {
     _orphanMode = false;
     document.getElementById('orphan-btn').classList.remove('active');
-    setViewLabel(document.getElementById('orphan-btn'), 'Orphans', false);
+    setViewButton(document.getElementById('orphan-btn'), 'Orphans', false);
   }
   if (_flatMode) {
     _flatMode = false;
     document.getElementById('flat-btn').classList.remove('active');
-    setViewLabel(document.getElementById('flat-btn'), 'Flat', false);
+    setViewButton(document.getElementById('flat-btn'), 'Flat', false);
     _hideSortSelect();
   }
   _clusterMode = true;
@@ -311,7 +293,7 @@ async function enterClusterMode() {
     }
 
     progressEl.style.display = 'none';
-    setViewLabel(btn, 'Cluster', true);
+    setViewButton(btn, 'Cluster', true);
 
     if (!clusters || Object.keys(clusters).length === 0) {
       content.innerHTML = '<div class="empty">No images to cluster.</div>';
@@ -336,9 +318,7 @@ async function enterClusterMode() {
               <div class="card-body">
                 <div class="card-name">${rootName}</div>
                 <div class="card-tip">${shortName}</div>
-                <div class="card-actions">
-                  ${cardActionButtonsHtml(item.uuid, item.root_uuid, rootName)}
-                </div>
+                ${cardActionsHtml(item.uuid, item.root_uuid, rootName)}
               </div>
             </div>`;
         }).join('');
@@ -357,7 +337,7 @@ async function enterClusterMode() {
   } catch (e) {
     progressEl.style.display = 'none';
     btn.classList.remove('active');
-    setViewLabel(btn, 'Cluster', false);
+    setViewButton(btn, 'Cluster', false);
     _clusterMode = false;
     content.innerHTML = `<div class="empty">Clustering failed: ${e}</div>`;
   }

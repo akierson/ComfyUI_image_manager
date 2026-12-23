@@ -214,12 +214,6 @@ select, .toolbar-select, .toolbar-input, #import-drawer-path, #move-folder-input
 .tag-suggest-item { padding: var(--im-space-2) var(--im-space-3); cursor: pointer; font-size: var(--im-font-size-xs); color: var(--im-text); white-space: nowrap; }
 .tag-suggest-item:hover, .tag-suggest-item.highlighted { background: var(--im-bg-card); }
 
-#cluster-btn { --im-mode-hue: var(--im-mode-cluster); }
-#filmstrip-btn { --im-mode-hue: var(--im-mode-filmstrip); }
-#flat-btn { --im-mode-hue: var(--im-mode-flat); }
-#order-btn { --im-mode-hue: var(--im-mode-order); }
-#orphan-btn { --im-mode-hue: var(--im-mode-orphan); }
-:is(#cluster-btn, #filmstrip-btn, #flat-btn, #order-btn, #orphan-btn).active { background: color-mix(in srgb, var(--im-mode-hue) 25%, var(--im-bg)); color: color-mix(in srgb, var(--im-mode-hue) 45%, var(--im-text)); border: 1px solid var(--im-mode-hue); }
 .view-segment .active, .view-segment .active:hover { background: color-mix(in srgb, var(--im-accent) 18%, var(--im-bg)); color: var(--im-accent); box-shadow: inset 0 0 0 2px var(--im-accent); }
 .order-violation-card {
   background: var(--im-bg-card); border: 1px solid var(--im-border); border-radius: var(--im-radius-md);
@@ -398,7 +392,6 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
 #toast.visible { opacity:1; }
 #toast.error { color: var(--im-danger); border-color: color-mix(in srgb, var(--im-danger) 50%, var(--im-bg)); }
 #toast.success { color: var(--im-success); border-color: color-mix(in srgb, var(--im-success) 50%, var(--im-bg)); }
-/* Tree port drag */
 .port-parent { fill: var(--im-port-parent); cursor: crosshair; }
 .port-parent:hover { fill: color-mix(in srgb, var(--im-port-parent) 75%, var(--im-text)); }
 .port-child { fill: var(--im-port-child); cursor: crosshair; }
@@ -434,9 +427,7 @@ body.picking-parent .card:not(.card-selected):hover, body.picking-parent .filmst
 #tree-reparent-confirm-inner .confirm-yes { background: var(--im-accent); color: var(--im-on-accent); }
 #tree-reparent-confirm-inner .confirm-yes:hover { background: color-mix(in srgb, var(--im-accent) 85%, var(--im-text)); }
 
-/* Display settings */
 body.hide-gen-badges .gen-badge { display: none; }
 body.hide-chain-color .card { border: 2px solid var(--im-border) !important; }
 
-/* Lucide icons (static/js/icons.js) */
 .icon { vertical-align: -0.125em; flex-shrink: 0; }
