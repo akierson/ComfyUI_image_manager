@@ -5,6 +5,7 @@ All notable changes to this project are recorded here. Versions follow [semantic
 ## [Unreleased]
 
 ### Changed
+- Refactor view-mode toggle and card-actions smells (refactor-view-mode-and-card-actions-smells, fd758fe, 2026-12-22)
 - Refactor settings drawer control consistency smells (refactor-settings-drawer-control-consistency-smells, c9d372d, 2026-12-22)
 - Refactor move-images Phase 2 smells (second follow-up) (refactor-move-images-phase2-smells-followup-2, d3bfb1c, 2026-12-22)
 - Refactor lineage zoom-to-fit smells (refactor-lineage-zoom-to-fit-smells, da353c0, 2026-12-22)
