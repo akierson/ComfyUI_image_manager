@@ -17,14 +17,14 @@ describe('view toggle active style', () => {
   });
 });
 
-describe('setViewLabel', () => {
+describe('setViewButton', () => {
   const ctx = require('../static/js/icons.js');
 
   for (const active of [true, false]) {
     it('sets aria-pressed=' + active + ' and leaves the label unchanged', () => {
       const attrs = {};
       const btn = { textContent: 'Flat', innerHTML: 'Flat', setAttribute: (k, v) => { attrs[k] = String(v); } };
-      ctx.setViewLabel(btn, 'Flat', active);
+      ctx.setViewButton(btn, 'Flat', active);
       assert.equal(attrs['aria-pressed'], String(active));
       assert.equal(btn.textContent, 'Flat');
       assert.equal(btn.innerHTML, 'Flat');

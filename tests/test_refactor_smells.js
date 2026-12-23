@@ -8,12 +8,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-describe('setViewLabel', () => {
-  const { setViewLabel, ICON_NAMES } = require('../static/js/icons.js');
+describe('setViewButton', () => {
+  const { setViewButton, ICON_NAMES } = require('../static/js/icons.js');
   it('marks the active view without adding an icon', () => {
     const attrs = {};
     const btn = { textContent: 'Flat', setAttribute: (k, v) => { attrs[k] = v; } };
-    setViewLabel(btn, 'Flat', true);
+    setViewButton(btn, 'Flat', true);
     assert.equal(attrs['aria-pressed'], 'true');
     assert.equal(btn.innerHTML, undefined);
   });
@@ -24,6 +24,23 @@ describe('setViewLabel', () => {
     for (const f of ['main.js', 'views.js', 'order-orphan.js']) {
       assert.doesNotMatch(read('static/js/' + f), /innerHTML = '[A-Za-z]+ ' \+ icon\(/, f);
     }
+  });
+});
+
+describe('retired view-button helper name', () => {
+  const retired = 'setView' + 'Label';
+  function walk(dir, out = []) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (['node_modules', 'dist', '__pycache__'].includes(e.name)) continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p, out);
+      else if (/\.(js|ts|vue|html|css|py)$/.test(e.name)) out.push(p);
+    }
+    return out;
+  }
+  it('appears nowhere under static/, tests/ or web/', () => {
+    const files = ['static', 'tests', 'web'].flatMap((d) => walk(path.join(root, d)));
+    assert.deepEqual(files.filter((f) => fs.readFileSync(f, 'utf8').includes(retired)), []);
   });
 });
 

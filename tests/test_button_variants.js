@@ -70,15 +70,25 @@ describe('shared secondary-button colours', () => {
   });
 });
 
-describe('mode-button hue rule', () => {
-  const modes = ['cluster', 'filmstrip', 'flat', 'order', 'orphan'];
-  it('is one .active rule reading a per-mode custom property', () => {
-    for (const m of modes) {
-      assert.doesNotMatch(css, new RegExp('#' + m + '-btn\\.active\\s*\\{'), m + ' still has its own .active rule');
-      assert.match(css, new RegExp('#' + m + '-btn\\s*\\{[^}]*--im-mode-hue:\\s*var\\(--im-mode-' + m + '\\)'));
+describe('per-mode view-button rules', () => {
+  const themes = fs.readFileSync(path.join(ROOT, 'static/css/themes.css'), 'utf8');
+  it('components.css has no per-button hue rule and no hue use', () => {
+    for (const m of ['cluster', 'filmstrip', 'flat', 'order', 'orphan']) {
+      assert.doesNotMatch(css, new RegExp('#' + m + '-btn[^{}]*\\{[^}]*--im-mode-hue'), m);
     }
-    const hits = css.match(/color-mix\(in srgb, var\(--im-mode-hue\) 25%/g) || [];
-    assert.equal(hits.length, 1);
+    assert.doesNotMatch(css, /--im-mode-hue/);
+  });
+  for (const selector of [':root[data-theme="dark"]', ':root[data-theme="light"]']) {
+    it(`${selector} keeps only the mode tokens that are read`, () => {
+      const start = themes.indexOf(selector + ' {');
+      assert.ok(start >= 0);
+      const body = themes.slice(start, themes.indexOf('}', start));
+      const tokens = [...body.matchAll(/(--im-mode-[\w-]+)\s*:/g)].map((m) => m[1]).sort();
+      assert.deepEqual(tokens, ['--im-mode-cluster', '--im-mode-filmstrip']);
+    });
+  }
+  it('no preset block redefines a retired mode token', () => {
+    assert.doesNotMatch(themes, /--im-mode-(flat|order|orphan)\b/);
   });
 });
 
@@ -98,12 +108,25 @@ describe('card action buttons helper', () => {
     const ctx = { document: { getElementById: () => ({}) } };
     vm.createContext(ctx);
     vm.runInContext(src, ctx);
-    const html = ctx.cardActionButtonsHtml('u1', 'r1', 'Root');
-    assert.match(html, /sendToComfy\('u1',this\)"\s*class="btn-secondary btn-sm btn-flex">\s*Send to Comfy\s*<\/button>/);
+    const html = ctx.cardActionsHtml('u1', 'r1', 'Root');
+    assert.match(html, /^<div class="card-actions">[\s\S]*<\/div>$/);
+    assert.match(html, /sendToComfy\('u1',this\)"\s*class="btn-secondary btn-sm btn-flex" title="Send to Comfy">\s*Send\s*<\/button>/);
     assert.match(html, /openTree\('r1','Root','u1'\)"\s*class="btn-text btn-sm btn-flex">\s*Lineage\s*<\/button>/);
   });
   it('views.js has no inline copy of the button markup', () => {
     assert.equal((src.match(/sendToComfy\('/g) || []).length, 1);
+  });
+  it('writes the card-actions wrapper once, inside cardActionsHtml', () => {
+    assert.equal(src.split('class="card-actions"').length - 1, 1);
+    const helper = src.match(/function cardActionsHtml\([^)]*\) \{[\s\S]*?\n\}/);
+    assert.ok(helper, 'cardActionsHtml missing');
+    assert.ok(helper[0].includes('class="card-actions"'));
+  });
+  it('is called by the Flat, orphan and cluster card markup', () => {
+    for (const args of ['img.uuid, img.root_uuid, img.root_name', 'item.uuid, item.root_uuid, rootName']) {
+      assert.ok(src.includes('${cardActionsHtml(' + args + ')}'), args);
+    }
+    assert.equal(src.split('${cardActionsHtml(').length - 1, 3);
   });
 });
 
