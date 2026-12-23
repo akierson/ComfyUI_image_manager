@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import re
@@ -1574,25 +1575,83 @@ class TestRootNameInFolderSql:
         assert root_name_in_folder_sql(FolderFilter(), "root_name") == ("", [])
 
 
+FOLDER_SAMPLE_NAMES = ["a", "a/b", "a/b/c", "ab", "b", "b/a", ""]
+
+
+def _names_selected_by_sql(folder, names):
+    from lineage import root_name_in_folder_sql
+    clause, params = root_name_in_folder_sql(folder, "root_name")
+    with contextlib.closing(sqlite3.connect(":memory:")) as con:
+        con.execute("CREATE TABLE images (root_name TEXT)")
+        con.executemany("INSERT INTO images VALUES (?)", [(n,) for n in names])
+        return [r[0] for r in con.execute(
+            "SELECT root_name FROM images WHERE 1=1" + clause + " ORDER BY rowid", params)]
+
+
+def _names_selected_by_python(folder, names):
+    from lineage import root_name_in_folder
+    return [n for n in names if root_name_in_folder(n, folder)]
+
+
+class TestRootNameInFolderParity:
+    """The Python and SQL forms of the folder rule agree on the same names."""
+
+    @pytest.mark.parametrize("name, prefix, expected", [
+        ("a", None, ["a"]),
+        (None, "a", ["a", "a/b", "a/b/c"]),
+        (None, "a/b/c", ["a/b/c"]),
+        (None, "a/b", ["a/b", "a/b/c"]),
+        (None, None, FOLDER_SAMPLE_NAMES),
+        ("a/b", "a", ["a/b"]),
+        ("a", "a", ["a"]),
+    ], ids=["exact", "prefix", "prefix-equal", "nested", "no-filter",
+            "name-inside-prefix", "name-equals-prefix"])
+    def test_both_forms_select_the_same_rows(self, name, prefix, expected):
+        from lineage import FolderFilter
+        folder = FolderFilter(name, prefix)
+        assert _names_selected_by_python(folder, FOLDER_SAMPLE_NAMES) == expected
+        assert _names_selected_by_sql(folder, FOLDER_SAMPLE_NAMES) == expected
+
+    @pytest.mark.parametrize("prefix, name", [
+        ("a_c", "abc/x"), ("a%c", "abbc/x"), ("a", "A/x"),
+    ], ids=["underscore", "percent", "case"])
+    def test_only_sql_treats_prefix_as_a_like_pattern(self, prefix, name):
+        from lineage import FolderFilter
+        folder = FolderFilter(prefix=prefix)
+        assert _names_selected_by_python(folder, [name]) == []
+        assert _names_selected_by_sql(folder, [name]) == [name]
+
+    def test_only_python_applies_prefix_to_an_exact_name_outside_it(self):
+        # The UI never sends both; a request with both root_name and root_prefix can.
+        from lineage import FolderFilter
+        folder = FolderFilter("b", "a")
+        assert _names_selected_by_python(folder, ["b"]) == []
+        assert _names_selected_by_sql(folder, ["b"]) == ["b"]
+
+
 class TestApiFolderMembershipSource:
     """api.py leaves every folder-membership rule to lineage.py."""
 
-    src = "\n".join(p.read_text() for p in [Path(__file__).parent.parent / "api.py", *sorted((Path(__file__).parent.parent / "routes").glob("*.py"))])
+    api_source = "\n".join(p.read_text() for p in [Path(__file__).parent.parent / "api.py", *sorted((Path(__file__).parent.parent / "routes").glob("*.py"))])
 
     def test_no_inline_comparison_or_sql_fragment(self):
         # The only SQL test of root_name left is free-text search, not membership.
-        sql = re.findall(r"[\w.]*root_name\s*(?:=|!=|<>|LIKE\b|IN\b)\s*[?('{].*", self.src)
+        sql = re.findall(r"[\w.]*root_name\s*(?:=|!=|<>|LIKE\b|IN\b)\s*[?('{].*", self.api_source)
         assert [s.split(" OR ")[0] for s in sql] == ["i.root_name LIKE ?"]
-        assert not re.search(r"\{col\}\s*(=|LIKE)", self.src)
-        assert not re.search(r"startswith\([^)\n]*\"/\"", self.src)
-        assert not re.search(r"root_name[\"\]]*\s*(==|!=)", self.src)
+        assert not re.search(r"\{col\}\s*(=|LIKE)", self.api_source)
+        assert not re.search(r"startswith\([^)\n]*\"/\"", self.api_source)
+        assert not re.search(r"root_name[\"\]]*\s*(==|!=)", self.api_source)
 
     def test_no_wrapper_or_loose_name_pair_remains(self):
         for old in ("_name_filter_clause", "def in_folder", "name_filter", "prefix_filter", "root_prefix\")\n        if"):
-            assert old not in self.src, old
+            assert old not in self.api_source, old
 
     def test_folder_is_one_object_created_once_and_passed_to_the_predicates(self):
-        assert self.src.count("_lineage.FolderFilter(") == 2  # request helper, exact-only clusters
-        assert len(re.findall(r"= _folder_filter\(request\)", self.src)) == 4
-        assert len(re.findall(r"_lineage\.root_name_in_folder\(\w+\[\"root_name\"\], folder\)", self.src)) == 2
-        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.src)) == 6
+        REQUEST_AND_CLUSTER_FOLDER_FILTERS = 2  # request helper, exact-only clusters
+        HANDLERS_READING_REQUEST_FOLDER = 4
+        PYTHON_PREDICATE_CALLS = 2
+        SQL_PREDICATE_CALLS = 6
+        assert self.api_source.count("_lineage.FolderFilter(") == REQUEST_AND_CLUSTER_FOLDER_FILTERS
+        assert len(re.findall(r"= _folder_filter\(request\)", self.api_source)) == HANDLERS_READING_REQUEST_FOLDER
+        assert len(re.findall(r"_lineage\.root_name_in_folder\(\w+\[\"root_name\"\], folder\)", self.api_source)) == PYTHON_PREDICATE_CALLS
+        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.api_source)) == SQL_PREDICATE_CALLS

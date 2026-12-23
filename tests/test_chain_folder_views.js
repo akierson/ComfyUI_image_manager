@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = require('./page_source').readPageHtml();
+const readStatic = (name) => fs.readFileSync(path.join(__dirname, '..', 'static', 'js', name), 'utf8');
 
 function extract(name) {
   const m = html.match(new RegExp('(?:async )?function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\}'));
@@ -75,8 +76,30 @@ describe('tree node folder cue', () => {
   });
 });
 
-describe('one folder cue helper in tree.js', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'tree.js'), 'utf8');
+describe('folder filter helpers live in folder-filter.js', () => {
+  const helpers = ['_makeFolderFilter', '_folderFilterActive', '_treeNodeOutsideFilter'];
+  const defines = (src, name) => new RegExp('function ' + name + '\\(').test(src);
+
+  it('folder-filter.js defines them and tree.js defines none', () => {
+    const filterSrc = readStatic('folder-filter.js');
+    const treeSrc = readStatic('tree.js');
+    for (const name of helpers) {
+      assert.ok(defines(filterSrc, name), name + ' missing from folder-filter.js');
+      assert.ok(!defines(treeSrc, name), name + ' still in tree.js');
+    }
+  });
+  it('the page loads folder-filter.js before tree.js and sidebar.js', () => {
+    const srcs = [...html.matchAll(/<script\s+src="\/image-manager\/app\/js\/([^"]+)"/g)].map((m) => m[1]);
+    const at = srcs.indexOf('folder-filter.js');
+    assert.ok(at >= 0, 'folder-filter.js has no script tag');
+    assert.ok(at < srcs.indexOf('tree.js'));
+    assert.ok(at < srcs.indexOf('sidebar.js'));
+    assert.ok(html.indexOf('function _makeFolderFilter(') < html.indexOf('function renderSVGTree('));
+  });
+});
+
+describe('one folder cue helper', () => {
+  const src = readStatic('folder-filter.js') + '\n' + readStatic('tree.js');
   const functions = src.split(/\n(?=(?:async )?function )/);
   const named = (re) => functions.filter((f) => re.test(f)).map((f) => f.match(/function (\w+)/)[1]);
 
@@ -91,7 +114,7 @@ describe('one folder cue helper in tree.js', () => {
 
 describe('folder selection is one named object', () => {
   const { _makeFolderFilter, _folderFilterActive } = load(['_makeFolderFilter', '_folderFilterActive']);
-  const sidebar = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'sidebar.js'), 'utf8');
+  const sidebar = readStatic('sidebar.js');
 
   it('carries the exact folder name and the folder prefix', () => {
     assert.deepEqual(_makeFolderFilter('a', null), { rootName: 'a', rootPrefix: null });
@@ -102,11 +125,11 @@ describe('folder selection is one named object', () => {
     assert.doesNotMatch(sidebar, /(?<!let )_activeFilter = \{/);
     assert.match(sidebar, /_activeFilter = _makeFolderFilter\(/);
   });
-  it('is passed whole to the tree.js folder functions', () => {
-    const tree = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'tree.js'), 'utf8');
+  it('is passed whole to the folder functions', () => {
+    const src = readStatic('folder-filter.js') + readStatic('tree.js');
     for (const sig of ['_folderFilterActive(filter)', '_treeNodeOutsideFilter(node, filter)',
       '_chainHereLabel(img, filter)', '_filmstripThumbClass(img, index, filter)']) {
-      assert.ok(tree.includes('function ' + sig), sig);
+      assert.ok(src.includes('function ' + sig), sig);
     }
   });
 });
