@@ -8,8 +8,10 @@ from typing import Callable, Optional
 from aiohttp import web
 
 try:
+    from .. import image_query as _image_query
     from .. import lineage as _lineage
 except ImportError:
+    import image_query as _image_query
     import lineage as _lineage
 
 _db_connection = _lineage._db_connection
@@ -106,24 +108,3 @@ def _tz_offset(request) -> int:
         return int(query_params(request).get("tz_offset_minutes", "0"))
     except ValueError:
         return 0
-
-
-def _sql_local_date(col: str, offset_minutes: int) -> str:
-    """SQL expression for the local date of an ISO timestamp column."""
-    if not offset_minutes:
-        return f"date({col})"
-    return f"date({col}, '{offset_minutes:+d} minutes')"
-
-
-def _py_local_date(iso: str, offset_minutes: int) -> str:
-    """YYYY-MM-DD of a created_at string shifted by offset_minutes from UTC."""
-    if not offset_minutes:
-        return iso[:10]
-    from datetime import datetime, timedelta, timezone
-    try:
-        dt = datetime.fromisoformat(iso)
-    except ValueError:
-        return iso[:10]
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return (dt.astimezone(timezone.utc) + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%d")

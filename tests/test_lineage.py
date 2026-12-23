@@ -1630,14 +1630,14 @@ class TestRootNameInFolderParity:
 
 
 class TestApiFolderMembershipSource:
-    """api.py leaves every folder-membership rule to lineage.py."""
+    """api.py and routes/ leave every folder-membership rule to lineage.py."""
 
     api_source = "\n".join(p.read_text() for p in [Path(__file__).parent.parent / "api.py", *sorted((Path(__file__).parent.parent / "routes").glob("*.py"))])
 
     def test_no_inline_comparison_or_sql_fragment(self):
-        # The only SQL test of root_name left is free-text search, not membership.
+        # Free-text search lives in image_query.py; no root_name SQL is left inline.
         sql = re.findall(r"[\w.]*root_name\s*(?:=|!=|<>|LIKE\b|IN\b)\s*[?('{].*", self.api_source)
-        assert [s.split(" OR ")[0] for s in sql] == ["i.root_name LIKE ?"]
+        assert sql == []
         assert not re.search(r"\{col\}\s*(=|LIKE)", self.api_source)
         assert not re.search(r"startswith\([^)\n]*\"/\"", self.api_source)
         assert not re.search(r"root_name[\"\]]*\s*(==|!=)", self.api_source)
@@ -1650,8 +1650,10 @@ class TestApiFolderMembershipSource:
         REQUEST_AND_CLUSTER_FOLDER_FILTERS = 2  # request helper, exact-only clusters
         HANDLERS_READING_REQUEST_FOLDER = 4
         PYTHON_PREDICATE_CALLS = 2
-        SQL_PREDICATE_CALLS = 6
         assert self.api_source.count("_lineage.FolderFilter(") == REQUEST_AND_CLUSTER_FOLDER_FILTERS
         assert len(re.findall(r"= _folder_filter\(request\)", self.api_source)) == HANDLERS_READING_REQUEST_FOLDER
         assert len(re.findall(r"_lineage\.root_name_in_folder\(\w+\[\"root_name\"\], folder\)", self.api_source)) == PYTHON_PREDICATE_CALLS
-        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.api_source)) == SQL_PREDICATE_CALLS
+        # The folder SQL is built in image_query.py only
+        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", self.api_source)) == 0
+        iq = (Path(__file__).parent.parent / "image_query.py").read_text()
+        assert len(re.findall(r"_lineage\.root_name_in_folder_sql\(\s*folder,", iq)) == 2
