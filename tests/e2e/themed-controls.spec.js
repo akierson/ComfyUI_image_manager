@@ -52,6 +52,7 @@ function tokenRgb(page, token) {
 for (const theme of ['dark', 'light']) {
   test(`${theme}: unfilled slider track is painted in the neutral border token`, async ({ page }, testInfo) => {
     await openSettingsDrawer(page, { theme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await testInfo.attach(`settings-drawer-${theme}`, {
       body: await page.locator('#settings-drawer').screenshot(), contentType: 'image/png',
     });
