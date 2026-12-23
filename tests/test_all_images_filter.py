@@ -15,6 +15,8 @@ _IMAGES = [
     ("r4", "other", "2020-01-10 23:30:00", None, "r4"),
     # A child filed in another folder than its root.
     ("c4", "pets/cats", "2020-01-10 23:45:00", "r4", "r4"),
+    # A forked root: it heads its own chain but keeps its parent, so a date never selects it.
+    ("f1", "pets/birds", "2020-01-10 05:00:00", "r2", "f1"),
 ]
 _TAGS = [("r1", "wip"), ("c1", "wip"), ("r2", "wip"), ("r3", "WIP"), ("r4", "wipe")]
 
@@ -48,13 +50,13 @@ def uuids(workspace, aiohttp_client):
 
 @pytest.mark.asyncio
 async def test_no_filter_returns_every_image(uuids):
-    assert await uuids() == ["r1", "c1", "r2", "r3", "r4", "c4"]
+    assert await uuids() == ["r1", "c1", "r2", "r3", "r4", "c4", "f1"]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("query,expected", [
     ("?root_name=pets/cats", ["c4", "c1", "r1"]),
-    ("?root_prefix=pets", ["c4", "r2", "c1", "r1"]),
+    ("?root_prefix=pets", ["c4", "r2", "f1", "c1", "r1"]),
 ])
 async def test_folder_only_matches_each_row_newest_first(uuids, query, expected):
     assert await uuids(query) == expected
